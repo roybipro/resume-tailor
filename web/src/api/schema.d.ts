@@ -72,6 +72,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/{job_id}/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Job Match */
+        get: operations["job_match_jobs__job_id__match_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -280,6 +297,23 @@ export interface paths {
         };
         /** Get Tailored */
         get: operations["get_tailored_tailored__tailored_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tailored/{tailored_id}/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tailored Match */
+        get: operations["tailored_match_tailored__tailored_id__match_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -537,6 +571,20 @@ export interface components {
              */
             title: string;
         };
+        /** Gap */
+        Gap: {
+            /** Missing Skills */
+            missing_skills?: string[];
+            /**
+             * Priority
+             * @enum {string}
+             */
+            priority: "must" | "nice";
+            /** Requirement Id */
+            requirement_id: string;
+            /** Text */
+            text: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -639,6 +687,42 @@ export interface components {
             skills?: components["schemas"]["SkillGroup"][];
             /** Summary */
             summary?: string | null;
+        };
+        /** MatchReport */
+        MatchReport: {
+            /** Covered Count */
+            covered_count: number;
+            /** Gaps */
+            gaps: components["schemas"]["Gap"][];
+            /** Job Id */
+            job_id?: string | null;
+            /** Keyword Coverage */
+            keyword_coverage?: number | null;
+            /** Keywords Covered */
+            keywords_covered?: string[];
+            /** Keywords Missing */
+            keywords_missing?: string[];
+            /** Match Score */
+            match_score: number;
+            /** Missing Count */
+            missing_count: number;
+            /** Must Have Coverage */
+            must_have_coverage?: number | null;
+            /** Partial Count */
+            partial_count: number;
+            /** Profile Id */
+            profile_id?: string | null;
+            /** Profile Version Id */
+            profile_version_id?: string | null;
+            /** Requirements */
+            requirements: components["schemas"]["RequirementCoverage"][];
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "profile" | "tailored";
+            /** Tailored Id */
+            tailored_id?: string | null;
         };
         /**
          * Metric
@@ -834,6 +918,40 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** RequirementCoverage */
+        RequirementCoverage: {
+            /** Implied Skills */
+            implied_skills?: string[];
+            /** Matched Skills */
+            matched_skills?: string[];
+            /** Missing Skills */
+            missing_skills?: string[];
+            /**
+             * Priority
+             * @enum {string}
+             */
+            priority: "must" | "nice";
+            /** Requirement Id */
+            requirement_id: string;
+            /** Skill Sources */
+            skill_sources?: string[];
+            /** Skills */
+            skills?: string[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "covered" | "partial" | "missing";
+            /** Supporting */
+            supporting?: components["schemas"]["SupportingBullet"][];
+            /** Text */
+            text: string;
+            /**
+             * Text Similarity
+             * @default 0
+             */
+            text_similarity: number;
+        };
         /** SkillGroup */
         SkillGroup: {
             /**
@@ -853,6 +971,20 @@ export interface components {
              * @default false
              */
             needs_review: boolean;
+        };
+        /**
+         * SupportingBullet
+         * @description A bullet that backs a requirement. ``reason`` is ``"skill: PyTorch"`` or ``"text match"``.
+         */
+        SupportingBullet: {
+            /** Bullet Id */
+            bullet_id: string;
+            /** Entry Id */
+            entry_id: string;
+            /** Reason */
+            reason: string;
+            /** Text */
+            text: string;
         };
         /** TailorRequest */
         TailorRequest: {
@@ -1168,6 +1300,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    job_match_jobs__job_id__match_get: {
+        parameters: {
+            query: {
+                profile_id: string;
+            };
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchReport"];
                 };
             };
             /** @description Validation Error */
@@ -1636,6 +1801,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TailoredOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tailored_match_tailored__tailored_id__match_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tailored_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchReport"];
                 };
             };
             /** @description Validation Error */

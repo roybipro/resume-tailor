@@ -102,4 +102,33 @@ describe("Tailored", () => {
     renderApp("/tailored/zzz");
     expect(await screen.findByRole("alert")).toHaveTextContent("Tailored resume not found.");
   });
+
+  it("shows a match summary with a link to the full report", async () => {
+    mockFetch([
+      { path: "/tailored/abcdef123456", body: tailored },
+      { path: "/tailored/abcdef123456/pdf", status: 503, body: { detail: "typst is not installed" } },
+      {
+        path: "/tailored/abcdef123456/match",
+        body: {
+          source: "tailored",
+          match_score: 71.4,
+          requirements: [
+            { requirement_id: "m1", text: "Python", priority: "must", status: "covered" },
+            { requirement_id: "m2", text: "Rust", priority: "must", status: "missing" },
+          ],
+          gaps: [{ requirement_id: "m2", text: "Rust", priority: "must", missing_skills: ["Rust"] }],
+          covered_count: 1,
+          partial_count: 0,
+          missing_count: 1,
+        },
+      },
+    ]);
+    renderApp("/tailored/abcdef123456");
+    expect(await screen.findByText("71 / 100")).toBeInTheDocument();
+    expect(screen.getByText(/1 of 2 must-haves covered/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "See the full match report" })).toHaveAttribute(
+      "href",
+      "/jobs/j1/match",
+    );
+  });
 });

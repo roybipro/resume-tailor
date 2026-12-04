@@ -1,6 +1,7 @@
 import type {
   AnalyzeResponse,
   JobSummary,
+  MatchReport,
   MasterProfile,
   Paper,
   ParseResponse,
@@ -140,6 +141,13 @@ export function tailor(body: {
 }): Promise<TailorResponse> {
   return json<TailorResponse>("/tailor", jsonBody("POST", body));
 }
+
+export const getJobMatch = (jobId: string, profileId: string) =>
+  json<MatchReport>(
+    `/jobs/${encodeURIComponent(jobId)}/match?profile_id=${encodeURIComponent(profileId)}`,
+  );
+export const getTailoredMatch = (id: string) =>
+  json<MatchReport>(`/tailored/${encodeURIComponent(id)}/match`);
 
 export const listTailored = () => json<TailoredSummaryOut[]>("/tailored");
 export const getTailored = (id: string) =>

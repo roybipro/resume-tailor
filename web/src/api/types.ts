@@ -25,5 +25,9 @@ export type TailoredBullet = S["TailoredBullet"];
 export type TailoredSummaryOut = S["TailoredSummaryOut"];
 export type TailoredOut = S["TailoredOut"];
 export type ReportOut = S["ReportOut"];
+export type MatchReport = S["MatchReport"];
+export type RequirementCoverage = S["RequirementCoverage"];
+export type SupportingBullet = S["SupportingBullet"];
+export type Gap = S["Gap"];
 
 export type Paper = "us-letter" | "a4";
