@@ -33,6 +33,15 @@ cd backend && uv run pytest -q && uv run ruff check . && uv run mypy app
 cd web && npm run lint && npm run typecheck && npm test
 ```
 
+Web app routes: `/` dashboard, `/onboarding` upload, `/profiles/:id` profile editor, `/jobs/new` analyze a JD and tailor, `/tailored/:id` preview and PDF export. The dev server proxies `/api` to the backend.
+
+After changing backend schemas, regenerate the web types:
+
+```bash
+cd backend && uv run python scripts/export_openapi.py   # writes web/src/api/openapi.json
+cd ../web && npm run gen:api                            # writes web/src/api/schema.d.ts
+```
+
 Or use `make db-up`, `make backend-dev`, `make web-dev`, `make test`, `make lint`.
 
 ## Docs
