@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     storage_dir: str = "./storage"
     max_upload_mb: int = 5
     jd_rate_limit_per_minute: int = 30
+    render_max_concurrency: int = 2
     cors_origins: list[str] = ["http://localhost:5174"]
 
     @field_validator("fernet_key", mode="before")
