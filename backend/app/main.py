@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
+from app.api.uploads import router as uploads_router
 from app.core.config import get_settings
 
 
@@ -15,6 +16,8 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    application.include_router(uploads_router)
 
     @application.get("/health")
     def health() -> dict[str, str]:
