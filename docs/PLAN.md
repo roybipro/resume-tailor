@@ -2,6 +2,15 @@
 
 Source of truth for *what* to build: [PRD.md](PRD.md). This file covers *how*: architecture, milestones, branches, and how the AI agents that build it are organized. Progress is logged in [AGENT_LOG.md](AGENT_LOG.md).
 
+## Status
+
+*Updated by the lead after each milestone so a successor can resume from the repo alone.*
+
+- **Current milestone:** M1 (`feat/profile-schema-parsing`, issue #2). Done: M0.
+- **Issues:** milestone Mn is GitHub issue #(n+1). GitHub milestones: MVP, v1.1, v1.2, v2.
+- **Local ports:** Postgres+pgvector on 5434 (`docker compose up -d db`), backend on 8010, web on 5174 (`/api` proxied to backend).
+- **Delegation mechanism:** the lead uses the Agent tool (synchronous) with a `model` parameter; workers edit files and run tests but never commit; the lead reviews, re-runs checks and commits.
+
 ## Decisions on open questions
 
 | PRD open question | Default for this build | Why |
