@@ -1,0 +1,94 @@
+# Resume Tailor — Build Plan
+
+Source of truth for *what* to build: [PRD.md](PRD.md). This file covers *how*: architecture, milestones, branches, and how the AI agents that build it are organized. Progress is logged in [AGENT_LOG.md](AGENT_LOG.md).
+
+## Decisions on open questions
+
+| PRD open question | Default for this build | Why |
+|---|---|---|
+| Single user or many? | Single user, no auth until v2. Every table still has a `user_id` column (fixed local user) so auth can be added later without a migration rewrite. | PRD makes auth a v2 item. |
+| Paid API or local LLM? | Both, behind one `LLMProvider` interface: `anthropic` (default, cheap model for cost target), `ollama` (fully local), `fake` (deterministic, used by all tests and CI). | NFR Portability; tests must not need a key. |
+| One page always? | One page by default; `max_pages=2` option allowed for the research persona. | Researcher persona in PRD. |
+| Personal tool or product? | Built as a clean public open-source project with an eval harness, so either path stays open. | — |
+
+## Architecture
+
+```
+resume-tailor/
+├── backend/            Python 3.12, FastAPI, SQLAlchemy 2 + Alembic, Pydantic v2
+│   └── app/
+│       ├── api/        REST routes (profiles, jobs, tailor, export, applications)
+│       ├── core/       config, logging, run telemetry (prompt version, model, latency, tokens)
+│       ├── db/         models, session, migrations
+│       ├── schemas/    master-profile, JD analysis, tailored-resume (Pydantic = contract)
+│       ├── parsing/    PDF/DOCX text extraction → profile (heuristic + LLM, confidence flags)
+│       ├── llm/        LLMProvider protocol + anthropic / ollama / fake; structured-output + retry
+│       ├── jd/         JD analysis, injection-safe prompting, cache by content hash
+│       ├── tailor/     retrieval/ranking, selection, rephrasing with source-ID citations
+│       ├── verify/     numeric/skill grounding checks, NLI entailment (optional model), revert/flag
+│       ├── match/      match score, coverage per requirement, gaps
+│       ├── render/     Typst templates → PDF, DOCX export, ATS re-extraction check
+│       └── cover/      grounded cover letter
+├── web/                Vite + React + TypeScript; WCAG 2.1 AA; screens 1–7 from the PRD
+├── extension/          Manifest V3 browser extension (FR-15)
+├── eval/               10+ synthetic JDs, sample profile, metric scripts (coverage, unsupported claims, ATS)
+├── docker-compose.yml  Postgres 16 + pgvector
+└── docs/
+```
+
+Key rules every agent must respect:
+
+- **Grounding is the product.** Every tailored bullet carries `source_bullet_id`; anything with a number or skill not present in its source is rejected (FR-10/11). The LLM may only rephrase/select, never add facts.
+- **JD text is untrusted.** It goes into prompts inside clearly delimited data blocks, never as instructions; LLM output is schema-validated (Pydantic) or rejected.
+- **Tests never call a real LLM.** Use the `fake` provider. Real-provider runs are opt-in via env vars.
+- **Embeddings and NLI are optional extras** (`sentence-transformers`, cross-encoder NLI). A lexical fallback (BM25/keyword) keeps everything working without them.
+- **Privacy:** uploaded files encrypted at rest (Fernet key from env), `DELETE /me` wipes all data, no secrets in the repo (`.env.example` only).
+
+## Milestones, branches and PRs
+
+One GitHub issue per milestone, one branch per milestone, one PR per branch that `Closes #<issue>`. PRs merge into `main` after tests pass and a reviewer agent signs off. Releases are git tags.
+
+| # | Branch | Scope | PRD refs | Release |
+|---|---|---|---|---|
+| M0 | `chore/scaffold` | Monorepo layout, backend/web skeletons, tooling (ruff, mypy, pytest, eslint, vitest), docker-compose, CI | — | — |
+| M1 | `feat/profile-schema-parsing` | Master-profile schema, PDF/DOCX upload ≤5 MB, parser, stable bullet IDs, skill tags, metrics | FR-1–3 | MVP |
+| M2 | `feat/profile-versioning-api` | Profile CRUD, reorder, immutable versions | FR-4 | MVP |
+| M3 | `feat/llm-and-jd-analysis` | LLMProvider + providers, JD analysis, injection defense, JD cache, run telemetry | FR-5, NFR | MVP |
+| M4 | `feat/tailoring-engine` | Retrieval/ranking, selection, rephrase with citations, one-page budget | FR-6 | MVP |
+| M5 | `feat/pdf-rendering` | Typst template, PDF export, ATS re-extraction test | FR-7 | MVP |
+| M6 | `feat/web-mvp` | Screens: upload, profile review, dashboard, new job, export | US-1–5 | MVP → tag `v0.1.0` |
+| M7 | `feat/grounding-verifier` | Numeric/skill checks, NLI, revert/flag | FR-10, FR-11 | v1.1 |
+| M8 | `feat/match-report` | Match score, coverage, gaps (API + screen) | FR-8 | v1.1 |
+| M9 | `feat/diff-review` | Side-by-side diff, accept/reject per bullet (API + screen) | FR-9 | v1.1 → tag `v1.1.0` |
+| M10 | `feat/docx-and-templates` | DOCX export, 2 more templates | FR-12 | v1.2 |
+| M11 | `feat/cover-letter` | Grounded cover letter | FR-13 | v1.2 |
+| M12 | `feat/application-tracker` | Applications linked to resume versions | FR-14 | v1.2 |
+| M13 | `chore/eval-harness` | Eval set + metrics report vs PRD targets | Success metrics | v1.2 → tag `v1.2.0` |
+| M14 | `feat/browser-extension` | MV3 extension sending page JD text to the app | FR-15 | v2 → tag `v2.0.0-alpha` |
+
+## Agent organization
+
+The user asked for one lead agent with full authority that delegates to smaller agents sized to the job.
+
+```
+Main session (Claude Code) ── sets up repo + plan, launches the lead, reports to the user
+└── Lead / Orchestrator (Opus) ── owns plan, branches, issues, PRs, merges, AGENT_LOG
+    ├── Architect / grounding-critical work (Opus): schemas, tailoring engine, verifier
+    ├── Implementers (Sonnet): API, parsing, rendering, web screens, match/diff, DOCX, tracker
+    ├── Light workers (Haiku): docs, fixtures, eval JDs, CI config, extension boilerplate
+    └── Reviewers (Sonnet): code review, security review (prompt injection), a11y review
+```
+
+| Work type | Model | Examples |
+|---|---|---|
+| Orchestration, architecture, anything that decides whether a claim is true | **Opus** | Lead, schema design, tailoring prompts, verifier |
+| Standard feature implementation | **Sonnet** | FastAPI routes, parser, Typst renderer, React screens |
+| Mechanical / low-risk | **Haiku** | README/docs, sample data, CI YAML, MV3 boilerplate |
+| Review gates before merge | **Sonnet** | code-reviewer, security-reviewer, a11y-architect |
+
+Rules for every agent:
+
+- Work only on its own branch; commit as the repo's git user. **No `Co-Authored-By` trailers and no "Generated with Claude Code" lines** in commits or PRs.
+- Never commit secrets; never put real personal data in fixtures (synthetic profiles only).
+- Run tests before reporting done; report what was not verified.
+- Append one row to `AGENT_LOG.md` per delegated task.
