@@ -61,6 +61,7 @@ ignore_missing_imports = true
 testpaths = ["tests"]
 markers = [
     "db: tests that need a reachable Postgres database (skipped otherwise)",
+    "acceptance: MVP acceptance criteria (PRD), run through the HTTP API with the fake provider",
     "live: tests that call a real LLM API (need ANTHROPIC_API_KEY; skipped by default)",
 ]
 addopts = "-m \"not live\""
