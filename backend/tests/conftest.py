@@ -1,3 +1,4 @@
+import os
 from collections.abc import Iterator
 
 import pytest
@@ -28,6 +29,8 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     db_items = [item for item in items if item.get_closest_marker("db")]
     if not db_items or _db_reachable():
         return
+    if os.getenv("CI"):
+        pytest.exit("Postgres is required in CI but is not reachable", returncode=1)
     skip = pytest.mark.skip(reason="Postgres database is not reachable")
     for item in db_items:
         item.add_marker(skip)

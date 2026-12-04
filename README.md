@@ -6,7 +6,7 @@ Generate a job-specific, ATS-friendly resume from a verified master profile and 
 
 ## Quick start
 
-Prerequisites: [uv](https://docs.astral.sh/uv/), Node 20+, Docker, [Typst](https://typst.app/) (needed for PDF export from M5).
+Prerequisites: [uv](https://docs.astral.sh/uv/), Node 20.19+, Docker, [Typst](https://typst.app/) (needed for PDF export from M5).
 
 ```bash
 # 1. Database (Postgres 16 + pgvector on localhost:5434)
