@@ -97,6 +97,7 @@ class Upload(Base):
     user_id: Mapped[str] = _user_fk()
     filename: Mapped[str] = mapped_column(String(255), nullable=False, default="")
     content_type: Mapped[str] = mapped_column(String(100), nullable=False, default="")
+    # Stored (encrypted) size in bytes, not the plaintext length.
     size: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     created_at: Mapped[datetime] = _created_at()
 

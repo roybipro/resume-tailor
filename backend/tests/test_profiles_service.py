@@ -6,7 +6,16 @@ from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.db.models import LOCAL_USER_ID, Profile, ProfileVersion, Upload, User
+from app.db.models import (
+    LOCAL_USER_ID,
+    Application,
+    Job,
+    Profile,
+    ProfileVersion,
+    TailoredResume,
+    Upload,
+    User,
+)
 from app.parsing import storage
 from app.schemas.api import AddBulletOp, DeleteBulletOp, MoveBulletOp, UpdateBulletOp
 from app.schemas.profile import Bullet, MasterProfile
@@ -142,6 +151,35 @@ def test_delete_profile_cascades(db_session: Session, sample_profile: MasterProf
         service.get_profile(db_session, row.id)
 
 
+def test_delete_profile_deletes_its_applications(
+    db_session: Session, sample_profile: MasterProfile
+) -> None:
+    row, version = service.create_profile(db_session, sample_profile)
+    other, other_version = service.create_profile(db_session, sample_profile, name="Other")
+    job = Job(user_id=LOCAL_USER_ID, jd_text="jd", jd_hash="h")
+    db_session.add(job)
+    db_session.flush()
+    mine = TailoredResume(
+        user_id=LOCAL_USER_ID, job_id=job.id, profile_version_id=version.id, data={}
+    )
+    theirs = TailoredResume(
+        user_id=LOCAL_USER_ID, job_id=job.id, profile_version_id=other_version.id, data={}
+    )
+    db_session.add_all([mine, theirs])
+    db_session.flush()
+    db_session.add_all(
+        [
+            Application(user_id=LOCAL_USER_ID, job_id=job.id, tailored_resume_id=mine.id),
+            Application(user_id=LOCAL_USER_ID, job_id=job.id, tailored_resume_id=theirs.id),
+        ]
+    )
+    db_session.flush()
+    service.delete_profile(db_session, row.id)
+    remaining = db_session.scalars(select(Application)).all()
+    assert [a.tailored_resume_id for a in remaining] == [theirs.id]
+    assert other.id
+
+
 def test_delete_all_user_data_wipes_rows_and_uploads(
     db_session: Session, sample_profile: MasterProfile
 ) -> None:
@@ -153,6 +191,9 @@ def test_delete_all_user_data_wipes_rows_and_uploads(
     for model in (Profile, ProfileVersion, Upload):
         assert db_session.scalar(select(func.count()).select_from(model)) == 0
     assert db_session.get(User, LOCAL_USER_ID) is not None
+    # Files are removed by the API layer after commit, not by the service.
+    assert storage.load_upload(upload_id) == b"%PDF- fake"
+    assert storage.delete_all() == 1
     with pytest.raises(storage.UploadNotFoundError):
         storage.load_upload(upload_id)
 

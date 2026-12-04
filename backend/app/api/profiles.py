@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import Profile, ProfileVersion
 from app.db.session import get_db
+from app.parsing import storage
 from app.schemas.api import (
     Note,
     OpsRequest,
@@ -181,4 +182,5 @@ def delete_me(db: Db) -> Response:
     """Wipe every row and stored upload belonging to the local user."""
     service.delete_all_user_data(db)
     db.commit()
+    storage.delete_all()  # files go only after the DB commit succeeded
     return Response(status_code=204)

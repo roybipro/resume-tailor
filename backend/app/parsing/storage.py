@@ -119,6 +119,16 @@ def load_upload(upload_id: str) -> bytes:
         raise UploadNotFoundError(upload_id) from exc
 
 
+def upload_size(upload_id: str) -> int:
+    """Stored (encrypted) size in bytes of ``upload_id``; raises :class:`UploadNotFoundError`."""
+    if not _ID_RE.match(upload_id):
+        raise UploadNotFoundError(upload_id)
+    try:
+        return (_uploads_dir() / f"{upload_id}.bin").stat().st_size
+    except FileNotFoundError as exc:
+        raise UploadNotFoundError(upload_id) from exc
+
+
 def delete_all() -> int:
     """Delete every stored upload (the key file is kept). Return how many were removed."""
     removed = 0

@@ -2,6 +2,8 @@
 
 Versions are append-only. Saving never mutates an old row; it validates, keeps every existing
 entry/bullet ID, gives new rows a fresh ``new_id`` and writes ``version_number + 1``.
+IDs: creation assigns deterministic content-hash IDs (``assign_missing_ids``); edits assign
+random IDs (``new_id``) to new rows; existing IDs never change.
 Functions flush but never commit: the caller (API layer) owns the transaction.
 """
 
@@ -123,7 +125,7 @@ def record_upload(
 ) -> Upload:
     """Remember a stored upload (idempotent). Raises :class:`UploadMissingError` if unknown."""
     try:
-        size = len(storage.load_upload(upload_id))
+        size = storage.upload_size(upload_id)  # stored (encrypted) size; no decryption needed
     except storage.UploadNotFoundError as exc:
         raise UploadMissingError(upload_id) from exc
     existing = db.get(Upload, upload_id)
@@ -234,15 +236,26 @@ def apply_profile_ops(
 
 def delete_profile(db: Session, profile_id: str) -> None:
     row = get_profile(db, profile_id)
-    # Versions, tailored resumes built from them and their applications cascade in the DB.
+    # Versions and the tailored resumes built from them cascade in the DB, but
+    # ``applications.tailored_resume_id`` is ON DELETE SET NULL, so delete those applications
+    # explicitly first (they would otherwise survive pointing at nothing).
+    resume_ids = (
+        select(TailoredResume.id)
+        .join(ProfileVersion, TailoredResume.profile_version_id == ProfileVersion.id)
+        .where(ProfileVersion.profile_id == row.id)
+    )
+    db.execute(delete(Application).where(Application.tailored_resume_id.in_(resume_ids)))
     db.execute(delete(Profile).where(Profile.id == row.id))
     db.expire_all()
 
 
 def delete_all_user_data(db: Session, user_id: str = LOCAL_USER_ID) -> None:
-    """Remove every row owned by the user (the user row stays) and every stored upload."""
+    """Remove every row owned by the user (the user row stays).
+
+    Stored upload files are not touched here: the caller must call ``storage.delete_all()``
+    only after the transaction commits, so a failed commit never loses files.
+    """
     for model in (Application, TailoredResume, LlmRun, Job, Profile, Upload):
         db.execute(delete(model).where(model.user_id == user_id))
     db.flush()
     db.expire_all()
-    storage.delete_all()

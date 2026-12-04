@@ -225,7 +225,11 @@ def test_create_from_parse_result_end_to_end(db_client: TestClient, db_session: 
     assert body["current_version"]["version_number"] == 1
     assert body["current_version"]["data"] == parsed["profile"]
     upload = db_session.get(Upload, parsed["upload_id"])
-    assert upload is not None and upload.size == len(pdf) and upload.filename == "r.pdf"
+    assert (
+        upload is not None
+        and upload.size == storage.upload_size(parsed["upload_id"])
+        and upload.filename == "r.pdf"
+    )
     unknown = db_client.post(
         "/profiles", json={"upload_id": "f" * 32, "profile": parsed["profile"]}
     )
