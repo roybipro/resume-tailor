@@ -1,0 +1,155 @@
+import type {
+  AnalyzeResponse,
+  JobSummary,
+  MasterProfile,
+  Paper,
+  ParseResponse,
+  ProfileOut,
+  ProfileSummary,
+  TailoredOut,
+  TailoredSummaryOut,
+  TailorResponse,
+  VersionSummary,
+} from "./types";
+
+export const API_BASE = "/api";
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly detail: unknown;
+
+  constructor(status: number, message: string, detail?: unknown) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
+/** FastAPI errors: `detail` is a string, or a list of `{loc, msg}` validation errors. */
+export function formatDetail(detail: unknown, fallback: string): string {
+  if (typeof detail === "string" && detail.trim()) return detail;
+  if (Array.isArray(detail)) {
+    const parts = detail
+      .map((item) => {
+        if (item && typeof item === "object" && "msg" in item) {
+          const { msg, loc } = item as { msg: unknown; loc?: unknown };
+          const where = Array.isArray(loc)
+            ? loc.filter((p) => p !== "body").join(" › ")
+            : "";
+          return where ? `${where}: ${String(msg)}` : String(msg);
+        }
+        return null;
+      })
+      .filter((p): p is string => p !== null);
+    if (parts.length) return parts.join("; ");
+  }
+  return fallback;
+}
+
+async function toApiError(res: Response): Promise<ApiError> {
+  let detail: unknown;
+  try {
+    detail = ((await res.json()) as { detail?: unknown }).detail;
+  } catch {
+    detail = undefined;
+  }
+  return new ApiError(
+    res.status,
+    formatDetail(detail, `Request failed (${res.status}).`),
+    detail,
+  );
+}
+
+async function send(path: string, init?: RequestInit): Promise<Response> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, init);
+  } catch {
+    throw new ApiError(0, "Could not reach the server. Check that the backend is running.");
+  }
+  if (!res.ok) throw await toApiError(res);
+  return res;
+}
+
+async function json<T>(path: string, init?: RequestInit): Promise<T> {
+  return (await send(path, init)).json() as Promise<T>;
+}
+
+function jsonBody(method: string, body: unknown): RequestInit {
+  return {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  };
+}
+
+export function parseResume(file: File): Promise<ParseResponse> {
+  const form = new FormData();
+  form.append("file", file);
+  return json<ParseResponse>("/profiles/parse", { method: "POST", body: form });
+}
+
+export const listProfiles = () => json<ProfileSummary[]>("/profiles");
+export const getProfile = (id: string) => json<ProfileOut>(`/profiles/${encodeURIComponent(id)}`);
+export const listVersions = (id: string) =>
+  json<VersionSummary[]>(`/profiles/${encodeURIComponent(id)}/versions`);
+
+export function createProfile(body: {
+  profile: MasterProfile;
+  name?: string | null;
+  upload_id?: string | null;
+  filename?: string;
+  content_type?: string;
+}): Promise<ProfileOut> {
+  const payload: Record<string, unknown> = { profile: body.profile };
+  if (body.name) payload.name = body.name;
+  if (body.upload_id) {
+    payload.upload_id = body.upload_id;
+    payload.filename = body.filename ?? "";
+    payload.content_type = body.content_type ?? "";
+  }
+  return json<ProfileOut>("/profiles", jsonBody("POST", payload));
+}
+
+export function replaceProfile(id: string, profile: MasterProfile, note = ""): Promise<ProfileOut> {
+  const query = note ? `?note=${encodeURIComponent(note)}` : "";
+  return json<ProfileOut>(`/profiles/${encodeURIComponent(id)}${query}`, jsonBody("PUT", profile));
+}
+
+export const listJobs = () => json<JobSummary[]>("/jobs");
+
+export function analyzeJob(body: {
+  jd_text: string;
+  title?: string;
+  company?: string;
+  url?: string;
+}): Promise<AnalyzeResponse> {
+  const payload: Record<string, string> = { jd_text: body.jd_text };
+  for (const key of ["title", "company", "url"] as const) {
+    const value = body[key]?.trim();
+    if (value) payload[key] = value;
+  }
+  return json<AnalyzeResponse>("/jobs/analyze", jsonBody("POST", payload));
+}
+
+export function tailor(body: {
+  profile_id: string;
+  job_id: string;
+  max_pages: 1 | 2;
+}): Promise<TailorResponse> {
+  return json<TailorResponse>("/tailor", jsonBody("POST", body));
+}
+
+export const listTailored = () => json<TailoredSummaryOut[]>("/tailored");
+export const getTailored = (id: string) =>
+  json<TailoredOut>(`/tailored/${encodeURIComponent(id)}`);
+
+export function pdfUrl(id: string, paper: Paper): string {
+  return `${API_BASE}/tailored/${encodeURIComponent(id)}/pdf?paper=${paper}`;
+}
+
+export async function fetchPdf(id: string, paper: Paper): Promise<Blob> {
+  const res = await send(`/tailored/${encodeURIComponent(id)}/pdf?paper=${paper}`);
+  return res.blob();
+}

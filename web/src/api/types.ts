@@ -1,0 +1,29 @@
+import type { components } from "./schema";
+
+type S = components["schemas"];
+
+export type MasterProfile = S["MasterProfile"];
+export type Bullet = S["Bullet"];
+export type ExperienceEntry = S["ExperienceEntry"];
+export type ProjectEntry = S["ProjectEntry"];
+export type SkillGroup = S["SkillGroup"];
+export type EducationEntry = S["EducationEntry"];
+export type PublicationEntry = S["PublicationEntry"];
+export type Link = S["Link"];
+export type ParseResponse = S["ParseResponse"];
+export type ProfileOut = S["ProfileOut"];
+export type ProfileSummary = S["ProfileSummary"];
+export type VersionSummary = S["VersionSummary"];
+export type AnalyzeResponse = S["AnalyzeResponse"];
+export type JDAnalysis = S["JDAnalysis"];
+export type Requirement = S["Requirement"];
+export type JobSummary = S["JobSummary"];
+export type TailorResponse = S["TailorResponse"];
+export type TailorRequest = S["TailorRequest"];
+export type TailoredResume = S["TailoredResume"];
+export type TailoredBullet = S["TailoredBullet"];
+export type TailoredSummaryOut = S["TailoredSummaryOut"];
+export type TailoredOut = S["TailoredOut"];
+export type ReportOut = S["ReportOut"];
+
+export type Paper = "us-letter" | "a4";
