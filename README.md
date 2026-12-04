@@ -4,6 +4,37 @@ Generate a job-specific, ATS-friendly resume from a verified master profile and 
 
 > Status: under active development. See [docs/PLAN.md](docs/PLAN.md) for milestones and [docs/AGENT_LOG.md](docs/AGENT_LOG.md) for progress.
 
+## Quick start
+
+Prerequisites: [uv](https://docs.astral.sh/uv/), Node 20.19+, Docker, [Typst](https://typst.app/) (needed for PDF export from M5).
+
+```bash
+# 1. Database (Postgres 16 + pgvector on localhost:5434)
+docker compose up -d db
+
+# 2. Backend (http://localhost:8010)
+cd backend
+uv sync
+uv run alembic upgrade head
+uv run uvicorn app.main:app --port 8010 --reload
+
+# 3. Web (http://localhost:5174)
+cd ../web
+npm install
+npm run dev
+```
+
+Copy `.env.example` to `.env` to override any `RT_*` setting. The default LLM provider is `fake`; no API key is needed to run or test.
+
+Tests and checks:
+
+```bash
+cd backend && uv run pytest -q && uv run ruff check . && uv run mypy app
+cd web && npm run lint && npm run typecheck && npm test
+```
+
+Or use `make db-up`, `make backend-dev`, `make web-dev`, `make test`, `make lint`.
+
 ## Docs
 
 - [Product requirements](docs/PRD.md)
