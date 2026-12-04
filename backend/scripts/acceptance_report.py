@@ -40,6 +40,10 @@ MANUAL = [
     "(heuristic JD extraction, extractive tailoring). No API key was used, so live-model "
     "analysis, rephrasing and the 60 s budget with real network latency are not covered "
     "(`pytest -m live` is the place for that).",
+    "**AC3 and AC8 run against the deterministic fake provider.** They verify the pipeline's "
+    "structural guards (JD delimiting, schema validation, the grounding gate), not a real "
+    "LLM's resistance to prompt injection. A `pytest -m live` run with a real provider is "
+    "future work.",
     "**Timings (AC6)** exclude LLM latency (the fake provider answers instantly); they measure "
     "the API, database, grounding checks and the Typst compile (page-budget loop plus the "
     "final render) on this machine.",

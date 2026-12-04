@@ -327,12 +327,13 @@ def _unselected(profile: MasterProfile, selection: Selection) -> list[DroppedIte
     """Entries and bullets the relevance/page-budget selection left out, for the report."""
     out: list[DroppedItem] = []
     reason = "not selected: lower relevance within the page budget"
+    selected = {e.entry_id: e for s in selection.sections for e in s.entries}
     for _, entry in profile.iter_entries():
-        chosen = selection.entry(entry.id)
+        chosen = selected.get(entry.id)
         if chosen is None:
             out.append(DroppedItem(entry.id, "entry", reason))
             continue
-        kept = set(chosen[1].bullet_ids)
+        kept = set(chosen.bullet_ids)
         for bullet in getattr(entry, "bullets", ()):
             if bullet.id not in kept:
                 out.append(DroppedItem(bullet.id, "bullet", reason))

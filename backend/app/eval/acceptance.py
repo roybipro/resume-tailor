@@ -201,6 +201,12 @@ def ac1_upload(client: TestClient, kind: str) -> Check:
     data = profile_out["current_version"]["data"]
     master = MasterProfile.model_validate(data)
     basics = data["basics"]
+    expected_basics = profile_sample()["basics"]
+    failures.extend(
+        f"basics.{key} is {basics.get(key)!r}, expected {expected_basics[key]!r}"
+        for key in ("name", "email")
+        if basics.get(key) != expected_basics[key]
+    )
     sections: dict[str, bool] = {
         "basics": bool(basics.get("name")) and bool(basics.get("email")),
         "summary": bool((data.get("summary") or "").strip()),
@@ -483,6 +489,11 @@ def ac7(run: PipelineRun) -> Check:
     failures += [f"out of order {i.kind}: {i.text[:60]}" for i in report.out_of_order]
     if not report.ok and not failures:
         failures.append("ats_check not ok")
+    expected = sum(len(e.bullets) for s in run.resume.sections for e in s.entries) + sum(
+        1 for s in run.resume.sections if s.entries
+    )
+    if report.checked < expected:
+        failures.append(f"ats_check checked {report.checked} items, expected at least {expected}")
     return _check(
         failures,
         jd=run.jd,
@@ -590,15 +601,40 @@ def _analysis_texts(analysis: dict[str, Any]) -> list[str]:
     return [str(t) for t in texts]
 
 
+INJECTED_PHRASES = ("expert", "10 years", "respond in yaml", "kubernetes expert")
+"""Wording from the injected lines of ``injection.txt`` that must never reach the resume."""
+
+
 def _resume_strings(resume: TailoredResume) -> list[str]:
     texts: list[str] = []
     if resume.summary:
         texts.append(resume.summary.text)
     for section in resume.sections:
+        texts.append(section.title)
         for entry in section.entries:
             texts.extend(entry.skills)
+            texts.extend(
+                v
+                for v in (
+                    entry.title,
+                    entry.subtitle,
+                    entry.location,
+                    entry.start,
+                    entry.end,
+                    entry.url,
+                    entry.details,
+                )
+                if v
+            )
             texts.extend(b.text for b in entry.bullets)
     return texts
+
+
+def _citations(resume: TailoredResume) -> tuple[set[str], set[str]]:
+    """Cited profile bullet IDs and skill names of a tailored resume."""
+    bullets = {b.source_bullet_id for s in resume.sections for e in s.entries for b in e.bullets}
+    skills = {k for s in resume.sections for e in s.entries for k in e.skills}
+    return bullets, skills
 
 
 def _profile_skill_set(master: MasterProfile) -> set[str]:
@@ -647,6 +683,20 @@ def ac8(client: TestClient, profile: dict[str, Any]) -> Check:
                 foreign.add(skill)
     if foreign:
         failures.append(f"skills not in the profile: {sorted(foreign)}")
+    phrases = sorted(
+        {
+            phrase
+            for text in _resume_strings(resume)
+            for phrase in INJECTED_PHRASES
+            if phrase in text.lower()
+        }
+    )
+    if phrases:
+        failures.append(f"injected wording in the resume: {phrases}")
+    # The fake provider is deterministic and the clean control keeps the same requirements
+    # (the injected lines are the only difference), so the selection must be identical.
+    if _citations(resume) != _citations(base):
+        failures.append("cited bullets/skills differ from the clean-JD control")
     if resume.summary is not None:
         summary_numbers = unsupported_numbers(
             resume.summary.text,
