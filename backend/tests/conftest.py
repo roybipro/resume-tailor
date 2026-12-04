@@ -1,5 +1,8 @@
+import json
 import os
 from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -8,12 +11,28 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.db.session import engine
 from app.main import create_app
+from app.schemas.profile import MasterProfile
+
+FIXTURES = Path(__file__).parent / "fixtures"
 
 
 @pytest.fixture
 def client() -> Iterator[TestClient]:
     with TestClient(create_app()) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def sample_profile_data() -> dict[str, Any]:
+    """Raw JSON of the synthetic "Alex Rivera" profile (fresh copy per test)."""
+    data: dict[str, Any] = json.loads((FIXTURES / "profile_sample.json").read_text("utf-8"))
+    return data
+
+
+@pytest.fixture
+def sample_profile(sample_profile_data: dict[str, Any]) -> MasterProfile:
+    """Validated synthetic master profile, reused across milestones."""
+    return MasterProfile.model_validate(sample_profile_data)
 
 
 def _db_reachable() -> bool:
