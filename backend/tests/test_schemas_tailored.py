@@ -216,6 +216,7 @@ def test_rephrased_bullet_must_be_grounded(sample_profile: MasterProfile) -> Non
         "bullet 'b_nw_etl': number '2000000/d' is not in the source",
         "bullet 'b_nw_etl': number 'year:2019' is not in the source",
         "bullet 'b_nw_etl': skill 'Apache Spark' is not in the source",
+        "bullet 'b_nw_etl': word 'since' is not in the source",
     ]
 
 
@@ -228,6 +229,8 @@ def test_rephrased_bullet_cannot_borrow_from_other_bullets(sample_profile: Maste
     assert problems == [
         "bullet 'b_nw_etl': number '40%' is not in the source",
         "bullet 'b_nw_etl': skill 'Redis' is not in the source",
+        "bullet 'b_nw_etl': word 'cutting' is not in the source",
+        "bullet 'b_nw_etl': word 'latency' is not in the source",
     ]
 
 
@@ -239,28 +242,84 @@ def test_rephrased_bullet_with_equivalent_facts_is_ok(sample_profile: MasterProf
     assert check_citations(tailored, sample_profile) == []
 
 
+def test_rephrased_bullet_scope_inflation_rejected(sample_profile: MasterProfile) -> None:
+    tailored = _valid(sample_profile)
+    tailored.sections[0].entries[0].bullets[
+        0
+    ].text = "Led a team that built an ETL pipeline with Python and Apache Airflow"
+    assert check_citations(tailored, sample_profile) == [
+        "bullet 'b_nw_etl': scope word 'Led' is not in the source",
+        "bullet 'b_nw_etl': scope word 'team' is not in the source",
+    ]
+
+
 def test_summary_must_be_grounded_in_cited_sources(sample_profile: MasterProfile) -> None:
     tailored = _valid(sample_profile)
     assert tailored.summary is not None
-    tailored.summary.text = "ML engineer who cut AWS costs by $18K and processes 1.2M records daily"
+    tailored.summary.text = (
+        "Cut monthly AWS spend by $18K with Docker and Kubernetes. "
+        "Built an ETL pipeline that processes 1.2M records per day."
+    )
     tailored.summary.source_ids = ["summary", "b_nw_etl"]
     problems = check_citations(tailored, sample_profile)
-    assert problems == [
+    assert problems[:4] == [
         "summary: number '$18000' is not in the source",
         "summary: skill 'AWS' is not in the source",
+        "summary: skill 'Docker' is not in the source",
+        "summary: skill 'Kubernetes' is not in the source",
     ]
+    assert len(problems) == 5 and problems[4].startswith("summary: sentence 'Cut monthly AWS")
     tailored.summary.source_ids = ["summary", "b_nw_etl", "b_nw_cost"]
     assert check_citations(tailored, sample_profile) == []
+
+
+def test_summary_cannot_combine_sources_in_one_sentence(sample_profile: MasterProfile) -> None:
+    tailored = _valid(sample_profile)
+    assert tailored.summary is not None
+    # Every fact is real and cited, but one sentence fuses two bullets into a new claim.
+    tailored.summary.text = "ML engineer who cut AWS costs by $18K and processes 1.2M records daily"
+    tailored.summary.source_ids = ["summary", "b_nw_etl", "b_nw_cost"]
+    [problem] = check_citations(tailored, sample_profile)
+    assert problem.startswith("summary: sentence 'ML engineer who cut AWS")
+
+
+def test_summary_equal_to_profile_summary_always_passes(sample_profile: MasterProfile) -> None:
+    tailored = _valid(sample_profile)
+    assert tailored.summary is not None and sample_profile.summary
+    tailored.summary.text = "  " + sample_profile.summary.replace(" ", "  ")
+    tailored.summary.source_ids = ["b_nw_etl"]
+    assert check_citations(tailored, sample_profile) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Engineer who led a team at Google building production systems.",
+        "Senior architect who owned the entire platform and mentored many engineers.",
+    ],
+)
+def test_invented_summary_rejected(sample_profile: MasterProfile, text: str) -> None:
+    tailored = _valid(sample_profile)
+    assert tailored.summary is not None
+    tailored.summary.text = text
+    tailored.summary.source_ids = ["b_bf_tests"]
+    [problem] = check_citations(tailored, sample_profile)
+    assert problem.startswith("summary: sentence") and "scope word" in problem
 
 
 def test_summary_can_cite_entries(sample_profile: MasterProfile) -> None:
     tailored = _valid(sample_profile)
     assert tailored.summary is not None
-    tailored.summary.text = "Built a C++ chess engine with a team of four in 2022"
+    tailored.summary.text = "Wrote a C++ chess engine with alpha-beta search."
     tailored.summary.source_ids = ["proj_chess"]
     assert check_citations(tailored, sample_profile) == []
+    # The year lives in another field of the entry: one sentence may not combine them.
+    tailored.summary.text = "Wrote a C++ chess engine in 2022"
+    [problem] = check_citations(tailored, sample_profile)
+    assert "year:2022" in problem
     tailored.summary.text = "Built a Rust chess engine with a team of five"
-    assert check_citations(tailored, sample_profile) == [
+    problems = check_citations(tailored, sample_profile)
+    assert problems[:2] == [
         "summary: number '5' is not in the source",
         "summary: skill 'Rust' is not in the source",
     ]

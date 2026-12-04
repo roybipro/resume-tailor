@@ -29,6 +29,7 @@ def _load_default_handlers() -> None:
     if not _defaults_loaded:
         _defaults_loaded = True
         import app.jd.fake_handler  # noqa: F401  (registers the JD-analysis handler)
+        import app.tailor.fake_handler  # noqa: F401  (registers the tailoring handler)
 
 
 def _estimate_tokens(*texts: str) -> int:

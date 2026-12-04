@@ -1,0 +1,195 @@
+"""``POST /tailor`` (FR-6) plus read access to stored, immutable tailored resumes."""
+
+import logging
+from datetime import datetime
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from app.api.jobs import provider_dep, rate_limit_dep, recorder_dep
+from app.api.render import PaperQuery, TemplateQuery, render_or_http_error
+from app.core.telemetry import InMemoryRunRecorder, RunRecorder
+from app.db.models import TailoredResume as TailoredResumeRow
+from app.db.session import get_db
+from app.llm.base import LLMProvider
+from app.render.typst import make_page_counter, typst_available
+from app.schemas.common import RequiredId, StrictModel
+from app.schemas.tailored import TailoredResume
+from app.services import tailoring as service
+from app.services.profiles import ProfileNotFoundError, VersionNotFoundError
+from app.tailor.budget import PageCounter
+from app.tailor.engine import DropKind, TailorInvariantError, TailorReport
+from app.tailor.retrieval import DenseReranker, get_dense_reranker
+
+logger = logging.getLogger(__name__)
+router = APIRouter(tags=["tailor"])
+Db = Annotated[Session, Depends(get_db)]
+
+
+class TailorRequest(StrictModel):
+    profile_id: RequiredId
+    job_id: RequiredId
+    max_pages: Literal[1, 2] = 1
+
+
+class DroppedOut(BaseModel):
+    id: str
+    kind: DropKind
+    reason: str
+
+
+class ReportOut(BaseModel):
+    """What the engine did. ``reverted`` bullets failed grounding and show the original text."""
+
+    status: Literal["ok", "fallback"]
+    dropped: list[DroppedOut]
+    reverted: list[str]
+    rephrased: list[str]
+    unchanged: list[str]
+    summary_source: Literal["llm", "profile", "none"]
+
+
+class TailorResponse(BaseModel):
+    tailored_id: str
+    resume: TailoredResume
+    report: ReportOut
+
+
+class TailoredSummaryOut(BaseModel):
+    id: str
+    job_id: str
+    profile_version_id: str
+    created_at: datetime
+
+
+class TailoredOut(TailoredSummaryOut):
+    resume: TailoredResume
+
+
+def page_counter_dep() -> PageCounter | None:
+    """Count pages with the real Typst renderer; fall back to the line estimate without Typst."""
+    return make_page_counter() if typst_available() else None
+
+
+def reranker_dep() -> DenseReranker | None:
+    """Dense re-ranking only when ``sentence-transformers`` and a locally cached model exist."""
+    return get_dense_reranker()
+
+
+def _report(status: Literal["ok", "fallback"], report: TailorReport) -> ReportOut:
+    return ReportOut(
+        status=status,
+        dropped=[DroppedOut(id=d.id, kind=d.kind, reason=d.reason) for d in report.dropped],
+        reverted=report.reverted,
+        rephrased=report.rephrased,
+        unchanged=report.unchanged,
+        summary_source=report.summary_source,
+    )
+
+
+def _summary(row: TailoredResumeRow) -> TailoredSummaryOut:
+    return TailoredSummaryOut(
+        id=row.id,
+        job_id=row.job_id,
+        profile_version_id=row.profile_version_id,
+        created_at=row.created_at,
+    )
+
+
+def _flush_runs(buffer: InMemoryRunRecorder, recorder: RunRecorder, db: Session) -> None:
+    """Write buffered runs. Telemetry is best effort: a failure is logged, never raised."""
+    try:
+        for run in buffer.records:
+            recorder.record(run)
+    except Exception:
+        logger.exception("failed to record tailoring telemetry")
+        db.rollback()
+
+
+@router.post("/tailor", response_model=TailorResponse, dependencies=[Depends(rate_limit_dep)])
+def tailor(
+    body: TailorRequest,
+    provider: Annotated[LLMProvider, Depends(provider_dep)],
+    recorder: Annotated[RunRecorder, Depends(recorder_dep)],
+    page_counter: Annotated[PageCounter | None, Depends(page_counter_dep)],
+    reranker: Annotated[DenseReranker | None, Depends(reranker_dep)],
+    db: Db,
+) -> TailorResponse:
+    # Runs are buffered and written after the tailored row commits (the DB recorder commits).
+    buffer = InMemoryRunRecorder()
+    try:
+        outcome = service.tailor_for_job(
+            db,
+            profile_id=body.profile_id,
+            job_id=body.job_id,
+            max_pages=body.max_pages,
+            provider=provider,
+            recorder=buffer,
+            page_counter=page_counter,
+            reranker=reranker,
+        )
+    except (ProfileNotFoundError, VersionNotFoundError) as exc:
+        raise HTTPException(status_code=404, detail="Profile not found.") from exc
+    except service.JobNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Job not found.") from exc
+    except service.JobNotAnalyzedError as exc:
+        raise HTTPException(
+            status_code=409, detail="The job has no analysis yet. Analyze the job first."
+        ) from exc
+    except TailorInvariantError as exc:
+        db.rollback()
+        _flush_runs(buffer, recorder, db)
+        raise HTTPException(
+            status_code=500, detail="Tailoring failed an internal grounding check."
+        ) from exc
+    db.commit()
+    # Built before telemetry so a failed (rolled-back) telemetry write cannot affect it.
+    response = TailorResponse(
+        tailored_id=outcome.row.id,
+        resume=outcome.result.resume,
+        report=_report(outcome.result.status, outcome.result.report),
+    )
+    _flush_runs(buffer, recorder, db)
+    return response
+
+
+@router.get("/tailored", response_model=list[TailoredSummaryOut])
+def list_tailored(
+    db: Db, job_id: Annotated[str | None, Query(max_length=64)] = None
+) -> list[TailoredSummaryOut]:
+    return [_summary(row) for row in service.list_tailored(db, job_id)]
+
+
+@router.get("/tailored/{tailored_id}", response_model=TailoredOut)
+def get_tailored(tailored_id: str, db: Db) -> TailoredOut:
+    try:
+        row = service.get_tailored(db, tailored_id)
+    except service.TailoredNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Tailored resume not found.") from exc
+    return TailoredOut(**_summary(row).model_dump(), resume=service.stored_resume(row))
+
+
+@router.get(
+    "/tailored/{tailored_id}/pdf",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}}},
+)
+def export_tailored_pdf(
+    tailored_id: str,
+    db: Db,
+    template: TemplateQuery = "classic",
+    paper: PaperQuery = "us-letter",
+) -> Response:
+    """Render a stored tailored resume to PDF (FR-7)."""
+    try:
+        row = service.get_tailored(db, tailored_id)
+    except service.TailoredNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Tailored resume not found.") from exc
+    pdf = render_or_http_error(service.stored_resume(row), template, paper)
+    return Response(
+        pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="resume-{tailored_id[:8]}.pdf"'},
+    )

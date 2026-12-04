@@ -6,7 +6,9 @@ Source of truth for *what* to build: [PRD.md](PRD.md). This file covers *how*: a
 
 *Updated by the lead after each milestone so a successor can resume from the repo alone.*
 
-- **Current milestone:** M1 (`feat/profile-schema-parsing`, issue #2). Done: M0.
+- **Current milestone:** M6 (`feat/web-mvp`, issue #7). Done: M0 (#16), M1 (#18), M2 (#19), M3 (#20), M5 (#21), M4 (#22).
+- **Open PR not from the lead:** #17 (`copilot/chorescaffold`) duplicates M0; left open for the owner to decide.
+- **Known follow-ups:** rephrase checker allows reordering numbers within a bullet (e.g. swapping from/to values) — to address in the M7 verifier; tailoring report is not persisted (needed for M9 diff review); CJK/emoji glyphs dropped by the bundled font.
 - **Issues:** milestone Mn is GitHub issue #(n+1). GitHub milestones: MVP, v1.1, v1.2, v2.
 - **Local ports:** Postgres+pgvector on 5434 (`docker compose up -d db`), backend on 8010, web on 5174 (`/api` proxied to backend).
 - **Delegation mechanism:** the lead uses the Agent tool (synchronous) with a `model` parameter; workers edit files and run tests but never commit; the lead reviews, re-runs checks and commits.

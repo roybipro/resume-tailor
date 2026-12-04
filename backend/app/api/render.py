@@ -16,7 +16,7 @@ TemplateQuery = Annotated[Literal["classic"], Query()]
 PaperQuery = Annotated[Literal["us-letter", "a4"], Query()]
 
 
-def _render(resume: TailoredResume, template: str, paper: str) -> bytes:
+def render_or_http_error(resume: TailoredResume, template: str, paper: str) -> bytes:
     if not typst_available():
         raise HTTPException(503, "PDF rendering is unavailable: the typst CLI is not installed.")
     try:
@@ -31,7 +31,7 @@ def _render(resume: TailoredResume, template: str, paper: str) -> bytes:
 def render_pdf_endpoint(
     resume: TailoredResume, template: TemplateQuery = "classic", paper: PaperQuery = "us-letter"
 ) -> Response:
-    pdf = _render(resume, template, paper)
+    pdf = render_or_http_error(resume, template, paper)
     return Response(
         pdf,
         media_type="application/pdf",
@@ -43,7 +43,7 @@ def render_pdf_endpoint(
 def ats_check_endpoint(
     resume: TailoredResume, template: TemplateQuery = "classic", paper: PaperQuery = "us-letter"
 ) -> AtsReport:
-    pdf = _render(resume, template, paper)
+    pdf = render_or_http_error(resume, template, paper)
     try:
         return ats_check(pdf, resume)
     except Exception as exc:  # pypdf raises many unrelated types on odd PDFs

@@ -367,6 +367,15 @@ class SkillVocab:
                 found.append(canonical)
         return found
 
+    def spans(self, text: str) -> list[tuple[int, int, str]]:
+        """``(start, end, canonical)`` of every skill mention in ``text``, in order."""
+        found: list[tuple[int, int, str]] = []
+        for match in self._pattern.finditer(text):
+            canonical = self._alias_to_canonical.get(_norm(match.group(0)))
+            if canonical is not None:
+                found.append((match.start(), match.end(), canonical))
+        return found
+
     def ends_with_skill(self, prefix: str) -> bool:
         """True if ``prefix`` ends with a skill alias plus one space (e.g. ``"Python "``)."""
         return self._suffix_pattern.search(prefix) is not None
