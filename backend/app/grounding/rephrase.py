@@ -166,6 +166,23 @@ def rephrase_problems(
             f"number '{token}' from the source is missing"
             for token in unsupported_numbers(source, [text], vocab)
         ]
+    scope, new = unjustified_words(text, source, vocab)
+    problems += [f"scope word '{w}' is not in the source" for w in scope]
+    problems += [f"word '{w}' is not in the source" for w in new]
+    return problems
+
+
+def content_words(text: str, vocab: SkillVocab) -> list[str]:
+    """Claim-bearing words of ``text``: skill mentions, function words and numbers removed."""
+    return _content_words(text, vocab)
+
+
+def unjustified_words(text: str, source: str, vocab: SkillVocab) -> tuple[list[str], list[str]]:
+    """``(scope_words, other_words)`` of ``text`` that ``source`` does not justify.
+
+    A word is justified by the same word in the source (up to inflection) or by a source word
+    of the same closed synonym group. Each list keeps first-seen order without duplicates.
+    """
     source_forms = _source_forms(source)
     scope: list[str] = []
     new: list[str] = []
@@ -175,9 +192,7 @@ def rephrase_problems(
         target = scope if _forms(word.casefold()) & _SCOPE_FORMS else new
         if word.casefold() not in {w.casefold() for w in target}:
             target.append(word)
-    problems += [f"scope word '{w}' is not in the source" for w in scope]
-    problems += [f"word '{w}' is not in the source" for w in new]
-    return problems
+    return scope, new
 
 
 def split_sentences(text: str) -> list[str]:

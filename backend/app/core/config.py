@@ -1,5 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -26,6 +27,11 @@ class Settings(BaseSettings):
     jd_rate_limit_per_minute: int = 30
     render_max_concurrency: int = 2
     cors_origins: list[str] = ["http://localhost:5174"]
+    # Verifier (FR-10/FR-11). The NLI cross-encoder is used only if the ``ml`` extra is
+    # installed AND the model is already in the local Hugging Face cache (never downloaded).
+    nli_model: str = "cross-encoder/nli-deberta-v3-xsmall"
+    nli_threshold: float = 0.5
+    verifier_mode: Literal["revert", "flag"] = "revert"
 
     @field_validator("fernet_key", mode="before")
     @classmethod
