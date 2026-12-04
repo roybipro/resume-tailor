@@ -11,6 +11,8 @@ from app.api import jobs
 from app.db.models import LOCAL_USER_ID, Job, LlmRun
 from app.db.models import TailoredResume as TailoredResumeRow
 from app.llm.fake import FakeProvider
+from app.render.ats import ats_check
+from app.render.typst import count_pages, typst_available
 from app.schemas.profile import MasterProfile
 from app.schemas.tailored import TailoredResume, check_citations
 from tests.conftest import FIXTURES
@@ -60,9 +62,14 @@ def test_end_to_end_from_pdf(client: TestClient, db_session: Session) -> None:
     assert body["report"]["status"] == "ok"
 
     fetched = client.get(f"/tailored/{body['tailored_id']}")
-    elapsed = time.perf_counter() - started
     assert fetched.status_code == 200
     stored = fetched.json()
+    exported = None
+    if typst_available():
+        exported = client.get(f"/tailored/{body['tailored_id']}/pdf")
+        assert exported.status_code == 200
+        assert exported.headers["content-type"] == "application/pdf"
+    elapsed = time.perf_counter() - started
     assert stored["resume"] == body["resume"]
     assert stored["job_id"] == job_id
     assert stored["profile_version_id"] == profile["current_version"]["id"]
@@ -73,6 +80,9 @@ def test_end_to_end_from_pdf(client: TestClient, db_session: Session) -> None:
     assert check_citations(resume, master) == []
     assert resume.iter_bullets()
     assert resume.profile_version_id == profile["current_version"]["id"]
+    if exported is not None:
+        assert count_pages(exported.content) == 1
+        assert ats_check(exported.content, resume).ok
 
     run = db_session.scalars(select(LlmRun).where(LlmRun.kind == "tailor")).one()
     assert run.job_id == job_id and run.status == "ok"
@@ -193,3 +203,7 @@ def test_telemetry_failure_after_commit_is_not_a_500(
     assert response.status_code == 200
     tailored_id = response.json()["tailored_id"]
     assert client.get(f"/tailored/{tailored_id}").status_code == 200
+
+
+def test_export_pdf_unknown_id_is_404(client: TestClient) -> None:
+    assert client.get("/tailored/does-not-exist/pdf").status_code == 404

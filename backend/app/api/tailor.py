@@ -4,15 +4,17 @@ import logging
 from datetime import datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.jobs import provider_dep, rate_limit_dep, recorder_dep
+from app.api.render import PaperQuery, TemplateQuery, render_or_http_error
 from app.core.telemetry import InMemoryRunRecorder, RunRecorder
 from app.db.models import TailoredResume as TailoredResumeRow
 from app.db.session import get_db
 from app.llm.base import LLMProvider
+from app.render.typst import make_page_counter, typst_available
 from app.schemas.common import RequiredId, StrictModel
 from app.schemas.tailored import TailoredResume
 from app.services import tailoring as service
@@ -67,8 +69,8 @@ class TailoredOut(TailoredSummaryOut):
 
 
 def page_counter_dep() -> PageCounter | None:
-    """Real page counting arrives with the PDF renderer; until then the line estimate is used."""
-    return None
+    """Count pages with the real Typst renderer; fall back to the line estimate without Typst."""
+    return make_page_counter() if typst_available() else None
 
 
 def reranker_dep() -> DenseReranker | None:
@@ -167,3 +169,27 @@ def get_tailored(tailored_id: str, db: Db) -> TailoredOut:
     except service.TailoredNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Tailored resume not found.") from exc
     return TailoredOut(**_summary(row).model_dump(), resume=service.stored_resume(row))
+
+
+@router.get(
+    "/tailored/{tailored_id}/pdf",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}}},
+)
+def export_tailored_pdf(
+    tailored_id: str,
+    db: Db,
+    template: TemplateQuery = "classic",
+    paper: PaperQuery = "us-letter",
+) -> Response:
+    """Render a stored tailored resume to PDF (FR-7)."""
+    try:
+        row = service.get_tailored(db, tailored_id)
+    except service.TailoredNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Tailored resume not found.") from exc
+    pdf = render_or_http_error(service.stored_resume(row), template, paper)
+    return Response(
+        pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="resume-{tailored_id[:8]}.pdf"'},
+    )
