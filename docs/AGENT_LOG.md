@@ -7,3 +7,6 @@ Every delegated task is recorded here: who did it, on which model, on which bran
 | 2026-12-04 | Setup | Repo init, PRD transcription, build plan, agent roster | Main session | Opus | `main` | — | Done |
 | 2026-12-04 | Setup | GitHub milestones, labels, issues #1-#15 | Lead | Opus | `main` | — | Done (gh CLI) |
 | 2026-12-04 | M0 | Monorepo scaffold: backend, web, docker-compose, CI, Makefile, README quick start | Implementer | Sonnet (Agent tool) | `chore/scaffold` | #16 | Done first pass; lead bumped CI Node to 22 |
+| 2026-12-04 | M0 | Scaffold review | Reviewer (ecc:code-reviewer) | Sonnet (Agent tool) | `chore/scaffold` | #16 | 4 should-fix findings, fixed by lead; merged |
+| 2026-12-04 | M1 | Profile/JD/tailored contracts, stable IDs, fact + skill extraction | Architect | Opus (Agent tool) | `feat/profile-schema-parsing` | #17 | Done, 183 tests |
+| 2026-12-04 | M1 | PDF/DOCX extraction, heuristic parser, encrypted storage, parse API, fixtures | Implementer | Sonnet (Agent tool) | `feat/profile-schema-parsing` | #17 | Done, 230 tests |
