@@ -53,3 +53,16 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     skip = pytest.mark.skip(reason="Postgres database is not reachable")
     for item in db_items:
         item.add_marker(skip)
+
+
+@pytest.fixture(autouse=True)
+def isolated_storage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """Point upload storage at a per-test temp dir (and a generated key); never touch the repo."""
+    from app.core.config import get_settings
+
+    storage = tmp_path / "storage"
+    monkeypatch.setenv("RT_STORAGE_DIR", str(storage))
+    monkeypatch.setenv("RT_FERNET_KEY", "")
+    get_settings.cache_clear()
+    yield storage
+    get_settings.cache_clear()
