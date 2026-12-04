@@ -113,6 +113,7 @@ class Job(Base):
     jd_text: Mapped[str] = mapped_column(Text, nullable=False)
     jd_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     analysis: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    analysis_cache_key: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     created_at: Mapped[datetime] = _created_at()
 
 
