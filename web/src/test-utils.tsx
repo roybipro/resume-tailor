@@ -39,7 +39,19 @@ export function mockFetch(routes: MockRoute[]) {
     }
     if (route.delay) await new Promise((r) => setTimeout(r, route.delay));
     const status = route.status ?? 200;
-    if (route.blob) return new Response(route.blob, { status });
+    if (route.blob) {
+      // jsdom's Blob is not the runtime's Blob, and some Node versions reject it in
+      // `new Response(...)`; return a minimal Response-like object instead.
+      const blob = route.blob;
+      return {
+        ok: status >= 200 && status < 300,
+        status,
+        headers: new Headers({ "content-type": blob.type }),
+        blob: () => Promise.resolve(blob),
+        json: () => Promise.reject(new Error("not JSON")),
+        text: () => Promise.resolve(""),
+      } as unknown as Response;
+    }
     return new Response(JSON.stringify(route.body ?? null), {
       status,
       headers: { "Content-Type": "application/json" },
