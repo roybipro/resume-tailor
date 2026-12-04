@@ -5,20 +5,70 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import text
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
-from app.db.session import engine
-from app.main import create_app
-from app.schemas.profile import MasterProfile
+DEFAULT_TEST_DATABASE_URL = "postgresql+psycopg://resume:resume@localhost:5434/resume_tailor_test"
+TEST_DATABASE_URL = os.getenv("RT_TEST_DATABASE_URL") or DEFAULT_TEST_DATABASE_URL
+# Point the app at the dedicated test database before any app module reads its settings, so the
+# dev database is never touched by the test suite.
+os.environ["RT_DATABASE_URL"] = TEST_DATABASE_URL
+
+from alembic.config import Config  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from alembic import command  # noqa: E402
+from app.db.session import engine, get_db  # noqa: E402
+from app.main import create_app  # noqa: E402
+from app.schemas.profile import MasterProfile  # noqa: E402
 
 FIXTURES = Path(__file__).parent / "fixtures"
+
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
 
 
 @pytest.fixture
 def client() -> Iterator[TestClient]:
     with TestClient(create_app()) as test_client:
+        yield test_client
+
+
+@pytest.fixture(scope="session")
+def migrated_db() -> None:
+    """Bring the configured database to the latest migration once per test session."""
+    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
+    cfg.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
+    command.upgrade(cfg, "head")
+
+
+@pytest.fixture
+def db_session(migrated_db: None) -> Iterator[Session]:
+    """A session whose work is rolled back after the test (commit() only releases a savepoint)."""
+    connection = engine.connect()
+    outer = connection.begin()
+    session = Session(
+        bind=connection,
+        join_transaction_mode="create_savepoint",
+        autoflush=False,
+        expire_on_commit=False,
+    )
+    try:
+        yield session
+    finally:
+        session.close()
+        outer.rollback()
+        connection.close()
+
+
+@pytest.fixture
+def db_client(db_session: Session) -> Iterator[TestClient]:
+    """TestClient whose ``get_db`` yields the rolled-back-per-test ``db_session``."""
+    application = create_app()
+    application.dependency_overrides[get_db] = lambda: db_session
+    with TestClient(application) as test_client:
         yield test_client
 
 
@@ -35,8 +85,29 @@ def sample_profile(sample_profile_data: dict[str, Any]) -> MasterProfile:
     return MasterProfile.model_validate(sample_profile_data)
 
 
+def _ensure_test_database() -> None:
+    """Create the test database if missing (via the ``postgres`` maintenance database)."""
+    url = make_url(TEST_DATABASE_URL)
+    admin = create_engine(
+        url.set(database="postgres"),
+        isolation_level="AUTOCOMMIT",
+        connect_args={"connect_timeout": 3},
+    )
+    try:
+        with admin.connect() as conn:
+            exists = conn.execute(
+                text("SELECT 1 FROM pg_database WHERE datname = :n"), {"n": url.database}
+            ).scalar()
+            if not exists:
+                name = (url.database or "").replace('"', '""')
+                conn.execute(text(f'CREATE DATABASE "{name}"'))
+    finally:
+        admin.dispose()
+
+
 def _db_reachable() -> bool:
     try:
+        _ensure_test_database()
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
     except SQLAlchemyError:
