@@ -1,0 +1,173 @@
+"""ORM models for the initial MVP schema (single local user; every table has ``user_id``).
+
+``profile_versions`` and ``tailored_resumes`` are immutable: a database trigger (see migration
+``0001_initial``) rejects UPDATEs, so history can only grow or be deleted with its owner.
+"""
+
+import uuid
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import (
+    BigInteger,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db.base import Base
+
+LOCAL_USER_ID = "00000000-0000-0000-0000-000000000001"
+"""The one fixed local user (see docs/PLAN.md: single-user MVP)."""
+
+
+def _uuid() -> str:
+    return str(uuid.uuid4())
+
+
+def _pk() -> Mapped[str]:
+    return mapped_column(String(36), primary_key=True, default=_uuid)
+
+
+def _created_at() -> Mapped[datetime]:
+    return mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+def _user_fk() -> Mapped[str]:
+    return mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[str] = _pk()
+    created_at: Mapped[datetime] = _created_at()
+
+
+class Profile(Base):
+    __tablename__ = "profiles"
+
+    id: Mapped[str] = _pk()
+    user_id: Mapped[str] = _user_fk()
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    current_version_id: Mapped[str | None] = mapped_column(
+        String(36),
+        ForeignKey(
+            "profile_versions.id",
+            ondelete="SET NULL",
+            use_alter=True,
+            name="fk_profiles_current_version_id",
+        ),
+        nullable=True,
+    )
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class ProfileVersion(Base):
+    __tablename__ = "profile_versions"
+    __table_args__ = (UniqueConstraint("profile_id", "version_number", name="uq_profile_version"),)
+
+    id: Mapped[str] = _pk()
+    user_id: Mapped[str] = _user_fk()
+    profile_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    version_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    data: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    note: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    created_at: Mapped[datetime] = _created_at()
+
+
+class Upload(Base):
+    __tablename__ = "uploads"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    """The storage upload ID (see ``app.parsing.storage``)."""
+    user_id: Mapped[str] = _user_fk()
+    filename: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    content_type: Mapped[str] = mapped_column(String(100), nullable=False, default="")
+    size: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    created_at: Mapped[datetime] = _created_at()
+
+
+class Job(Base):
+    __tablename__ = "jobs"
+
+    id: Mapped[str] = _pk()
+    user_id: Mapped[str] = _user_fk()
+    title: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    company: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    url: Mapped[str | None] = mapped_column(String(2000), nullable=True)
+    jd_text: Mapped[str] = mapped_column(Text, nullable=False)
+    jd_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    analysis: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+
+
+class LlmRun(Base):
+    """Telemetry for one LLM call (no prompt or resume text is stored here)."""
+
+    __tablename__ = "llm_runs"
+
+    id: Mapped[str] = _pk()
+    user_id: Mapped[str] = _user_fk()
+    job_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("jobs.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    kind: Mapped[str] = mapped_column(String(50), nullable=False)
+    prompt_version: Mapped[str] = mapped_column(String(50), nullable=False, default="")
+    provider: Mapped[str] = mapped_column(String(50), nullable=False, default="")
+    model: Mapped[str] = mapped_column(String(100), nullable=False, default="")
+    latency_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    input_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    status: Mapped[str] = mapped_column(String(30), nullable=False, default="ok")
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    verifier_result: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+
+
+class TailoredResume(Base):
+    __tablename__ = "tailored_resumes"
+
+    id: Mapped[str] = _pk()
+    user_id: Mapped[str] = _user_fk()
+    job_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("jobs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    profile_version_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("profile_versions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    data: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = _created_at()
+
+
+class Application(Base):
+    __tablename__ = "applications"
+
+    id: Mapped[str] = _pk()
+    user_id: Mapped[str] = _user_fk()
+    job_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("jobs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    tailored_resume_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("tailored_resumes.id", ondelete="SET NULL"), nullable=True
+    )
+    status: Mapped[str] = mapped_column(String(30), nullable=False, default="saved")
+    applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_at: Mapped[datetime] = _created_at()
