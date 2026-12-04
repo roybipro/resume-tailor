@@ -101,6 +101,12 @@ function PdfPanel({ id }: { id: string }) {
             <option value="a4">A4</option>
           </select>
         </div>
+      </div>
+      <div role="status" className="live-status">
+        {loading ? "Rendering PDF preview…" : blobUrl ? "PDF preview ready." : ""}
+      </div>
+      {error && <ErrorAlert>{error}</ErrorAlert>}
+      <p>
         <a
           className="button"
           href={blobUrl ?? pdfUrl(id, paper)}
@@ -108,15 +114,12 @@ function PdfPanel({ id }: { id: string }) {
         >
           Download PDF
         </a>
-      </div>
-      <div role="status" className="live-status">
-        {loading ? "Rendering PDF preview…" : ""}
-      </div>
-      {error && <ErrorAlert>{error}</ErrorAlert>}
+      </p>
       {blobUrl && (
         <object
           data={blobUrl}
           type="application/pdf"
+          aria-label="Tailored resume PDF preview"
           title="Tailored resume PDF preview"
           className="pdf-preview"
         >
@@ -169,8 +172,8 @@ function TailoredView({ id }: { id: string }) {
               </>
             )}
             {(resume.sections ?? []).map((section) => (
-              <section key={section.kind} aria-label={section.title}>
-                <h3>{section.title}</h3>
+              <section key={section.kind} aria-labelledby={`section-${section.kind}`}>
+                <h3 id={`section-${section.kind}`}>{section.title}</h3>
                 {(section.entries ?? []).map((entry) => (
                   <article key={entry.source_entry_id} className="entry">
                     <h4>

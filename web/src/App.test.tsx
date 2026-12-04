@@ -76,4 +76,18 @@ describe("App", () => {
       expect(screen.getByRole("heading", { level: 1, name: "New job" })).toHaveFocus(),
     );
   });
+
+  it("sets the document title from the page heading on route change", async () => {
+    mockFetch([
+      { path: "/profiles", body: [] },
+      { path: "/jobs", body: [] },
+      { path: "/tailored", body: [] },
+    ]);
+    renderApp("/");
+    expect(document.title).toBe("Dashboard – Resume Tailor");
+    await userEvent.click(
+      within(screen.getByRole("navigation")).getByRole("link", { name: "New job" }),
+    );
+    await waitFor(() => expect(document.title).toBe("New job – Resume Tailor"));
+  });
 });

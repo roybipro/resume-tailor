@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 
 /** Error text announced to assistive tech as soon as it appears. */
-export function ErrorAlert({ children }: { children: ReactNode }) {
+export function ErrorAlert({ children, id }: { children: ReactNode; id?: string }) {
   return (
-    <div role="alert" className="alert alert-error">
+    <div id={id} role="alert" className="alert alert-error">
       <span aria-hidden="true">✖ </span>
       {children}
     </div>

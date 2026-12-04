@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { ApiError, analyzeJob, listProfiles, tailor } from "../api/client";
@@ -9,9 +9,10 @@ import { useLoad } from "../components/useLoad";
 export const MIN_WORDS = 50;
 
 function RequirementList({ title, items }: { title: string; items: Requirement[] }) {
+  const headingId = useId();
   return (
-    <section aria-label={title}>
-      <h3>
+    <section aria-labelledby={headingId}>
+      <h3 id={headingId}>
         {title} ({items.length})
       </h3>
       {items.length === 0 ? (
@@ -129,17 +130,22 @@ export default function NewJob() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const words = wordCount(text);
+  const jdRef = useRef<HTMLTextAreaElement>(null);
+  const [jdError, setJdError] = useState(false);
 
   async function onAnalyze(event: FormEvent) {
     event.preventDefault();
     setAnalysis(null);
     if (words < MIN_WORDS) {
+      setJdError(true);
+      jdRef.current?.focus();
       setError(
         `That job description is too short to analyze (${words} words). Paste at least ${MIN_WORDS} words.`,
       );
       return;
     }
     setError(null);
+    setJdError(false);
     setBusy(true);
     try {
       setAnalysis(await analyzeJob({ jd_text: text, title, company, url }));
@@ -161,8 +167,10 @@ export default function NewJob() {
           <textarea
             id="jd"
             rows={12}
+            ref={jdRef}
             value={text}
-            aria-describedby="jd-count"
+            aria-invalid={jdError || undefined}
+            aria-describedby={jdError ? "jd-count jd-error" : "jd-count"}
             onChange={(e) => setText(e.target.value)}
           />
           <p id="jd-count" className="muted">
@@ -195,7 +203,7 @@ export default function NewJob() {
       <div role="status" className="live-status">
         {busy ? "Analyzing the job description…" : a ? "Analysis complete." : ""}
       </div>
-      {error && <ErrorAlert>{error}</ErrorAlert>}
+      {error && <ErrorAlert id={jdError ? "jd-error" : undefined}>{error}</ErrorAlert>}
 
       {analysis && a && (
         <section aria-labelledby="analysis-heading">
@@ -206,8 +214,8 @@ export default function NewJob() {
           </p>
           <RequirementList title="Must-haves" items={a.must_haves ?? []} />
           <RequirementList title="Nice-to-haves" items={a.nice_to_haves ?? []} />
-          <section aria-label="Keywords">
-            <h3>Keywords ({(a.keywords ?? []).length})</h3>
+          <section aria-labelledby="keywords-heading">
+            <h3 id="keywords-heading">Keywords ({(a.keywords ?? []).length})</h3>
             {(a.keywords ?? []).length === 0 ? (
               <p className="muted">None found.</p>
             ) : (

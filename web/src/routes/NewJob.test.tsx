@@ -39,6 +39,10 @@ describe("NewJob", () => {
     await userEvent.click(screen.getByRole("button", { name: "Analyze job" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/too short.*at least 50 words/i);
     expect(fn).not.toHaveBeenCalled();
+    const jd = screen.getByLabelText("Job description");
+    expect(jd).toHaveFocus();
+    expect(jd).toHaveAttribute("aria-invalid", "true");
+    expect(jd).toHaveAccessibleDescription(/4 words.*too short/i);
     expect(await axe(container)).toHaveNoViolations();
   });
 

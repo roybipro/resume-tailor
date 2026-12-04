@@ -25,11 +25,13 @@ export default function App() {
   // Move focus to the page heading on route change so screen-reader and keyboard
   // users land at the top of the new content (skipped on the initial load).
   useEffect(() => {
+    const heading = document.querySelector<HTMLElement>("main h1");
+    const text = heading?.textContent?.trim();
+    document.title = text ? `${text} – Resume Tailor` : "Resume Tailor";
     if (first.current) {
       first.current = false;
       return;
     }
-    const heading = document.querySelector<HTMLElement>("main h1");
     if (heading) {
       heading.tabIndex = -1;
       heading.focus();

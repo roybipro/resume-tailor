@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import {
@@ -14,7 +14,48 @@ import { useLoad } from "../components/useLoad";
 
 type NormProfile = Required<MasterProfile>;
 type SectionKey = "experience" | "projects" | "skills" | "education" | "publications";
-type Entry = Record<string, unknown> & { bullets?: Bullet[]; needs_review?: boolean };
+type UBullet = Bullet & { _uid?: string };
+type Entry = Record<string, unknown> & { _uid?: string; bullets?: UBullet[]; needs_review?: boolean };
+
+// Stable client-side ids so React keeps item identity (and we can restore focus) across moves
+// and deletes. They are stripped before anything is sent to the API.
+let uidSeq = 0;
+const newUid = () => `u${++uidSeq}`;
+
+function withUids(p: NormProfile): NormProfile {
+  const entry = (e: Entry): Entry => ({
+    ...e,
+    _uid: newUid(),
+    ...(e.bullets ? { bullets: e.bullets.map((b) => ({ ...b, _uid: newUid() })) } : {}),
+  });
+  const next: Record<string, unknown> = { ...p };
+  for (const s of SECTIONS) next[s.key] = (p[s.key] as unknown as Entry[]).map(entry);
+  return next as unknown as NormProfile;
+}
+
+function stripUids(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(stripUids);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([k]) => k !== "_uid")
+        .map(([k, v]) => [k, stripUids(v)]),
+    );
+  }
+  return value;
+}
+
+/** Focus key of the control to focus after a move: same direction, or the other at an edge. */
+function movedFocusKey(uid: string, d: -1 | 1, newIndex: number, count: number): string {
+  const atEdge = d === -1 ? newIndex === 0 : newIndex === count - 1;
+  const dir = d === -1 ? "up" : "down";
+  return `${uid}:${atEdge ? (dir === "up" ? "down" : "up") : dir}`;
+}
+
+function successorKey(items: { _uid?: string }[], i: number, addKey: string): string {
+  const next = items[i + 1]?._uid ?? items[i - 1]?._uid;
+  return next ? `${next}:first` : addKey;
+}
 
 interface FieldDef {
   key: string;
@@ -165,17 +206,28 @@ function TextField({
   value,
   onChange,
   type = "text",
+  autoComplete,
+  focusKey,
 }: {
   label: string;
   value: string | null | undefined;
   onChange: (value: string) => void;
   type?: string;
+  autoComplete?: string;
+  focusKey?: string;
 }) {
   const id = useId();
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      <input id={id} type={type} value={value ?? ""} onChange={(e) => onChange(e.target.value)} />
+      <input
+        id={id}
+        type={type}
+        value={value ?? ""}
+        autoComplete={autoComplete}
+        data-focus-key={focusKey}
+        onChange={(e) => onChange(e.target.value)}
+      />
     </div>
   );
 }
@@ -213,7 +265,9 @@ function MoveButtons({
   index,
   count,
   onMove,
+  uid,
 }: {
+  uid?: string;
   noun: string;
   index: number;
   count: number;
@@ -227,6 +281,7 @@ function MoveButtons({
         className="secondary small"
         aria-label={`Move ${noun} ${n} up`}
         aria-disabled={index === 0}
+        data-focus-key={uid && `${uid}:up`}
         onClick={() => index > 0 && onMove(-1)}
       >
         <span aria-hidden="true">↑</span> Up
@@ -236,6 +291,7 @@ function MoveButtons({
         className="secondary small"
         aria-label={`Move ${noun} ${n} down`}
         aria-disabled={index === count - 1}
+        data-focus-key={uid && `${uid}:down`}
         onClick={() => index < count - 1 && onMove(1)}
       >
         <span aria-hidden="true">↓</span> Down
@@ -253,11 +309,13 @@ function BulletEditor({
   onChange,
   onMove,
   onDelete,
+  onReviewed,
 }: {
-  bullet: Bullet;
+  bullet: UBullet;
   index: number;
   count: number;
   onChange: (b: Bullet) => void;
+  onReviewed: () => void;
   onMove: (delta: -1 | 1) => void;
   onDelete: () => void;
 }) {
@@ -276,6 +334,7 @@ function BulletEditor({
         <textarea
           id={id}
           rows={3}
+          data-focus-key={bullet._uid && `${bullet._uid}:first`}
           value={bullet.text}
           onChange={(e) => onChange({ ...bullet, text: e.target.value })}
         />
@@ -293,13 +352,13 @@ function BulletEditor({
           <input
             type="checkbox"
             checked={false}
-            onChange={() => onChange({ ...bullet, needs_review: false })}
+            onChange={onReviewed}
           />{" "}
           Mark bullet {index + 1} as reviewed
         </label>
       )}
       <div className="button-row">
-        <MoveButtons noun="bullet" index={index} count={count} onMove={onMove} />
+        <MoveButtons noun="bullet" uid={bullet._uid} index={index} count={count} onMove={onMove} />
         <button
           type="button"
           className="danger small"
@@ -324,7 +383,11 @@ function EntryEditor({
   onMove,
   onDelete,
   announce,
+  requestFocus,
+  successor,
 }: {
+  requestFocus: (key: string) => void;
+  successor: string;
   section: SectionDef;
   entry: Entry;
   index: number;
@@ -337,7 +400,8 @@ function EntryEditor({
   const first = section.fields[0];
   const heading = (first && String(entry[first.key] ?? "").trim()) || `New ${section.noun}`;
   const bullets = entry.bullets ?? [];
-  const setBullets = (next: Bullet[]) => onChange({ ...entry, bullets: next });
+  const setBullets = (next: UBullet[]) => onChange({ ...entry, bullets: next });
+  const entryUid = entry._uid ?? "";
 
   return (
     <fieldset className={`entry-edit${entry.needs_review ? " needs-review" : ""}`}>
@@ -351,7 +415,10 @@ function EntryEditor({
           <button
             type="button"
             className="secondary small"
-            onClick={() => onChange({ ...entry, needs_review: false })}
+            onClick={() => {
+              onChange({ ...entry, needs_review: false });
+              requestFocus(successor);
+            }}
           >
             Mark {section.noun} {index + 1} as reviewed
           </button>
@@ -370,6 +437,7 @@ function EntryEditor({
             <TextField
               key={f.key}
               label={f.label}
+              focusKey={f === first ? `${entryUid}:first` : undefined}
               value={entry[f.key] as string | null | undefined}
               onChange={(v) => onChange({ ...entry, [f.key]: v })}
             />
@@ -384,23 +452,36 @@ function EntryEditor({
           <ol className="bullet-list">
             {bullets.map((b, i) => (
               <BulletEditor
-                key={i}
+                key={b._uid ?? i}
                 bullet={b}
                 index={i}
                 count={bullets.length}
                 onChange={(nb) => setBullets(replaceAt(bullets, i, nb))}
                 onMove={(d) => {
                   setBullets(moveItem(bullets, i, d));
+                  requestFocus(movedFocusKey(b._uid ?? "", d, i + d, bullets.length));
                   announce(`Moved bullet ${i + 1} ${d === -1 ? "up" : "down"} to position ${i + 1 + d}.`);
                 }}
-                onDelete={() => setBullets(bullets.filter((_, j) => j !== i))}
+                onDelete={() => {
+                  setBullets(bullets.filter((_, j) => j !== i));
+                  requestFocus(successorKey(bullets, i, `add-bullet:${entryUid}`));
+                }}
+                onReviewed={() => {
+                  setBullets(replaceAt(bullets, i, { ...b, needs_review: false }));
+                  requestFocus(successorKey(bullets, i, `add-bullet:${entryUid}`));
+                }}
               />
             ))}
           </ol>
           <button
             type="button"
             className="secondary"
-            onClick={() => setBullets([...bullets, blankBullet()])}
+            data-focus-key={`add-bullet:${entryUid}`}
+            onClick={() => {
+              const nb = { ...blankBullet(), _uid: newUid() };
+              setBullets([...bullets, nb]);
+              requestFocus(`${nb._uid}:first`);
+            }}
           >
             Add bullet to {section.noun} {index + 1}
           </button>
@@ -408,7 +489,7 @@ function EntryEditor({
       )}
 
       <div className="button-row">
-        <MoveButtons noun={section.noun} index={index} count={count} onMove={onMove} />
+        <MoveButtons noun={section.noun} uid={entry._uid} index={index} count={count} onMove={onMove} />
         <button
           type="button"
           className="danger small"
@@ -442,7 +523,21 @@ function Editor({
   warnings = [],
 }: EditorProps) {
   const navigate = useNavigate();
-  const [profile, setProfile] = useState<NormProfile>(initial);
+  const [profile, setProfile] = useState<NormProfile>(() => withUids(initial));
+  const pendingFocus = useRef<string | null>(null);
+  const requestFocus = (key: string) => {
+    pendingFocus.current = key;
+  };
+
+  useLayoutEffect(() => {
+    const key = pendingFocus.current;
+    if (!key) return;
+    pendingFocus.current = null;
+    const el = Array.from(document.querySelectorAll<HTMLElement>("[data-focus-key]")).find(
+      (n) => n.dataset.focusKey === key,
+    );
+    el?.focus();
+  });
   const [name, setName] = useState(initialName);
   const [note, setNote] = useState("");
   const [version, setVersion] = useState(initialVersion);
@@ -472,15 +567,15 @@ function Editor({
     setMessage("Saving…");
     try {
       if (profileId) {
-        const saved = await replaceProfile(profileId, profile, note);
+        const saved = await replaceProfile(profileId, stripUids(profile) as NormProfile, note);
         setVersion(saved.current_version.version_number);
-        setProfile(normalizeProfile(saved.current_version.data));
+        setProfile(withUids(normalizeProfile(saved.current_version.data)));
         setNote("");
         setMessage(`Saved as version ${saved.current_version.version_number}.`);
         setVersions(await listVersions(profileId));
       } else {
         const saved = await createProfile({
-          profile,
+          profile: stripUids(profile) as NormProfile,
           name:
             name.trim() ||
             (profile.basics.name.trim() ? `${profile.basics.name.trim()}'s profile` : "My profile"),
@@ -542,14 +637,25 @@ function Editor({
         <section aria-labelledby="section-basics" className="editor-section">
           <h2 id="section-basics">Basics</h2>
           <div className="field-grid">
-            <TextField label="Full name" value={basics.name} onChange={(v) => setBasics({ name: v })} />
+            <TextField
+              label="Full name"
+              autoComplete="name"
+              value={basics.name}
+              onChange={(v) => setBasics({ name: v })}
+            />
             <TextField
               label="Email"
               type="email"
+              autoComplete="email"
               value={basics.email}
               onChange={(v) => setBasics({ email: v })}
             />
-            <TextField label="Phone" value={basics.phone} onChange={(v) => setBasics({ phone: v })} />
+            <TextField
+              label="Phone"
+              autoComplete="tel"
+              value={basics.phone}
+              onChange={(v) => setBasics({ phone: v })}
+            />
             <TextField
               label="Location"
               value={basics.location}
@@ -610,26 +716,37 @@ function Editor({
               {entries.length === 0 && <p className="muted">No {section.title.toLowerCase()} yet.</p>}
               {entries.map((entry, i) => (
                 <EntryEditor
-                  key={i}
+                  key={entry._uid ?? i}
                   section={section}
+                  requestFocus={requestFocus}
+                  successor={successorKey(entries, i, `add:${section.key}`)}
                   entry={entry}
                   index={i}
                   count={entries.length}
                   onChange={(e) => setSection(section.key, replaceAt(entries, i, e))}
                   onMove={(d) => {
                     setSection(section.key, moveItem(entries, i, d));
+                    requestFocus(movedFocusKey(entry._uid ?? "", d, i + d, entries.length));
                     setMessage(
                       `Moved ${section.noun} ${i + 1} ${d === -1 ? "up" : "down"} to position ${i + 1 + d}.`,
                     );
                   }}
-                  onDelete={() => setSection(section.key, entries.filter((_, j) => j !== i))}
+                  onDelete={() => {
+                    setSection(section.key, entries.filter((_, j) => j !== i));
+                    requestFocus(successorKey(entries, i, `add:${section.key}`));
+                  }}
                   announce={setMessage}
                 />
               ))}
               <button
                 type="button"
                 className="secondary"
-                onClick={() => setSection(section.key, [...entries, blankEntry(section)])}
+                data-focus-key={`add:${section.key}`}
+                onClick={() => {
+                  const e = { ...blankEntry(section), _uid: newUid() };
+                  setSection(section.key, [...entries, e]);
+                  requestFocus(`${e._uid}:first`);
+                }}
               >
                 Add {section.noun}
               </button>
@@ -690,18 +807,26 @@ interface NewProfileState {
   warnings?: string[];
 }
 
+function LoadingProfile() {
+  // The live region must exist empty before its text changes, or screen readers skip it.
+  const [text, setText] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setText("Loading profile…"), 50);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <div>
+      <h1>Review profile</h1>
+      <div role="status" className="live-status">
+        {text}
+      </div>
+    </div>
+  );
+}
+
 function ExistingProfile({ id }: { id: string }) {
   const { data, error, loading } = useLoad(() => getProfile(id));
-  if (loading) {
-    return (
-      <div>
-        <h1>Review profile</h1>
-        <div role="status" className="live-status">
-          Loading profile…
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <LoadingProfile />;
   if (error || !data) {
     return (
       <div>

@@ -120,4 +120,52 @@ describe("ProfileEditor", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Save as new version" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("basics › email: invalid email");
   });
+
+  it("keeps focus on the moved item's button, and after delete / mark reviewed", async () => {
+    mockFetch([
+      { path: "/profiles/p1", body: stored },
+      { path: "/profiles/p1/versions", body: versions },
+    ]);
+    renderApp("/profiles/p1");
+    await screen.findByLabelText("Bullet 1 text");
+    await userEvent.click(screen.getByRole("button", { name: "Move bullet 1 down" }));
+    // Now at the bottom edge: focus falls back to the "up" button of the moved bullet.
+    expect(screen.getByRole("button", { name: "Move bullet 2 up" })).toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "Move bullet 2 up" }));
+    expect(screen.getByRole("button", { name: "Move bullet 1 down" })).toHaveFocus();
+
+    // Bullet 2 needs review: marking it reviewed focuses the previous bullet (no next).
+    await userEvent.click(screen.getByLabelText("Mark bullet 2 as reviewed"));
+    expect(screen.getByLabelText("Bullet 1 text")).toHaveFocus();
+
+    await userEvent.click(screen.getByRole("button", { name: "Delete bullet 1" }));
+    expect(screen.getByLabelText("Bullet 1 text")).toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "Delete bullet 1" }));
+    expect(screen.getByRole("button", { name: "Add bullet to position 1" })).toHaveFocus();
+  });
+
+  it("sets autocomplete on contact fields and does not send client uids", async () => {
+    const { calls } = mockFetch([
+      { path: "/profiles/p1", body: stored },
+      { path: "/profiles/p1/versions", body: versions },
+      { method: "PUT", path: "/profiles/p1", body: stored },
+    ]);
+    renderApp("/profiles/p1");
+    expect(await screen.findByLabelText("Full name")).toHaveAttribute("autocomplete", "name");
+    expect(screen.getByLabelText("Email")).toHaveAttribute("autocomplete", "email");
+    expect(screen.getByLabelText("Phone")).toHaveAttribute("autocomplete", "tel");
+    await userEvent.click(screen.getByRole("button", { name: "Save as new version" }));
+    await screen.findByText(/Saved as version/);
+    expect(String(calls.find((c) => c.method === "PUT")?.body)).not.toContain("_uid");
+  });
+
+  it("focuses the new item's first input after Add", async () => {
+    mockFetch([
+      { path: "/profiles/p1", body: stored },
+      { path: "/profiles/p1/versions", body: versions },
+    ]);
+    renderApp("/profiles/p1");
+    await userEvent.click(await screen.findByRole("button", { name: "Add project" }));
+    expect(screen.getByLabelText("Project name")).toHaveFocus();
+  });
 });
