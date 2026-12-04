@@ -27,3 +27,12 @@ Every delegated task is recorded here: who did it, on which model, on which bran
 | 2026-12-04 | M5 | Review fixes | Implementer | Sonnet (Agent tool) | `feat/pdf-rendering` | #21 | Done, 410 tests; merged |
 | 2026-12-04 | M4 | Blocker fixes: closed-vocabulary rephrase checker, extractive summaries | Architect | Opus (Agent tool) | `feat/tailoring-engine` | #22 | Done, 453 tests |
 | 2026-12-04 | M4 | Rebase on M5, wire real page counter, PDF export endpoint, e2e PDF+ATS assertions | Lead | Opus | `feat/tailoring-engine` | #22 | Done, 481 tests |
+| 2026-12-04 | M6 | Web MVP screens, typed API client, axe tests | Implementer | Sonnet (Agent tool, worktree) | `feat/web-mvp` | #23 | Done, 21 tests |
+| 2026-12-04 | M6 | WCAG 2.1 AA review | Reviewer (ecc:a11y-architect) | Sonnet (Agent tool) | `feat/web-mvp` | #23 | 4 should-fix (focus after edits, autocomplete, error association, page titles) |
+| 2026-12-04 | M6 | A11y fixes | Implementer | Sonnet (Agent tool) | `feat/web-mvp` | #23 | Done, 25 tests; lead fixed a Node-version-dependent test mock; merged |
+| 2026-12-04 | MVP | 7 synthetic JDs | Light worker | Haiku (Agent tool) | `chore/mvp-acceptance` | #24 | Done |
+| 2026-12-04 | MVP | Acceptance suite AC1-AC8, golden labels, eval harness, ACCEPTANCE.md | Implementer | Sonnet (Agent tool, worktree, parallel with M6) | `chore/mvp-acceptance` | #24 | All pass |
+| 2026-12-04 | MVP | Overflow (41-bullet) acceptance variant | Implementer | Sonnet (Agent tool) | `chore/mvp-acceptance` | #24 | Found gap: unselected content missing from report (strict xfail) |
+| 2026-12-04 | MVP | Fix unselected-content reporting, stricter report check | Lead | Opus | `chore/mvp-acceptance` | #24 | Done |
+| 2026-12-04 | MVP | Test-quality review | Reviewer (ecc:pr-test-analyzer) | Sonnet (Agent tool) | `chore/mvp-acceptance` | #24 | 3 should-fix (AC8 blind to Kubernetes, AC7 count, fake-provider scope) |
+| 2026-12-04 | MVP | Review fixes | Implementer | Sonnet (Agent tool) | `chore/mvp-acceptance` | #24 | Done; all AC pass |

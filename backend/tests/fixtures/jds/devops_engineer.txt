@@ -1,0 +1,25 @@
+DevOps Engineer
+
+Company: Tidewater Cloud
+
+About the role
+Tidewater Cloud runs managed infrastructure for mid-sized software companies. Our platform group maintains the clusters, networks, and deployment pipelines that hundreds of product teams rely on. You will automate environments end to end and help teams ship safely, with fewer manual steps and clear operational runbooks.
+
+Responsibilities
+- Manage Linux servers and Kubernetes clusters across staging and production
+- Write and maintain Terraform modules for AWS networking and compute
+- Build and improve CI/CD pipelines for container images and releases
+- Package services with Docker and maintain base image standards
+- Respond to incidents and lead blameless postmortems
+
+Requirements
+- 3+ years of experience operating Linux production systems
+- Hands-on experience with Docker and Kubernetes
+- Working knowledge of Terraform and infrastructure as code practices
+- Experience with AWS services such as EC2, IAM, and VPC
+- Scripting skills in Bash or Python
+
+Preferred
+- Certification in AWS or Kubernetes
+- Experience with observability tools such as Prometheus and Grafana
+- Familiarity with GitOps tools such as Argo CD

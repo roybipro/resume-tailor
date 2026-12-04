@@ -49,6 +49,7 @@ Or use `make db-up`, `make backend-dev`, `make web-dev`, `make test`, `make lint
 - [Product requirements](docs/PRD.md)
 - [Build plan & architecture](docs/PLAN.md)
 - [Agent log](docs/AGENT_LOG.md)
+- [MVP acceptance results](docs/ACCEPTANCE.md) (regenerate with `cd backend && uv run python scripts/acceptance_report.py`)
 
 ## License
 

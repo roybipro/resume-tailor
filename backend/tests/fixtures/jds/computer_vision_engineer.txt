@@ -1,0 +1,25 @@
+Computer Vision Engineer
+
+Company: Ferrule Robotics
+
+About the role
+Ferrule Robotics builds inspection cameras and vision software for warehouse and factory floors. Our perception team trains detection and segmentation models and deploys them to edge devices. You will work from raw camera data to deployed model, with a focus on accuracy under real lighting and motion conditions.
+
+Responsibilities
+- Train and evaluate object detection and segmentation models in PyTorch
+- Build image preprocessing and augmentation pipelines with OpenCV
+- Write custom CUDA kernels or optimize inference for GPU targets
+- Package and deploy models to embedded devices and cloud endpoints
+- Analyze failure cases from field data and feed them back into training
+
+Requirements
+- 2+ years of experience in computer vision or applied deep learning
+- Strong Python and C++ skills
+- Experience with PyTorch and OpenCV in production or research settings
+- Working knowledge of CUDA and GPU memory management
+- Understanding of model export and optimization for deployment (ONNX, TensorRT)
+
+Preferred
+- Experience with 3D vision, depth sensors, or point clouds
+- Familiarity with Docker and edge deployment tooling
+- Publications or open-source contributions in vision research

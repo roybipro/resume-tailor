@@ -1,0 +1,12 @@
+{
+  "backend_engineer_junior": ["Java", "Go", "PostgreSQL", "REST APIs", "CI/CD", "Linux", "Git"],
+  "computer_vision_engineer": ["Computer Vision", "Deep Learning", "Python", "C++", "PyTorch", "OpenCV", "CUDA", "ONNX"],
+  "data_engineer": ["Python", "SQL", "Apache Airflow"],
+  "data_scientist": ["Python", "pandas", "SQL", "Snowflake", "BigQuery", "scikit-learn", "XGBoost"],
+  "devops_engineer": ["Linux", "Docker", "Kubernetes", "Terraform", "AWS", "Amazon EC2", "Bash", "Python"],
+  "frontend_engineer_junior": ["React", "TypeScript", "HTML", "CSS", "Git"],
+  "fullstack_engineer": ["JavaScript", "TypeScript", "React", "Node.js", "PostgreSQL", "REST APIs"],
+  "ml_engineer_intern": ["Python", "PyTorch", "TensorFlow", "SQL", "Git"],
+  "ml_platform_engineer_senior": ["Python", "Kubernetes", "Helm", "MLOps"],
+  "nlp_research_intern": ["Python", "NumPy", "PyTorch", "Hugging Face", "NLP"]
+}

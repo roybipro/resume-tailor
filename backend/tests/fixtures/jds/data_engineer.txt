@@ -1,0 +1,24 @@
+Data Engineer
+
+Company: Quarry Analytics
+
+About the role
+Quarry Analytics helps logistics companies turn operational data into reliable reporting. Our data platform team owns the pipelines that move events from dozens of sources into a central warehouse. You will design, build, and operate batch pipelines that the analytics and finance teams depend on every day.
+
+Responsibilities
+- Develop and maintain ETL pipelines in Python and SQL
+- Schedule and monitor workflows with Apache Airflow
+- Build Spark jobs for large-scale transformations and backfills
+- Model fact and dimension tables in our data warehouse
+- Own data quality checks and alerting for critical datasets
+
+Qualifications
+- 3+ years of experience in data engineering or backend data work
+- Strong proficiency in Python and advanced SQL
+- Hands-on experience with Apache Airflow or a similar orchestrator
+- Understanding of dimensional modeling and data warehousing concepts
+
+Preferred
+- Experience with Spark or Databricks
+- Familiarity with dbt and version-controlled data models
+- Knowledge of cloud data warehouses such as Snowflake or BigQuery

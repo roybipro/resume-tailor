@@ -1,0 +1,1009 @@
+{
+  "schema_version": 1,
+  "basics": {
+    "name": "Alex Rivera",
+    "email": "alex.rivera@example.com",
+    "phone": "555-0100",
+    "location": "Portland, OR",
+    "links": [
+      {
+        "label": "GitHub",
+        "url": "https://github.com/alex-rivera-example"
+      },
+      {
+        "label": "Portfolio",
+        "url": "https://alexrivera.example.com"
+      }
+    ]
+  },
+  "summary": "Final-year computer science student building machine learning, data and backend systems, with internships in ML engineering and software development and a research assistantship in NLP.",
+  "experience": [
+    {
+      "id": "exp_northwind",
+      "company": "Northwind Analytics",
+      "title": "Machine Learning Engineering Intern",
+      "location": "Portland, OR",
+      "start": "Jun 2024",
+      "end": "Present",
+      "bullets": [
+        {
+          "id": "b_nw_latency",
+          "text": "Reduced p95 API latency by 40% by adding Redis caching to a FastAPI recommendation service",
+          "skills": [
+            "Redis",
+            "FastAPI"
+          ],
+          "metrics": [
+            {
+              "raw": "40%",
+              "value": 40.0,
+              "unit": "%"
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_nw_etl",
+          "text": "Built an ETL pipeline with Python and Apache Airflow that processes 1.2M records per day",
+          "skills": [
+            "ETL",
+            "Python",
+            "Apache Airflow"
+          ],
+          "metrics": [
+            {
+              "raw": "1.2M",
+              "value": 1200000.0
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_nw_cost",
+          "text": "Cut monthly AWS spend by $18K by moving batch jobs to Spot instances with Docker and Kubernetes",
+          "skills": [
+            "AWS",
+            "Docker",
+            "Kubernetes"
+          ],
+          "metrics": [
+            {
+              "raw": "$18K",
+              "value": 18000.0,
+              "unit": "$"
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_nw_model",
+          "text": "Trained a LightGBM churn model in scikit-learn pipelines that improved recall from 0.61 to 0.78",
+          "skills": [
+            "LightGBM",
+            "scikit-learn"
+          ],
+          "metrics": [
+            {
+              "raw": "0.61",
+              "value": 0.61
+            },
+            {
+              "raw": "0.78",
+              "value": 0.78
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_nw_embed",
+          "text": "Fine-tuned a sentence embedding model in PyTorch for product search, lifting top-5 hit rate from 62% to 79%",
+          "skills": [
+            "PyTorch",
+            "Sentence Transformers"
+          ],
+          "metrics": [
+            {
+              "raw": "5",
+              "value": 5.0
+            },
+            {
+              "raw": "62%",
+              "value": 62.0,
+              "unit": "%"
+            },
+            {
+              "raw": "79%",
+              "value": 79.0,
+              "unit": "%"
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_nw_monitor",
+          "text": "Added drift monitoring for 6 production models with Prometheus and Grafana, cutting time to detect regressions from 5 days to 4 hours",
+          "skills": [
+            "Prometheus",
+            "Grafana",
+            "MLOps"
+          ],
+          "metrics": [
+            {
+              "raw": "6",
+              "value": 6.0
+            },
+            {
+              "raw": "5",
+              "value": 5.0
+            },
+            {
+              "raw": "4",
+              "value": 4.0
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_nw_feature",
+          "text": "Designed a feature pipeline in Python and SQL that served 35 features to 3 models with under 50 ms lookup latency",
+          "skills": [
+            "Python",
+            "SQL",
+            "MLOps"
+          ],
+          "metrics": [
+            {
+              "raw": "35",
+              "value": 35.0
+            },
+            {
+              "raw": "3",
+              "value": 3.0
+            },
+            {
+              "raw": "50",
+              "value": 50.0
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_nw_mentor",
+          "text": "Mentored 2 incoming interns on code review practices and wrote onboarding documentation for the data science team",
+          "skills": [
+            "Git"
+          ],
+          "metrics": [
+            {
+              "raw": "2",
+              "value": 2.0
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ]
+    },
+    {
+      "id": "exp_bluefin",
+      "company": "Bluefin Logistics",
+      "title": "Software Engineering Intern",
+      "location": "Remote",
+      "start": "May 2023",
+      "end": "Aug 2023",
+      "bullets": [
+        {
+          "id": "b_bf_api",
+          "text": "Developed 12 REST endpoints in Node.js and PostgreSQL for a shipment-tracking dashboard used by 300+ dispatchers",
+          "skills": [
+            "REST APIs",
+            "Node.js",
+            "PostgreSQL"
+          ],
+          "metrics": [
+            {
+              "raw": "12",
+              "value": 12.0
+            },
+            {
+              "raw": "300+",
+              "value": 300.0,
+              "at_least": true
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_bf_tests",
+          "text": "Raised backend test coverage from 52% to 85% with Jest and GitHub Actions CI",
+          "skills": [
+            "Jest",
+            "GitHub Actions"
+          ],
+          "metrics": [
+            {
+              "raw": "52%",
+              "value": 52.0,
+              "unit": "%"
+            },
+            {
+              "raw": "85%",
+              "value": 85.0,
+              "unit": "%"
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_bf_react",
+          "text": "Built a React and TypeScript route-planning view that cut dispatcher clicks per assignment from 9 to 4",
+          "skills": [
+            "React",
+            "TypeScript"
+          ],
+          "metrics": [
+            {
+              "raw": "9",
+              "value": 9.0
+            },
+            {
+              "raw": "4",
+              "value": 4.0
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_bf_sql",
+          "text": "Rewrote 5 slow PostgreSQL queries with composite indexes, reducing report load time from 14 s to 2 s",
+          "skills": [
+            "PostgreSQL",
+            "SQL"
+          ],
+          "metrics": [
+            {
+              "raw": "5",
+              "value": 5.0
+            },
+            {
+              "raw": "14",
+              "value": 14.0
+            },
+            {
+              "raw": "2",
+              "value": 2.0
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_bf_ci",
+          "text": "Containerized the legacy build with Docker and cut CI pipeline time by 35% using GitHub Actions caching",
+          "skills": [
+            "Docker",
+            "GitHub Actions",
+            "CI/CD"
+          ],
+          "metrics": [
+            {
+              "raw": "35%",
+              "value": 35.0,
+              "unit": "%"
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_bf_oncall",
+          "text": "Triaged 20+ production incidents during a 3-month rotation and wrote runbooks for the 4 most frequent failures",
+          "skills": [
+            "Linux"
+          ],
+          "metrics": [
+            {
+              "raw": "20+",
+              "value": 20.0,
+              "at_least": true
+            },
+            {
+              "raw": "3",
+              "value": 3.0
+            },
+            {
+              "raw": "4",
+              "value": 4.0
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ]
+    },
+    {
+      "id": "exp_cascadia_lab",
+      "company": "Cascadia NLP Lab",
+      "title": "Undergraduate Research Assistant",
+      "location": "Portland, OR",
+      "start": "Jan 2024",
+      "end": "May 2024",
+      "bullets": [
+        {
+          "id": "b_cl_ner",
+          "text": "Fine-tuned a BERT model with Hugging Face Transformers for biomedical named entity recognition, reaching 0.88 F1 on a 4,000-sentence test set",
+          "skills": [
+            "BERT",
+            "Hugging Face",
+            "NLP"
+          ],
+          "metrics": [
+            {
+              "raw": "0.88",
+              "value": 0.88
+            },
+            {
+              "raw": "4,000",
+              "value": 4000.0
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_cl_pipeline",
+          "text": "Wrote a PyTorch data pipeline with custom tokenization that sped up training epochs by 2.5x on a single GPU",
+          "skills": [
+            "PyTorch",
+            "CUDA"
+          ],
+          "metrics": [
+            {
+              "raw": "2.5",
+              "value": 2.5
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_cl_annot",
+          "text": "Led annotation of 1,800 abstracts across 3 annotators and reached 0.82 inter-annotator agreement",
+          "skills": [
+            "NLP"
+          ],
+          "metrics": [
+            {
+              "raw": "1,800",
+              "value": 1800.0
+            },
+            {
+              "raw": "3",
+              "value": 3.0
+            },
+            {
+              "raw": "0.82",
+              "value": 0.82
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_cl_exp",
+          "text": "Tracked 60+ experiments with Weights & Biases and automated hyperparameter sweeps on a shared GPU cluster",
+          "skills": [
+            "Weights & Biases",
+            "Python"
+          ],
+          "metrics": [
+            {
+              "raw": "60+",
+              "value": 60.0,
+              "at_least": true
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ]
+    },
+    {
+      "id": "exp_pixelworks",
+      "company": "Pixelworks Studio",
+      "title": "Web Developer (Part-time)",
+      "location": "Portland, OR",
+      "start": "Sep 2022",
+      "end": "Apr 2023",
+      "bullets": [
+        {
+          "id": "b_pw_site",
+          "text": "Built 4 responsive marketing sites in React and CSS that scored 95+ on Lighthouse performance",
+          "skills": [
+            "React",
+            "CSS",
+            "HTML"
+          ],
+          "metrics": [
+            {
+              "raw": "4",
+              "value": 4.0
+            },
+            {
+              "raw": "95+",
+              "value": 95.0,
+              "at_least": true
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_pw_a11y",
+          "text": "Fixed 30 accessibility issues flagged by axe, bringing every page to WCAG 2.1 AA",
+          "skills": [
+            "HTML",
+            "CSS"
+          ],
+          "metrics": [
+            {
+              "raw": "30",
+              "value": 30.0
+            },
+            {
+              "raw": "2.1",
+              "value": 2.1
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_pw_cms",
+          "text": "Integrated a headless CMS through a Node.js proxy so editors could publish without engineering help",
+          "skills": [
+            "Node.js",
+            "JavaScript"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_pw_bundle",
+          "text": "Cut JavaScript bundle size by 45% with code splitting and lazy-loaded routes",
+          "skills": [
+            "JavaScript",
+            "TypeScript"
+          ],
+          "metrics": [
+            {
+              "raw": "45%",
+              "value": 45.0,
+              "unit": "%"
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "id": "proj_scholar",
+      "name": "Paper Q&A Assistant",
+      "role": "Creator",
+      "url": "https://github.com/alex-rivera-example/paper-qa",
+      "start": "Jan 2025",
+      "end": "Mar 2025",
+      "technologies": [
+        "Python",
+        "FastAPI",
+        "pgvector",
+        "LLMs"
+      ],
+      "bullets": [
+        {
+          "id": "b_sc_rag",
+          "text": "Built a RAG pipeline over 2,500 research papers using pgvector and Sentence Transformers",
+          "skills": [
+            "RAG",
+            "pgvector",
+            "Sentence Transformers"
+          ],
+          "metrics": [
+            {
+              "raw": "2,500",
+              "value": 2500.0
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_sc_eval",
+          "text": "Raised answer accuracy by 18 percentage points on a 200-question evaluation set by adding a cross-encoder reranker",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "18",
+              "value": 18.0
+            },
+            {
+              "raw": "200",
+              "value": 200.0
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_sc_api",
+          "text": "Exposed the assistant through a FastAPI service with streaming responses and Docker deployment",
+          "skills": [
+            "FastAPI",
+            "Docker"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ]
+    },
+    {
+      "id": "proj_transit",
+      "name": "Transit Delay Forecaster",
+      "role": null,
+      "url": null,
+      "start": "Sep 2024",
+      "end": "Dec 2024",
+      "technologies": [
+        "Python",
+        "pandas",
+        "XGBoost",
+        "Plotly"
+      ],
+      "bullets": [
+        {
+          "id": "b_tr_model",
+          "text": "Forecast bus delays with XGBoost on 3 years of open transit data, reaching 0.84 R² on held-out routes",
+          "skills": [
+            "XGBoost"
+          ],
+          "metrics": [
+            {
+              "raw": "3",
+              "value": 3.0
+            },
+            {
+              "raw": "0.84",
+              "value": 0.84
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_tr_dash",
+          "text": "Published an interactive Plotly dashboard used by 150 riders to compare route reliability",
+          "skills": [
+            "Plotly"
+          ],
+          "metrics": [
+            {
+              "raw": "150",
+              "value": 150.0
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_tr_feat",
+          "text": "Engineered 25 weather and calendar features with pandas that improved mean absolute error by 22%",
+          "skills": [
+            "pandas"
+          ],
+          "metrics": [
+            {
+              "raw": "25",
+              "value": 25.0
+            },
+            {
+              "raw": "22%",
+              "value": 22.0,
+              "unit": "%"
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ]
+    },
+    {
+      "id": "proj_vision",
+      "name": "Trail Sign Detector",
+      "role": "Creator",
+      "url": "https://github.com/alex-rivera-example/trail-signs",
+      "start": "Mar 2024",
+      "end": "May 2024",
+      "technologies": [
+        "Python",
+        "PyTorch",
+        "OpenCV",
+        "ONNX"
+      ],
+      "bullets": [
+        {
+          "id": "b_vi_detect",
+          "text": "Trained a YOLO object detector in PyTorch on 8,000 labeled trail photos, reaching 0.91 mAP at 30 FPS",
+          "skills": [
+            "PyTorch",
+            "YOLO",
+            "Computer Vision"
+          ],
+          "metrics": [
+            {
+              "raw": "8,000",
+              "value": 8000.0
+            },
+            {
+              "raw": "0.91",
+              "value": 0.91
+            },
+            {
+              "raw": "30",
+              "value": 30.0
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_vi_aug",
+          "text": "Improved low-light robustness by 12% with OpenCV augmentation and synthetic data",
+          "skills": [
+            "OpenCV",
+            "Deep Learning"
+          ],
+          "metrics": [
+            {
+              "raw": "12%",
+              "value": 12.0,
+              "unit": "%"
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_vi_export",
+          "text": "Exported the model to ONNX and cut CPU inference latency from 120 ms to 45 ms",
+          "skills": [
+            "ONNX"
+          ],
+          "metrics": [
+            {
+              "raw": "120",
+              "value": 120.0
+            },
+            {
+              "raw": "45",
+              "value": 45.0
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ]
+    },
+    {
+      "id": "proj_stream",
+      "name": "Realtime Event Pipeline",
+      "role": "Creator",
+      "url": null,
+      "start": "Oct 2023",
+      "end": "Dec 2023",
+      "technologies": [
+        "Python",
+        "Kafka",
+        "PostgreSQL",
+        "Docker"
+      ],
+      "bullets": [
+        {
+          "id": "b_st_kafka",
+          "text": "Built a Kafka and Python stream processor that ingests 20K events per second into PostgreSQL",
+          "skills": [
+            "Kafka",
+            "Python",
+            "PostgreSQL"
+          ],
+          "metrics": [
+            {
+              "raw": "20K",
+              "value": 20000.0
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_st_dq",
+          "text": "Added data quality checks with Great Expectations that caught 14 schema regressions before release",
+          "skills": [
+            "Great Expectations",
+            "SQL"
+          ],
+          "metrics": [
+            {
+              "raw": "14",
+              "value": 14.0
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ]
+    },
+    {
+      "id": "proj_infra",
+      "name": "Homelab Platform",
+      "role": "Maintainer",
+      "url": null,
+      "start": "Jun 2023",
+      "end": "Present",
+      "technologies": [
+        "Terraform",
+        "Kubernetes",
+        "Linux",
+        "AWS"
+      ],
+      "bullets": [
+        {
+          "id": "b_in_tf",
+          "text": "Provisioned a 3-node Kubernetes cluster with Terraform and Helm, replacing 10 hand-managed services",
+          "skills": [
+            "Terraform",
+            "Kubernetes",
+            "Helm"
+          ],
+          "metrics": [
+            {
+              "raw": "3",
+              "value": 3.0
+            },
+            {
+              "raw": "10",
+              "value": 10.0
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_in_cd",
+          "text": "Set up GitHub Actions and Argo CD for automated deploys, reducing release time from 30 minutes to 5",
+          "skills": [
+            "GitHub Actions",
+            "CI/CD"
+          ],
+          "metrics": [
+            {
+              "raw": "30",
+              "value": 30.0
+            },
+            {
+              "raw": "5",
+              "value": 5.0
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_in_obs",
+          "text": "Instrumented services with Prometheus and Grafana and wrote alert rules that caught 3 outages early",
+          "skills": [
+            "Prometheus",
+            "Grafana"
+          ],
+          "metrics": [
+            {
+              "raw": "3",
+              "value": 3.0
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ]
+    },
+    {
+      "id": "proj_notes",
+      "name": "Study Notes App",
+      "role": "Creator",
+      "url": "https://github.com/alex-rivera-example/study-notes",
+      "start": "Jan 2023",
+      "end": "Apr 2023",
+      "technologies": [
+        "React",
+        "TypeScript",
+        "Node.js",
+        "PostgreSQL"
+      ],
+      "bullets": [
+        {
+          "id": "b_nt_ui",
+          "text": "Built a React and TypeScript note-taking UI with offline sync and 40 component tests",
+          "skills": [
+            "React",
+            "TypeScript",
+            "Jest"
+          ],
+          "metrics": [
+            {
+              "raw": "40",
+              "value": 40.0
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_nt_api",
+          "text": "Implemented a Node.js REST API with JWT authentication used by 80 classmates",
+          "skills": [
+            "Node.js",
+            "REST APIs"
+          ],
+          "metrics": [
+            {
+              "raw": "80",
+              "value": 80.0
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ]
+    }
+  ],
+  "skills": [
+    {
+      "id": "skg_languages",
+      "category": "Languages",
+      "items": [
+        "Python",
+        "TypeScript",
+        "JavaScript",
+        "SQL",
+        "C++"
+      ]
+    },
+    {
+      "id": "skg_ml",
+      "category": "Machine Learning",
+      "items": [
+        "PyTorch",
+        "scikit-learn",
+        "XGBoost",
+        "LightGBM",
+        "Hugging Face",
+        "OpenCV",
+        "LLMs",
+        "RAG"
+      ]
+    },
+    {
+      "id": "skg_data",
+      "category": "Data & Infrastructure",
+      "items": [
+        "PostgreSQL",
+        "Redis",
+        "Apache Airflow",
+        "Kafka",
+        "Docker",
+        "Kubernetes",
+        "Terraform",
+        "AWS"
+      ]
+    },
+    {
+      "id": "skg_web",
+      "category": "Web",
+      "items": [
+        "FastAPI",
+        "Node.js",
+        "React",
+        "HTML",
+        "CSS"
+      ]
+    }
+  ],
+  "education": [
+    {
+      "id": "edu_cascadia",
+      "institution": "Cascadia State University",
+      "degree": "B.S.",
+      "field": "Computer Science",
+      "start": "Sep 2021",
+      "end": "May 2025",
+      "gpa": "3.8/4.0",
+      "bullets": [
+        {
+          "id": "b_edu_ta",
+          "text": "Teaching assistant for Data Structures, holding weekly office hours for 120 students",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "120",
+              "value": 120.0
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_edu_thesis",
+          "text": "Wrote a senior thesis on retrieval-augmented generation for student research, advised by 2 faculty members",
+          "skills": [
+            "RAG",
+            "NLP"
+          ],
+          "metrics": [
+            {
+              "raw": "2",
+              "value": 2.0
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_edu_club",
+          "text": "Organized 6 workshops for 90 members of the campus machine learning club",
+          "skills": [
+            "Python"
+          ],
+          "metrics": [
+            {
+              "raw": "6",
+              "value": 6.0
+            },
+            {
+              "raw": "90",
+              "value": 90.0
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ]
+    }
+  ],
+  "publications": [
+    {
+      "id": "pub_rerank",
+      "title": "Lightweight Reranking for Student Research Assistants",
+      "authors": [
+        "Alex Rivera",
+        "Jordan Lee"
+      ],
+      "venue": "Cascadia Undergraduate Research Symposium",
+      "year": "2025",
+      "url": null
+    }
+  ]
+}
