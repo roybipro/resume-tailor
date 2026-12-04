@@ -175,3 +175,21 @@ def test_tailored_rows_are_immutable(
             text("UPDATE tailored_resumes SET data = '{}'::jsonb WHERE id = :id"),
             {"id": tailored_id},
         )
+
+
+class _BrokenRecorder:
+    def record(self, run: object) -> None:
+        raise RuntimeError("telemetry store down")
+
+
+def test_telemetry_failure_after_commit_is_not_a_500(
+    client: TestClient, db_session: Session, sample_profile_data: dict[str, object]
+) -> None:
+    profile_id = _profile_id(client, sample_profile_data)
+    job_id = _job_id(client)
+    overrides = client.app.dependency_overrides  # type: ignore[attr-defined]
+    overrides[jobs.recorder_dep] = _BrokenRecorder
+    response = client.post("/tailor", json={"profile_id": profile_id, "job_id": job_id})
+    assert response.status_code == 200
+    tailored_id = response.json()["tailored_id"]
+    assert client.get(f"/tailored/{tailored_id}").status_code == 200

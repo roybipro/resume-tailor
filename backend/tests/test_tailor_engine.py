@@ -382,3 +382,96 @@ def test_experience_floor_when_model_drops_everything(sample_profile: MasterProf
     assert [e.source_entry_id for e in kinds["education"].entries] == ["edu_cascadia"]
     assert any(d.reason == "not selected by the model" for d in result.report.dropped)
     assert_grounded(result.resume, sample_profile)
+
+
+# --- Regressions: scope inflation and invented summaries never reach the resume ------------
+
+
+def _scripted(profile: MasterProfile, bullet_text: str, summary: str | None = None) -> TailorResult:
+    """One experience bullet (b_bf_tests) with ``bullet_text`` and an optional LLM summary."""
+    out: dict[str, Any] = {
+        "sections": [
+            {
+                "kind": "experience",
+                "entries": [
+                    {
+                        "source_entry_id": "exp_bluefin",
+                        "bullets": [{"source_bullet_id": "b_bf_tests", "text": bullet_text}],
+                    }
+                ],
+            }
+        ]
+    }
+    if summary is not None:
+        out["summary"] = {"text": summary, "source_ids": ["b_bf_tests"]}
+    provider = FakeProvider(script=[json.dumps(out)])
+    result = run(profile, analysis_for("backend_engineer_junior.txt"), provider=provider)
+    assert_grounded(result.resume, profile)
+    return result
+
+
+_TESTS_SRC = "Raised backend test coverage from 52% to 85% with Jest and GitHub Actions CI"
+
+
+def _bf_tests(result: TailorResult) -> Any:
+    [bullet] = [b for _, _, b in result.resume.iter_bullets() if b.source_bullet_id == "b_bf_tests"]
+    return bullet
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Led a team that raised backend test coverage from 52% to 85% with Jest and GitHub "
+        "Actions CI",
+        "Managed and led raised backend test coverage from 52% to 85% with Jest and GitHub "
+        "Actions CI",
+    ],
+)
+def test_scope_inflated_bullet_is_reverted(sample_profile: MasterProfile, text: str) -> None:
+    bullet = _bf_tests(_scripted(sample_profile, text))
+    assert bullet.status == "reverted" and bullet.text == _TESTS_SRC
+    assert any("scope word" in f for f in bullet.flags)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Improved backend test coverage from 52% to 85% with Jest and GitHub Actions CI",
+        "Raised backend test coverage from 52% to 85%",
+    ],
+)
+def test_allowlisted_bullet_rephrase_is_kept(sample_profile: MasterProfile, text: str) -> None:
+    bullet = _bf_tests(_scripted(sample_profile, text))
+    assert bullet.status == "rephrased" and bullet.text == text
+
+
+def test_skill_alias_rephrase_is_kept(sample_profile: MasterProfile) -> None:
+    vocab = SkillVocab.from_profile(sample_profile)
+    source = sample_profile.bullet_index()["b_bf_api"]
+    text = source.text.replace("PostgreSQL", "Postgres").replace("Developed", "Built")
+    bullet = gate_bullet(text, source, vocab)
+    assert bullet.status == "rephrased" and bullet.text == text
+
+
+@pytest.mark.parametrize(
+    "summary",
+    [
+        "Engineer who led a team at Google building production systems.",
+        "Senior architect who owned the entire platform and mentored many engineers.",
+    ],
+)
+def test_invented_summary_falls_back_to_profile(
+    sample_profile: MasterProfile, summary: str
+) -> None:
+    result = _scripted(sample_profile, _TESTS_SRC, summary=summary)
+    assert result.resume.summary is not None
+    assert result.resume.summary.text == sample_profile.summary
+    assert result.report.summary_source == "profile"
+    assert any("not taken from a cited source" in f for f in result.report.summary_flags)
+
+
+def test_extractive_summary_is_kept(sample_profile: MasterProfile) -> None:
+    summary = "Raised backend test coverage from 52% to 85% with Jest."
+    result = _scripted(sample_profile, _TESTS_SRC, summary=summary)
+    assert result.resume.summary is not None and result.resume.summary.text == summary
+    assert result.report.summary_source == "llm" and not result.report.summary_flags

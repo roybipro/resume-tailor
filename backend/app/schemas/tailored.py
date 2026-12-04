@@ -12,6 +12,7 @@ from typing import Annotated, Literal, TypedDict
 from pydantic import Field, model_validator
 
 from app.grounding.check import check_text_grounded
+from app.grounding.rephrase import rephrase_problems, summary_problems
 from app.grounding.skills_vocab import SkillVocab
 from app.schemas.common import (
     PROFILE_SUMMARY_ID,
@@ -271,14 +272,18 @@ def check_citations(
     Checks:
 
     * basics copied unchanged;
-    * summary sources exist, and the summary text is grounded in them (numbers and skills,
-      see :func:`app.grounding.check.check_text_grounded`);
+    * summary sources exist; a summary equal to the profile summary always passes, any other
+      summary must be grounded (numbers and skills) and extractive: every sentence a
+      closed-allowlist rephrase of one sentence of a cited source or of the profile summary
+      (:func:`app.grounding.rephrase.summary_problems`);
     * every ``source_entry_id`` exists, belongs to the section it appears in, and the
       entry's display fields equal :func:`entry_display` of the cited profile entry;
     * skills appear only on ``skills``/``projects`` entries and come from the cited entry's
       own items/technologies (case-insensitive), not from elsewhere in the profile;
     * every ``source_bullet_id`` exists, belongs to the cited entry, and ``original_text``
-      equals the profile text; ``rephrased`` bullets are grounded in their source bullet;
+      equals the profile text; ``rephrased`` bullets are closed-allowlist rephrases of their
+      source bullet (:func:`app.grounding.rephrase.rephrase_problems`; dropping a number is
+      allowed here, inventing one is not);
     * no entry or bullet is used twice.
 
     ``vocab`` (default: built-in + the profile's own skills) drives skill detection.
@@ -299,10 +304,13 @@ def check_citations(
                     problems.append("summary cites the profile summary, but the profile has none")
             elif sid not in bullets and sid not in entries:
                 problems.append(f"summary cites unknown source id '{sid}'")
-        sources = _summary_sources(tailored.summary.source_ids, profile)
-        problems.extend(
-            f"summary: {p}" for p in check_text_grounded(tailored.summary.text, sources, vocab)
-        )
+        text = tailored.summary.text
+        if not (profile.summary and " ".join(text.split()) == " ".join(profile.summary.split())):
+            sources = _summary_sources(tailored.summary.source_ids, profile)
+            if profile.summary and profile.summary not in sources:
+                sources.append(profile.summary)
+            problems.extend(f"summary: {p}" for p in check_text_grounded(text, sources, vocab))
+            problems.extend(f"summary: {p}" for p in summary_problems(text, sources, vocab))
 
     seen_entries: set[str] = set()
     seen_bullets: set[str] = set()
@@ -354,7 +362,9 @@ def check_citations(
                 if bullet.status == "rephrased":
                     problems.extend(
                         f"bullet '{bid}': {p}"
-                        for p in check_text_grounded(bullet.text, [bullets[bid].text], vocab)
+                        for p in rephrase_problems(
+                            bullet.text, bullets[bid].text, vocab, keep_numbers=False
+                        )
                     )
     return problems
 

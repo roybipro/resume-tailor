@@ -1,5 +1,6 @@
 """``POST /tailor`` (FR-6) plus read access to stored, immutable tailored resumes."""
 
+import logging
 from datetime import datetime
 from typing import Annotated, Literal
 
@@ -20,6 +21,7 @@ from app.tailor.budget import PageCounter
 from app.tailor.engine import DropKind, TailorInvariantError, TailorReport
 from app.tailor.retrieval import DenseReranker, get_dense_reranker
 
+logger = logging.getLogger(__name__)
 router = APIRouter(tags=["tailor"])
 Db = Annotated[Session, Depends(get_db)]
 
@@ -94,6 +96,16 @@ def _summary(row: TailoredResumeRow) -> TailoredSummaryOut:
     )
 
 
+def _flush_runs(buffer: InMemoryRunRecorder, recorder: RunRecorder, db: Session) -> None:
+    """Write buffered runs. Telemetry is best effort: a failure is logged, never raised."""
+    try:
+        for run in buffer.records:
+            recorder.record(run)
+    except Exception:
+        logger.exception("failed to record tailoring telemetry")
+        db.rollback()
+
+
 @router.post("/tailor", response_model=TailorResponse, dependencies=[Depends(rate_limit_dep)])
 def tailor(
     body: TailorRequest,
@@ -126,19 +138,19 @@ def tailor(
         ) from exc
     except TailorInvariantError as exc:
         db.rollback()
-        for run in buffer.records:
-            recorder.record(run)
+        _flush_runs(buffer, recorder, db)
         raise HTTPException(
             status_code=500, detail="Tailoring failed an internal grounding check."
         ) from exc
     db.commit()
-    for run in buffer.records:
-        recorder.record(run)
-    return TailorResponse(
+    # Built before telemetry so a failed (rolled-back) telemetry write cannot affect it.
+    response = TailorResponse(
         tailored_id=outcome.row.id,
         resume=outcome.result.resume,
         report=_report(outcome.result.status, outcome.result.report),
     )
+    _flush_runs(buffer, recorder, db)
+    return response
 
 
 @router.get("/tailored", response_model=list[TailoredSummaryOut])

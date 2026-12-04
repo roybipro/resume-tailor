@@ -6,11 +6,13 @@ The LLM only returns :class:`LLMTailorOutput` (IDs, order, bullet text). The eng
 
 * unknown, duplicate or non-candidate bullet IDs, and bullets cited under the wrong entry, are
   dropped (and reported);
-* a rephrased bullet that fails :func:`check_text_grounded` against its own source (a number or
-  skill not in the source), loses one of the source's numbers, introduces a capitalised name
-  the source never uses, or rewrites too much of the wording (see :func:`rephrase_problems`)
-  is REVERTED to the original text with ``status="reverted"`` and flags;
-* the LLM summary is kept only if all its sources exist and it is grounded in them; otherwise
+* a rephrased bullet that is not a closed-allowlist rephrase of its own source (a number or
+  skill not in the source, a lost source number, a scope/seniority word such as "led" or
+  "team" the source never uses, or any content word not justified by the source or the closed
+  synonym table - see :func:`app.grounding.rephrase.rephrase_problems`) is REVERTED to the
+  original text with ``status="reverted"`` and flags;
+* the LLM summary is kept only if all its sources exist and it is extractive (every sentence
+  is such a rephrase of one sentence of a cited source or of the profile summary); otherwise
   the profile summary is used (or no summary);
 * section order and skills are deterministic (see :mod:`app.tailor.selection`); education and
   at least one experience entry are always kept.
@@ -21,14 +23,13 @@ If the LLM fails (after the provider's retries), the deterministic selection is 
 original text and the run is recorded with status ``fallback``.
 """
 
-import re
 import time
 from dataclasses import dataclass, field
 from typing import Literal
 
 from app.core.telemetry import RunRecord, RunRecorder
 from app.grounding.check import check_text_grounded
-from app.grounding.facts import unsupported_numbers
+from app.grounding.rephrase import rephrase_problems, summary_problems
 from app.grounding.skills_vocab import SkillVocab
 from app.llm.base import LLMError, LLMProvider, Message
 from app.schemas.common import PROFILE_SUMMARY_ID
@@ -52,7 +53,7 @@ from app.tailor.prompts import (
     build_user_message,
     new_boundary,
 )
-from app.tailor.retrieval import DenseReranker, Ranking, rank_profile, tokenize
+from app.tailor.retrieval import DenseReranker, Ranking, rank_profile
 from app.tailor.selection import (
     SECTION_TITLES,
     Selection,
@@ -126,56 +127,16 @@ def _unchanged(source: Bullet) -> TailoredBullet:
     return TailoredBullet(source_bullet_id=source.id, text=source.text, original_text=source.text)
 
 
-MAX_NEW_TERMS = 3
-"""A light rephrase may introduce at most this many content terms not in the source..."""
-MAX_NEW_TERM_SHARE = 0.34
-"""...or this share of the source's distinct terms, whichever is larger."""
-
-_WORD = re.compile(r"[A-Za-z][A-Za-z0-9&.+#'-]*")
-
-
-def _new_names(text: str, source: str) -> list[str]:
-    """Capitalised, non-initial words of ``text`` that the source never uses (any case).
-
-    These are likely names (employers, products, places); a light rephrase has no reason to
-    introduce one, so they are treated as invented facts.
-    """
-    known = {w.casefold() for w in _WORD.findall(source)}
-    names: list[str] = []
-    for i, word in enumerate(_WORD.findall(text)):
-        clean = word.rstrip(".'-")
-        if i == 0 or not clean[:1].isupper() or clean.casefold() in known:
-            continue
-        if clean not in names:
-            names.append(clean)
-    return names
-
-
-def rephrase_problems(text: str, source: Bullet, vocab: SkillVocab) -> list[str]:
-    """Why ``text`` is not an acceptable light rephrase of ``source`` (empty = acceptable).
-
-    * every number and skill must be grounded in the source (``check_text_grounded``);
-    * every number of the source must be kept;
-    * no new capitalised name, and only a few new content words (light rephrasing only).
-    """
-    problems = check_text_grounded(text, [source.text], vocab)
-    problems += [
-        f"number '{token}' from the source is missing"
-        for token in unsupported_numbers(source.text, [text], vocab)
-    ]
-    problems += [f"name '{name}' is not in the source" for name in _new_names(text, source.text)]
-    source_terms = set(tokenize(source.text))
-    new_terms = sorted(set(tokenize(text)) - source_terms)
-    if len(new_terms) > max(MAX_NEW_TERMS, int(MAX_NEW_TERM_SHARE * len(source_terms))):
-        problems.append(f"rephrase adds too much new wording ({len(new_terms)} new terms)")
-    return problems
+def _same_text(a: str, b: str) -> bool:
+    return " ".join(a.split()) == " ".join(b.split())
 
 
 def gate_bullet(text: str, source: Bullet, vocab: SkillVocab) -> TailoredBullet:
-    """Accept a grounded light rephrase, or revert to the source text with flags."""
-    if " ".join(text.split()) == " ".join(source.text.split()):
+    """Accept a closed-allowlist rephrase (:func:`app.grounding.rephrase.rephrase_problems`),
+    or revert to the source text with flags."""
+    if _same_text(text, source.text):
         return _unchanged(source)
-    problems = rephrase_problems(text, source, vocab)
+    problems = rephrase_problems(text, source.text, vocab)
     if problems:
         return TailoredBullet(
             source_bullet_id=source.id,
@@ -209,13 +170,22 @@ def _summary_sources(source_ids: list[str], profile: MasterProfile) -> list[str]
 def gate_summary(
     choice: LLMSummaryChoice | None, profile: MasterProfile, vocab: SkillVocab
 ) -> tuple[TailoredSummary | None, list[str]]:
-    """The LLM summary if every source exists and it is grounded in them, else ``None``."""
+    """The LLM summary if every source exists and it is extractive, else ``None``.
+
+    Extractive: every sentence is a closed-allowlist rephrase of one sentence of a cited
+    source or of the profile summary (see :func:`app.grounding.rephrase.summary_problems`).
+    """
     if choice is None:
         return None, []
     sources = _summary_sources(choice.source_ids, profile)
     if sources is None:
         return None, ["summary cites an unknown source; not used"]
+    if profile.summary and _same_text(choice.text, profile.summary):
+        return TailoredSummary(text=choice.text, source_ids=list(choice.source_ids)), []
+    if profile.summary:
+        sources = [*sources, profile.summary]
     problems = check_text_grounded(choice.text, sources, vocab)
+    problems += summary_problems(choice.text, sources, vocab)
     if problems:
         return None, [_flag(f"summary not used: {p}") for p in problems[:_MAX_FLAGS]]
     return TailoredSummary(text=choice.text, source_ids=list(choice.source_ids)), []
