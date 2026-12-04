@@ -24,7 +24,7 @@ class DbRunRecorder:
                 output_tokens=run.output_tokens,
                 status=run.status,
                 error=run.error,
-                verifier_result={"result": run.verifier_result} if run.verifier_result else None,
+                verifier_result=dict(run.verifier_result) if run.verifier_result else None,
             )
         )
         self._session.commit()

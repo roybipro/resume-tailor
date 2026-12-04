@@ -5,7 +5,8 @@ import logging
 from dataclasses import asdict, dataclass
 from typing import Literal, Protocol
 
-RunStatus = Literal["ok", "error", "cache_hit"]
+RunStatus = Literal["ok", "error", "cache_hit", "fallback"]
+"""``fallback``: the LLM failed but a deterministic result was still produced (tailoring)."""
 
 logger = logging.getLogger("app.telemetry")
 
@@ -22,7 +23,8 @@ class RunRecord:
     status: RunStatus = "ok"
     error: str | None = None  # exception class name only
     job_id: str | None = None
-    verifier_result: str | None = None
+    verifier_result: dict[str, int] | None = None
+    """Verifier counts, e.g. ``{"rephrased": 3, "reverted": 1, ...}`` (tailoring)."""
 
 
 class RunRecorder(Protocol):
