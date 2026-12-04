@@ -2,12 +2,26 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
+from app.api.uploads import PARSE_PATH, too_large_detail
+from app.api.uploads import router as uploads_router
 from app.core.config import get_settings
+from app.core.limits import MULTIPART_OVERHEAD, BodySizeLimitMiddleware
+
+
+def _upload_body_limit() -> int:
+    return get_settings().max_upload_mb * 1024 * 1024 + MULTIPART_OVERHEAD
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
     application = FastAPI(title="Resume Tailor", version=__version__)
+    # Added before CORS so CORS stays outermost and 413s still carry CORS headers.
+    application.add_middleware(
+        BodySizeLimitMiddleware,
+        paths={PARSE_PATH},
+        max_bytes=_upload_body_limit,
+        detail=too_large_detail,
+    )
     application.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -15,6 +29,8 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    application.include_router(uploads_router)
 
     @application.get("/health")
     def health() -> dict[str, str]:

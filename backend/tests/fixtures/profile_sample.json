@@ -1,0 +1,386 @@
+{
+  "schema_version": 1,
+  "basics": {
+    "name": "Alex Rivera",
+    "email": "alex.rivera@example.com",
+    "phone": "555-0100",
+    "location": "Portland, OR",
+    "links": [
+      {
+        "label": "GitHub",
+        "url": "https://github.com/alex-rivera-example"
+      },
+      {
+        "label": "Portfolio",
+        "url": "https://alexrivera.example.com"
+      }
+    ]
+  },
+  "summary": "Final-year computer science student building data and machine learning systems, with two internships in analytics engineering and backend development.",
+  "experience": [
+    {
+      "id": "exp_northwind",
+      "company": "Northwind Analytics",
+      "title": "Machine Learning Engineering Intern",
+      "location": "Portland, OR",
+      "start": "Jun 2024",
+      "end": "Present",
+      "bullets": [
+        {
+          "id": "b_nw_latency",
+          "text": "Reduced p95 API latency by 40% by adding Redis caching to a FastAPI recommendation service",
+          "skills": [
+            "Redis",
+            "FastAPI"
+          ],
+          "metrics": [
+            {
+              "raw": "40%",
+              "value": 40.0,
+              "unit": "%"
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_nw_etl",
+          "text": "Built an ETL pipeline with Python and Apache Airflow that processes 1.2M records per day",
+          "skills": [
+            "ETL",
+            "Python",
+            "Apache Airflow"
+          ],
+          "metrics": [
+            {
+              "raw": "1.2M",
+              "value": 1200000.0
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_nw_cost",
+          "text": "Cut monthly AWS spend by $18K by moving batch jobs to Spot instances with Docker and Kubernetes",
+          "skills": [
+            "AWS",
+            "Docker",
+            "Kubernetes"
+          ],
+          "metrics": [
+            {
+              "raw": "$18K",
+              "value": 18000.0,
+              "unit": "$"
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_nw_model",
+          "text": "Trained a LightGBM churn model in scikit-learn pipelines that improved recall from 0.61 to 0.78",
+          "skills": [
+            "LightGBM",
+            "scikit-learn"
+          ],
+          "metrics": [
+            {
+              "raw": "0.61",
+              "value": 0.61
+            },
+            {
+              "raw": "0.78",
+              "value": 0.78
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ]
+    },
+    {
+      "id": "exp_bluefin",
+      "company": "Bluefin Logistics",
+      "title": "Software Engineering Intern",
+      "location": "Remote",
+      "start": "May 2023",
+      "end": "Aug 2023",
+      "bullets": [
+        {
+          "id": "b_bf_api",
+          "text": "Developed 12 REST endpoints in Node.js and PostgreSQL for a shipment-tracking dashboard used by 300+ dispatchers",
+          "skills": [
+            "REST APIs",
+            "Node.js",
+            "PostgreSQL"
+          ],
+          "metrics": [
+            {
+              "raw": "12",
+              "value": 12.0
+            },
+            {
+              "raw": "300+",
+              "value": 300.0,
+              "at_least": true
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_bf_tests",
+          "text": "Raised backend test coverage from 52% to 85% with Jest and GitHub Actions CI",
+          "skills": [
+            "Jest",
+            "GitHub Actions"
+          ],
+          "metrics": [
+            {
+              "raw": "52%",
+              "value": 52.0,
+              "unit": "%"
+            },
+            {
+              "raw": "85%",
+              "value": 85.0,
+              "unit": "%"
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_bf_perf",
+          "text": "Made the route-search query 3x faster by adding composite indexes in PostgreSQL",
+          "skills": [
+            "PostgreSQL"
+          ],
+          "metrics": [
+            {
+              "raw": "3x",
+              "value": 3.0,
+              "unit": "x"
+            }
+          ],
+          "confidence": 0.7,
+          "needs_review": true
+        }
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "id": "proj_scholar",
+      "name": "Paper Q&A Assistant",
+      "role": "Creator",
+      "url": "https://github.com/alex-rivera-example/paper-qa",
+      "start": "Jan 2025",
+      "end": "Mar 2025",
+      "technologies": [
+        "Python",
+        "FastAPI",
+        "pgvector",
+        "LLMs"
+      ],
+      "bullets": [
+        {
+          "id": "b_sc_rag",
+          "text": "Built a RAG pipeline over 2,500 research papers using pgvector and Sentence Transformers",
+          "skills": [
+            "RAG",
+            "pgvector",
+            "Sentence Transformers"
+          ],
+          "metrics": [
+            {
+              "raw": "2,500",
+              "value": 2500.0
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_sc_eval",
+          "text": "Raised answer accuracy by 18 percentage points on a 200-question evaluation set by adding a cross-encoder reranker",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "18",
+              "value": 18.0
+            },
+            {
+              "raw": "200",
+              "value": 200.0
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ]
+    },
+    {
+      "id": "proj_transit",
+      "name": "Transit Delay Forecaster",
+      "role": null,
+      "url": null,
+      "start": "Sep 2024",
+      "end": "Dec 2024",
+      "technologies": [
+        "Python",
+        "pandas",
+        "XGBoost",
+        "Plotly"
+      ],
+      "bullets": [
+        {
+          "id": "b_tr_model",
+          "text": "Forecast bus delays with XGBoost on 3 years of open transit data, reaching 0.84 R² on held-out routes",
+          "skills": [
+            "XGBoost"
+          ],
+          "metrics": [
+            {
+              "raw": "3",
+              "value": 3.0
+            },
+            {
+              "raw": "0.84",
+              "value": 0.84
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_tr_dash",
+          "text": "Published an interactive Plotly dashboard visited by 1,000+ students in its first month",
+          "skills": [
+            "Plotly"
+          ],
+          "metrics": [
+            {
+              "raw": "1,000+",
+              "value": 1000.0,
+              "at_least": true
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ]
+    },
+    {
+      "id": "proj_chess",
+      "name": "Chess Engine",
+      "role": "Team lead",
+      "url": null,
+      "start": "2022",
+      "end": "2023",
+      "technologies": [
+        "C++"
+      ],
+      "bullets": [
+        {
+          "id": "b_ch_search",
+          "text": "Led a team of 4 to write a C++ chess engine with alpha-beta search that reached a 1800 Elo rating",
+          "skills": [
+            "C++"
+          ],
+          "metrics": [
+            {
+              "raw": "4",
+              "value": 4.0
+            },
+            {
+              "raw": "1800",
+              "value": 1800.0
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ]
+    }
+  ],
+  "skills": [
+    {
+      "id": "skg_languages",
+      "category": "Languages",
+      "items": [
+        "Python",
+        "TypeScript",
+        "SQL",
+        "C++"
+      ]
+    },
+    {
+      "id": "skg_ml",
+      "category": "Machine Learning",
+      "items": [
+        "PyTorch",
+        "scikit-learn",
+        "XGBoost",
+        "LightGBM",
+        "LLMs",
+        "RAG"
+      ]
+    },
+    {
+      "id": "skg_data",
+      "category": "Data & Infrastructure",
+      "items": [
+        "PostgreSQL",
+        "Redis",
+        "Apache Airflow",
+        "Docker",
+        "Kubernetes",
+        "AWS",
+        "FastAPI",
+        "Node.js"
+      ]
+    }
+  ],
+  "education": [
+    {
+      "id": "edu_cascadia",
+      "institution": "Cascadia State University",
+      "degree": "B.S.",
+      "field": "Computer Science",
+      "start": "Sep 2021",
+      "end": "May 2025",
+      "gpa": "3.8/4.0",
+      "bullets": [
+        {
+          "id": "b_edu_ta",
+          "text": "Teaching assistant for Data Structures, holding weekly office hours for 120 students",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "120",
+              "value": 120.0
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ]
+    }
+  ],
+  "publications": [
+    {
+      "id": "pub_rerank",
+      "title": "Lightweight Reranking for Student Research Assistants",
+      "authors": [
+        "Alex Rivera",
+        "Jordan Lee"
+      ],
+      "venue": "Cascadia Undergraduate Research Symposium",
+      "year": "2025",
+      "url": null
+    }
+  ]
+}
