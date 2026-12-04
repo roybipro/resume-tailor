@@ -131,19 +131,28 @@ def schema_instructions(schema: type[BaseModel]) -> str:
 
 
 def extract_json_object(text: str) -> object:
-    """Parse the first JSON object in ``text``, tolerating code fences and surrounding prose."""
+    """Parse the single top-level JSON object in ``text`` (code fences/prose tolerated).
+
+    Raises ``ValueError`` if there is none or more than one."""
     decoder = json.JSONDecoder()
-    start = text.find("{")
-    while start != -1:
+    found: list[dict[str, object]] = []
+    pos = text.find("{")
+    while pos != -1:
         try:
-            value, _ = decoder.raw_decode(text, start)
+            value, end = decoder.raw_decode(text, pos)
         except json.JSONDecodeError:
-            start = text.find("{", start + 1)
+            pos = text.find("{", pos + 1)
             continue
         if isinstance(value, dict):
-            return value
-        start = text.find("{", start + 1)
-    raise ValueError("no JSON object found in the reply")
+            found.append(value)
+            pos = text.find("{", end)  # skip nested objects of the one just parsed
+        else:
+            pos = text.find("{", pos + 1)
+    if not found:
+        raise ValueError("no JSON object found in the reply")
+    if len(found) > 1:
+        raise ValueError("the reply contains more than one JSON object; reply with exactly one")
+    return found[0]
 
 
 def _describe(exc: Exception) -> str:

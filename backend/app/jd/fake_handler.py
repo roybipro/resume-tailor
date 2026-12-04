@@ -9,7 +9,7 @@ from app.llm.fake import register_fake_handler
 from app.schemas.jd import JDAnalysis
 
 _BLOCK = re.compile(r"<<<JD_DATA (\w+)>>>\n(.*?)\n<<<END_JD_DATA \1>>>", re.DOTALL)
-_HINT = re.compile(r"^(Title|Company) hint: (.*)$", re.MULTILINE)
+_HINTS = re.compile(r"\A(?:Title hint: ([^\n]*)\n)(?:Company hint: ([^\n]*)\n)(.*)\Z", re.DOTALL)
 
 
 def jd_handler(system: str, messages: list[Message]) -> dict[str, Any]:
@@ -17,10 +17,11 @@ def jd_handler(system: str, messages: list[Message]) -> dict[str, Any]:
     block = _BLOCK.search(first)
     if block is None:
         raise LLMError("fake JD handler: no JD data block in the prompt")
-    hints = {k: v.strip() for k, v in _HINT.findall(first)}
-    result = analyze_heuristic(
-        block.group(2), title=hints.get("Title") or None, company=hints.get("Company") or None
-    )
+    inner = _HINTS.match(block.group(2))
+    if inner is None:
+        raise LLMError("fake JD handler: malformed JD data block")
+    title, company, body = inner.groups()
+    result = analyze_heuristic(body, title=title.strip() or None, company=company.strip() or None)
     return result.model_dump()
 
 

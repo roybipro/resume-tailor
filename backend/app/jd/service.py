@@ -3,6 +3,8 @@
 import hashlib
 import re
 import time
+from collections import OrderedDict
+from dataclasses import dataclass
 from typing import Protocol
 
 from app.core.telemetry import RunRecord, RunRecorder
@@ -14,7 +16,7 @@ from app.jd.prompts import (
     new_boundary,
 )
 from app.jd.sanitize import hash_jd, sanitize_jd
-from app.llm.base import LLMError, LLMProvider, Message
+from app.llm.base import LLMError, LLMOutputError, LLMProvider, Message
 from app.schemas.jd import (
     MAX_KEYWORDS,
     MAX_REQUIREMENTS,
@@ -32,16 +34,43 @@ class JDCache(Protocol):
     def set(self, key: str, value: JDAnalysis) -> None: ...
 
 
+DEFAULT_CACHE_ENTRIES = 256
+
+
+class EmptyAnalysisError(LLMOutputError):
+    """The model returned an analysis with no requirements or responsibilities."""
+
+
+@dataclass(frozen=True)
+class JDAnalysisResult:
+    jd_hash: str
+    analysis: JDAnalysis
+
+
 class InMemoryJDCache:
-    def __init__(self) -> None:
-        self._data: dict[str, JDAnalysis] = {}
+    """Bounded LRU cache (least recently used entry is evicted past ``max_entries``)."""
+
+    def __init__(self, max_entries: int = DEFAULT_CACHE_ENTRIES) -> None:
+        if max_entries < 1:
+            raise ValueError("max_entries must be >= 1")
+        self._max = max_entries
+        self._data: OrderedDict[str, JDAnalysis] = OrderedDict()
+
+    def __len__(self) -> int:
+        return len(self._data)
 
     def get(self, key: str) -> JDAnalysis | None:
         hit = self._data.get(key)
-        return hit.model_copy(deep=True) if hit else None
+        if hit is None:
+            return None
+        self._data.move_to_end(key)
+        return hit.model_copy(deep=True)
 
     def set(self, key: str, value: JDAnalysis) -> None:
         self._data[key] = value.model_copy(deep=True)
+        self._data.move_to_end(key)
+        while len(self._data) > self._max:
+            self._data.popitem(last=False)
 
 
 def cache_key(text: str, provider: LLMProvider, title: str | None, company: str | None) -> str:
@@ -96,7 +125,12 @@ def ground_analysis(
     )
 
 
-def analyze_jd(
+def analyze_jd(text: str, **kwargs: object) -> JDAnalysis:
+    """Convenience wrapper around :func:`analyze_jd_result` returning only the analysis."""
+    return analyze_jd_result(text, **kwargs).analysis  # type: ignore[arg-type]
+
+
+def analyze_jd_result(
     text: str,
     *,
     title: str | None = None,
@@ -105,9 +139,10 @@ def analyze_jd(
     cache: JDCache,
     recorder: RunRecorder,
     job_id: str | None = None,
-) -> JDAnalysis:
+) -> JDAnalysisResult:
     """Raises ``JDTooShortError`` (bad input) or ``LLMError`` (provider trouble)."""
     jd = sanitize_jd(text)
+    jd_hash = hash_jd(jd.text)
     key = cache_key(jd.text, provider, title, company)
 
     def record(status: str, started: float, **extra: object) -> None:
@@ -128,7 +163,7 @@ def analyze_jd(
     cached = cache.get(key)
     if cached is not None:
         record("cache_hit", started)
-        return cached
+        return JDAnalysisResult(jd_hash, cached)
 
     boundary = new_boundary()
     while boundary in jd.text:  # astronomically unlikely, but keep the delimiter unguessable
@@ -147,6 +182,9 @@ def analyze_jd(
         record("error", started, error=type(exc).__name__)
         raise
     analysis = ground_analysis(result.parsed, jd.text, title=title, company=company)
+    if not (analysis.must_haves or analysis.nice_to_haves or analysis.responsibilities):
+        record("error", started, error=EmptyAnalysisError.__name__)
+        raise EmptyAnalysisError("the analysis contained no requirements or responsibilities")
     cache.set(key, analysis)
     record(
         "ok",
@@ -154,4 +192,4 @@ def analyze_jd(
         input_tokens=result.usage.input_tokens,
         output_tokens=result.usage.output_tokens,
     )
-    return analysis
+    return JDAnalysisResult(jd_hash, analysis)

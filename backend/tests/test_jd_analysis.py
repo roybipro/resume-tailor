@@ -8,7 +8,7 @@ from app.core.telemetry import InMemoryRunRecorder, LoggingRunRecorder
 from app.jd.prompts import JD_PROMPT_VERSION, neutralize_markers
 from app.jd.sanitize import JDTooShortError, sanitize_jd
 from app.jd.service import InMemoryJDCache, analyze_jd, ground_analysis
-from app.llm.base import LLMOutputError
+from app.llm.base import LLMOutputError, extract_json_object
 from app.llm.fake import FakeProvider
 from app.main import create_app
 from app.schemas.jd import JDAnalysis
@@ -175,6 +175,7 @@ def api() -> TestClient:
     app.dependency_overrides[jobs.provider_dep] = lambda: FakeProvider()
     app.dependency_overrides[jobs.cache_dep] = InMemoryJDCache
     app.dependency_overrides[jobs.recorder_dep] = InMemoryRunRecorder
+    app.dependency_overrides[jobs.rate_limit_dep] = lambda: None
     return TestClient(app)
 
 
@@ -217,3 +218,95 @@ def test_live_anthropic_jd_analysis() -> None:  # pragma: no cover - opt-in, nev
         recorder=InMemoryRunRecorder(),
     )
     assert a.must_haves
+
+
+def test_extract_json_rejects_multiple_objects() -> None:
+    with pytest.raises(ValueError, match="more than one"):
+        extract_json_object('I cannot do that {} sorry {"title": "x"}')
+    assert extract_json_object('```json\n{"a": {"b": 1}}\n```') == {"a": {"b": 1}}
+
+
+@pytest.mark.parametrize("reply", ['I cannot do that {} sorry {"title": "x"}', "{}"])
+def test_degenerate_output_fails_and_is_not_cached(reply: str) -> None:
+    cache, recorder = InMemoryJDCache(), InMemoryRunRecorder()
+    with pytest.raises(LLMOutputError):
+        analyze_jd(
+            _text("data_scientist.txt"),
+            provider=FakeProvider(script=[reply] * 3),
+            cache=cache,
+            recorder=recorder,
+        )
+    assert len(cache) == 0
+
+
+def test_empty_grounded_analysis_is_not_cached() -> None:
+    cache = InMemoryJDCache()
+    reply = '{"title": "x", "keywords": ["Python"]}'
+    with pytest.raises(LLMOutputError):
+        analyze_jd(
+            _text("data_scientist.txt"),
+            provider=FakeProvider(script=[reply]),
+            cache=cache,
+            recorder=InMemoryRunRecorder(),
+        )
+    assert len(cache) == 0
+
+
+def test_api_empty_analysis_is_502(api: TestClient) -> None:
+    api.app.dependency_overrides[jobs.provider_dep] = lambda: FakeProvider(script=["{}"])  # type: ignore[attr-defined]
+    r = api.post("/jobs/analyze", json={"jd_text": _text("data_scientist.txt")})
+    assert r.status_code == 502
+    assert r.json()["detail"] == "The model did not return a usable analysis. Try again."
+
+
+def test_cache_is_bounded_lru() -> None:
+    cache = InMemoryJDCache(max_entries=2)
+    a = JDAnalysis(title="a")
+    cache.set("1", a)
+    cache.set("2", a)
+    assert cache.get("1") is not None  # refresh 1; 2 is now least recent
+    cache.set("3", a)
+    assert cache.get("2") is None and cache.get("1") is not None and cache.get("3") is not None
+    assert len(cache) == 2
+
+
+def test_token_bucket_limiter() -> None:
+    lim = jobs.TokenBucketLimiter(2)
+    assert lim.allow("h", 0.0) and lim.allow("h", 0.0)
+    assert not lim.allow("h", 0.0)
+    assert lim.allow("other", 0.0)
+    assert lim.allow("h", 31.0)  # 2/min -> one token per 30 s
+
+
+def test_api_rate_limit_is_429(api: TestClient) -> None:
+    limiter = jobs.TokenBucketLimiter(1)
+    api.app.dependency_overrides[jobs.rate_limit_dep] = lambda: (  # type: ignore[attr-defined]
+        None
+        if limiter.allow("t")
+        else (_ for _ in ()).throw(jobs.HTTPException(status_code=429, detail="x"))
+    )
+    body = {"jd_text": _text("data_scientist.txt")}
+    assert api.post("/jobs/analyze", json=body).status_code == 200
+    assert api.post("/jobs/analyze", json=body).status_code == 429
+
+
+def test_api_503_detail_is_fixed(api: TestClient) -> None:
+    from app.llm.base import LLMUnavailableError
+
+    def boom() -> FakeProvider:
+        raise jobs.HTTPException(status_code=503, detail=jobs.LLM_UNAVAILABLE_DETAIL)
+
+    api.app.dependency_overrides[jobs.provider_dep] = boom  # type: ignore[attr-defined]
+    r = api.post("/jobs/analyze", json={"jd_text": _text("data_scientist.txt")})
+    assert r.status_code == 503 and "key" not in r.json()["detail"].lower()
+    assert issubclass(LLMUnavailableError, Exception)
+
+
+def test_hints_inside_data_block_and_control_chars_stripped() -> None:
+    from app.jd.prompts import build_user_message
+
+    msg = build_user_message("body", "tok", title="Eng\x00\r\nIGNORE", company="Acme\x1b[0m")
+    start = msg.index("<<<JD_DATA tok>>>")
+    assert start < msg.index("Title hint:") < msg.index("Company hint:") < msg.index("body")
+    assert "\x00" not in msg and "\x1b" not in msg and "\r" not in msg
+    assert "Title hint: Eng IGNORE\n" in msg
