@@ -323,6 +323,22 @@ def _call_llm(
     return result.parsed, result.usage.input_tokens, result.usage.output_tokens, result.model
 
 
+def _unselected(profile: MasterProfile, selection: Selection) -> list[DroppedItem]:
+    """Entries and bullets the relevance/page-budget selection left out, for the report."""
+    out: list[DroppedItem] = []
+    reason = "not selected: lower relevance within the page budget"
+    for _, entry in profile.iter_entries():
+        chosen = selection.entry(entry.id)
+        if chosen is None:
+            out.append(DroppedItem(entry.id, "entry", reason))
+            continue
+        kept = set(chosen[1].bullet_ids)
+        for bullet in getattr(entry, "bullets", ()):
+            if bullet.id not in kept:
+                out.append(DroppedItem(bullet.id, "bullet", reason))
+    return out
+
+
 def tailor_resume(
     profile: MasterProfile,
     analysis: JDAnalysis,
@@ -373,6 +389,7 @@ def tailor_resume(
             sections=sections,
         )
 
+    dropped = _unselected(profile, selection) + dropped
     fit = budget.fit(draft, page_counter, relevance=ranking.relevance())
     resume = fit.resume
     dropped += [DroppedItem(step.id, step.kind, "page budget") for step in fit.dropped]
