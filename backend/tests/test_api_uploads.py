@@ -1,6 +1,8 @@
 import os
 import stat
+from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -129,3 +131,169 @@ def test_delete_all_removes_uploads_only(isolated_storage: Path) -> None:
         with pytest.raises(storage.UploadNotFoundError):
             storage.load_upload(upload_id)
     assert (isolated_storage / ".fernet.key").exists()
+
+
+# --- streamed (chunked) bodies: no Content-Length ----------------------------------------
+
+_BOUNDARY = "testboundary7MA4YWxkTrZu0gW"
+
+
+def _multipart_chunks(payload_size: int, chunk: int = 256 * 1024) -> Iterator[bytes]:
+    yield (
+        f"--{_BOUNDARY}\r\n"
+        'Content-Disposition: form-data; name="file"; filename="big.pdf"\r\n'
+        "Content-Type: application/pdf\r\n\r\n%PDF-"
+    ).encode()
+    sent = 0
+    while sent < payload_size:
+        size = min(chunk, payload_size - sent)
+        sent += size
+        yield b"0" * size
+    yield f"\r\n--{_BOUNDARY}--\r\n".encode()
+
+
+def _post_chunked(client: TestClient, chunks: Iterator[bytes]) -> Response:
+    return client.post(
+        "/profiles/parse",
+        content=chunks,
+        headers={"Content-Type": f"multipart/form-data; boundary={_BOUNDARY}"},
+    )
+
+
+def test_chunked_upload_over_limit_is_413(
+    client: TestClient, isolated_storage: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.api import uploads
+
+    def never(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("the route must not run: the middleware rejects the body first")
+
+    monkeypatch.setattr(uploads, "extract_text", never)
+    limit = get_settings().max_upload_mb * 1024 * 1024
+    sent_headers: list[dict[str, str]] = []
+    client.event_hooks["request"] = [lambda req: sent_headers.append(dict(req.headers))]
+    response = _post_chunked(client, _multipart_chunks(limit + 128 * 1024))
+    assert "content-length" not in sent_headers[0]
+    assert sent_headers[0].get("transfer-encoding") == "chunked"
+    assert response.status_code == 413
+    assert "MB limit" in response.json()["detail"]
+    assert not list(isolated_storage.rglob("*.bin"))
+
+
+def test_chunked_upload_under_limit_is_parsed(client: TestClient) -> None:
+    data = PDF.read_bytes()
+
+    def chunks() -> Iterator[bytes]:
+        head = (
+            f"--{_BOUNDARY}\r\n"
+            'Content-Disposition: form-data; name="file"; filename="cv.pdf"\r\n'
+            "Content-Type: application/pdf\r\n\r\n"
+        ).encode()
+        yield head
+        for i in range(0, len(data), 1000):
+            yield data[i : i + 1000]
+        yield f"\r\n--{_BOUNDARY}--\r\n".encode()
+
+    response = _post_chunked(client, chunks())
+    assert response.status_code == 200
+    assert response.json()["profile"]["basics"]["name"] == "Alex Rivera"
+
+
+def test_middleware_stops_reading_once_over_limit() -> None:
+    """Pure-ASGI check: the body is cut off mid-stream, and the app's own reply is replaced."""
+    import anyio
+
+    from app.core.limits import BodySizeLimitMiddleware
+
+    chunk_count = 0
+    sent: list[dict[str, Any]] = []
+
+    async def receive() -> dict[str, Any]:
+        nonlocal chunk_count
+        chunk_count += 1
+        return {"type": "http.request", "body": b"x" * 100, "more_body": True}
+
+    async def send(message: dict[str, Any]) -> None:
+        sent.append(message)
+
+    async def app(scope: Any, receive_: Any, send_: Any) -> None:
+        try:
+            while True:
+                await receive_()
+        except Exception as exc:  # like FastAPI: wrap body errors into a 400
+            await send_({"type": "http.response.start", "status": 400, "headers": []})
+            await send_({"type": "http.response.body", "body": b"bad"})
+            raise RuntimeError("wrapped") from exc
+
+    middleware = BodySizeLimitMiddleware(app, paths={"/up"}, max_bytes=lambda: 1000)
+    scope = {"type": "http", "path": "/up", "headers": [], "method": "POST"}
+    anyio.run(middleware, scope, receive, send)
+    assert chunk_count == 11  # 1100 bytes > 1000: stopped right there
+    assert sent[0]["status"] == 413
+    assert all(m.get("status") != 400 for m in sent)
+
+
+def test_middleware_ignores_other_paths() -> None:
+    import anyio
+
+    from app.core.limits import BodySizeLimitMiddleware
+
+    seen: list[str] = []
+
+    async def app(scope: Any, receive_: Any, send_: Any) -> None:
+        message = await receive_()
+        seen.append(message["body"].decode())
+
+    async def receive() -> dict[str, Any]:
+        return {"type": "http.request", "body": b"y" * 5000}
+
+    async def send(message: dict[str, Any]) -> None:
+        raise AssertionError("app sent nothing")
+
+    middleware = BodySizeLimitMiddleware(app, paths={"/up"}, max_bytes=lambda: 10)
+    scope = {"type": "http", "path": "/other", "headers": [], "method": "POST"}
+    anyio.run(middleware, scope, receive, send)
+    assert seen == ["y" * 5000]
+
+
+# --- key file creation is atomic --------------------------------------------------------------
+
+
+def test_key_file_is_published_complete_via_link(
+    isolated_storage: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real_link = os.link
+    seen: list[tuple[bytes, int]] = []
+
+    def checking_link(src: Any, dst: Any) -> None:
+        # The temp file is complete and private before it becomes visible as the key.
+        seen.append((Path(src).read_bytes(), stat.S_IMODE(os.stat(src).st_mode)))
+        real_link(src, dst)
+
+    monkeypatch.setattr(storage.os, "link", checking_link)
+    upload_id = storage.save_upload(b"data")
+    key = (isolated_storage / ".fernet.key").read_bytes()
+    assert seen == [(key, 0o600)]
+    assert len(key) == 44  # a full urlsafe-base64 Fernet key
+    assert [p.name for p in isolated_storage.iterdir() if p.name.endswith(".tmp")] == []
+    assert storage.load_upload(upload_id) == b"data"
+
+
+def test_key_creation_race_uses_the_winning_key(
+    isolated_storage: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from cryptography.fernet import Fernet
+
+    winner = Fernet.generate_key()
+    real_link = os.link
+
+    def racing_link(src: Any, dst: Any) -> None:
+        Path(dst).write_bytes(winner)  # another process published its key first
+        real_link(src, dst)  # -> FileExistsError
+
+    monkeypatch.setattr(storage.os, "link", racing_link)
+    upload_id = storage.save_upload(b"secret")
+    assert (isolated_storage / ".fernet.key").read_bytes() == winner
+    stored = (isolated_storage / "uploads" / f"{upload_id}.bin").read_bytes()
+    assert Fernet(winner).decrypt(stored) == b"secret"
+    assert [p.name for p in isolated_storage.iterdir() if p.name.endswith(".tmp")] == []

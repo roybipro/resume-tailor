@@ -37,36 +37,64 @@ def _uploads_dir() -> Path:
     return path
 
 
-def _write_private(path: Path, data: bytes, *, exclusive: bool = False) -> None:
-    """Write ``data`` to ``path`` with mode 0600, atomically unless ``exclusive``."""
-    if exclusive:
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+def _write_temp(directory: Path, name: str, data: bytes) -> Path:
+    """Write ``data`` fully to a new 0600 temp file next to ``name`` and fsync it."""
+    tmp = directory / f".{name}.{uuid.uuid4().hex}.tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
         with os.fdopen(fd, "wb") as handle:
             handle.write(data)
-        return
-    tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, "wb") as handle:
-        handle.write(data)
-    tmp.replace(path)
+            handle.flush()
+            os.fsync(handle.fileno())
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+    return tmp
+
+
+def _write_private(path: Path, data: bytes) -> None:
+    """Atomically write ``data`` to ``path`` (mode 0600), replacing any existing file."""
+    tmp = _write_temp(path.parent, path.name, data)
+    try:
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def _load_or_create_key(key_path: Path) -> bytes:
+    """Return the local key, creating it atomically on first use.
+
+    The key is written in full to a private temp file, then published with ``os.link``,
+    which fails if ``key_path`` exists. So readers never see a partial key, and when two
+    processes race, both end up using the one key that won.
+    """
+    try:
+        return key_path.read_bytes().strip()
+    except FileNotFoundError:
+        pass
+    key = Fernet.generate_key()
+    tmp = _write_temp(key_path.parent, key_path.name, key)
+    try:
+        os.link(tmp, key_path)
+    except FileExistsError:
+        return key_path.read_bytes().strip()  # another process won the race
+    finally:
+        tmp.unlink(missing_ok=True)
+    logger.warning(
+        "RT_FERNET_KEY is not set; generated a local key file at %s. "
+        "Set RT_FERNET_KEY for real deployments and back this key up: losing it makes "
+        "stored uploads unreadable.",
+        key_path,
+    )
+    return key
 
 
 def _fernet() -> Fernet:
     configured = get_settings().fernet_key
     if configured:
         return Fernet(configured.encode("ascii"))
-    key_path = _storage_dir() / _KEY_FILE
-    try:
-        _write_private(key_path, Fernet.generate_key(), exclusive=True)
-        logger.warning(
-            "RT_FERNET_KEY is not set; generated a local key file at %s. "
-            "Set RT_FERNET_KEY for real deployments and back this key up: losing it makes "
-            "stored uploads unreadable.",
-            key_path,
-        )
-    except FileExistsError:
-        pass
-    return Fernet(key_path.read_bytes().strip())
+    return Fernet(_load_or_create_key(_storage_dir() / _KEY_FILE))
 
 
 def save_upload(data: bytes) -> str:

@@ -6,7 +6,7 @@ so the client can refer to it by ``upload_id``.
 
 from typing import Annotated
 
-from fastapi import APIRouter, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, File, HTTPException, UploadFile
 from pydantic import BaseModel
 
 from app.core.config import get_settings
@@ -20,10 +20,8 @@ from app.parsing.heuristic import parse_resume
 from app.parsing.storage import save_upload
 from app.schemas.profile import MasterProfile
 
-router = APIRouter(prefix="/profiles/parse", tags=["profiles"])
-
-_MULTIPART_OVERHEAD = 64 * 1024
-"""Allowance on ``Content-Length`` for multipart boundaries and part headers."""
+PARSE_PATH = "/profiles/parse"
+router = APIRouter(prefix=PARSE_PATH, tags=["profiles"])
 
 
 class ParseResponse(BaseModel):
@@ -32,17 +30,19 @@ class ParseResponse(BaseModel):
     warnings: list[str]
 
 
+def too_large_detail() -> str:
+    return f"The file exceeds the {get_settings().max_upload_mb} MB limit."
+
+
 def _too_large() -> HTTPException:
-    limit = get_settings().max_upload_mb
-    return HTTPException(status_code=413, detail=f"The file exceeds the {limit} MB limit.")
+    return HTTPException(status_code=413, detail=too_large_detail())
 
 
 @router.post("", response_model=ParseResponse)
-def parse_upload(request: Request, file: Annotated[UploadFile, File()]) -> ParseResponse:
+def parse_upload(file: Annotated[UploadFile, File()]) -> ParseResponse:
+    # The request body as a whole (streamed or not) is capped by BodySizeLimitMiddleware
+    # (see app.main); this caps the file part itself.
     limit = get_settings().max_upload_mb * 1024 * 1024
-    declared = request.headers.get("content-length")
-    if declared is not None and declared.isdigit() and int(declared) > limit + _MULTIPART_OVERHEAD:
-        raise _too_large()
     data = file.file.read(limit + 1)  # never buffer more than limit + 1 bytes
     try:
         doc = extract_text(data, file.filename or "", file.content_type)

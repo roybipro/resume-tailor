@@ -175,7 +175,16 @@ def test_numbers_in_distinguishes(a: str, b: str) -> None:
 
 def test_numbers_in_tokens() -> None:
     text = "Since 2021 cut cost 40% ($18K) on Python 3.10 at p95, 24/7, v2.0.1, 10+ teams"
-    assert numbers_in(text) == {"2021", "40%", "$18000", "3.10", "p95", "24/7", "2.0.1", "10+"}
+    assert numbers_in(text) == {
+        "year:2021",
+        "40%",
+        "$18000",
+        "ver:3.10",
+        "id:p95",
+        "date:24/7",
+        "ver:2.0.1",
+        "10+",
+    }
 
 
 def test_unsupported_numbers() -> None:
@@ -187,14 +196,161 @@ def test_unsupported_numbers() -> None:
     assert unsupported_numbers("Cut latency 45% for 1000+ users", source) == ["45%"]
     assert unsupported_numbers("Cut latency 40% for 2,000 users in 2023", source) == [
         "2000",
-        "2023",
+        "year:2023",
     ]
     # Adding "or more" to a number that did not have it is an inflation.
     assert unsupported_numbers("40%+", "40%") == ["40%+"]
 
 
 def test_unsupported_catches_new_version_and_identifier() -> None:
-    assert unsupported_numbers("Used Python 3.12 on EC2", "Used Python on AWS") == ["3.12", "ec2"]
+    assert unsupported_numbers("Used Python 3.12 on H100s", "Used Python on GPUs") == [
+        "id:h100s",
+        "ver:3.12",
+    ]
+
+
+def test_skill_alias_identifiers_are_left_to_the_skill_check() -> None:
+    assert numbers_in("Ran on k8s and EC2 with Python3") == set()
+    assert unsupported_numbers("Deployed on K8s", "Deployed on Kubernetes") == []
+
+
+# --- kind-aware tokens (regression: years must not ground metrics and vice versa) ---------
+
+
+@pytest.mark.parametrize(
+    ("candidate", "source"),
+    [
+        ("Processed 2000 requests", "Worked here since Jan 2000"),
+        ("Cut cost by 2024", "Joined in 2024"),
+        ("Joined in 2024", "Cut cost by 2024"),
+        ("Shipped in 2023", "Released 01/2023"),
+        ("Python 3.10", "Improved accuracy 3.10 points"),
+        ("Used H100 GPUs", "Ran 100 GPUs"),
+    ],
+)
+def test_kinds_never_ground_each_other(candidate: str, source: str) -> None:
+    assert unsupported_numbers(candidate, source) != []
+
+
+def test_same_kind_still_grounds() -> None:
+    assert unsupported_numbers("Since 2022, cut p95 by 40%", "From Jan 2022: p95 down 40%") == []
+    assert unsupported_numbers("Processed 2000 requests", "handled 2,000 requests") == []
+
+
+def test_unsupported_numbers_accepts_several_sources() -> None:
+    # Scanned separately: "2021" and "2023" in two texts must not merge into a range.
+    assert unsupported_numbers("Led 4 people in 2021", ["team of 4", "Jan 2021"]) == []
+    assert unsupported_numbers("Led 5 people", ["team of 4", "Jan 2021"]) == ["5"]
+
+
+# --- sign, units, number words ---------------------------------------------------------------
+
+
+def test_sign_is_kept() -> None:
+    assert numbers_in("costs fell -40%") == {"-40%"}
+    assert unsupported_numbers("changed revenue -40%", "grew revenue 40%") == ["-40%"]
+    assert unsupported_numbers("grew revenue 40%", "changed revenue -40%") == ["40%"]
+    assert unsupported_numbers("margin (-5%)", "margin (-5%)") == []
+    # A hyphen between numbers is a range, not a sign.
+    assert numbers_in("20%-30%") == {"20%", "30%"}
+    assert numbers_in("2021-2023") == {"year:2021", "year:2023"}
+
+
+@pytest.mark.parametrize(
+    ("a", "b"),
+    [
+        ("200ms", "200 ms"),
+        ("200ms", "200 milliseconds"),
+        ("5 sec", "5 seconds"),
+        ("3 hrs", "3 hours"),
+        ("10GB", "10 GB"),
+        ("5k req/s", "5,000 requests per second"),
+        ("5k QPS", "5000 queries/sec"),
+        ("1.2M records per day", "1,200,000 rows/day"),
+    ],
+)
+def test_units_normalize(a: str, b: str) -> None:
+    assert numbers_in(a) == numbers_in(b)
+
+
+@pytest.mark.parametrize(
+    ("candidate", "source"),
+    [
+        ("200ms", "200 seconds"),
+        ("200 seconds", "200ms"),
+        ("5 min", "5 hours"),
+        ("10 GB", "10 MB"),
+        ("10TB", "10GB"),
+        ("5k req/s", "5k req/min"),
+        ("10 GB/s", "10 GB"),
+    ],
+)
+def test_unit_swaps_are_unsupported(candidate: str, source: str) -> None:
+    assert unsupported_numbers(candidate, source) != []
+
+
+def test_dropping_a_unit_or_plus_is_allowed() -> None:
+    assert unsupported_numbers("cut p50 to 200", "cut p50 to 200ms") == []
+    assert unsupported_numbers("served 10 teams", "served 10+ teams") == []
+    assert unsupported_numbers("served 10+ teams", "served 10 teams") == ["10+"]
+
+
+def test_units_do_not_change_metric_raw() -> None:
+    (metric,) = extract_metrics("handled 5k req/s at 200 ms")[:1]
+    assert metric.raw == "5k" and metric.value == 5000
+    assert [m.raw for m in extract_metrics("p50 of 200 ms")] == ["200"]
+    assert [m.raw for m in extract_metrics("5-10 GB disks")] == ["5-10"]
+
+
+@pytest.mark.parametrize(
+    ("text", "tokens"),
+    [
+        ("three teams", {"3"}),
+        ("Twenty engineers", {"20"}),
+        ("two hundred users", {"200"}),
+        ("a thousand users", {"1000"}),
+        ("doubled throughput", {"2x"}),
+        ("tripled sign-ups", {"3x"}),
+        ("cut costs in half", {"50%"}),
+        ("halved latency", {"50%"}),
+        ("2 thousand users", {"2000"}),  # "thousand" here is a digit suffix, not a word
+        ("someone, anyone, often", set()),
+    ],
+)
+def test_spelled_numbers_are_tokens(text: str, tokens: set[str]) -> None:
+    assert numbers_in(text) == tokens
+
+
+@pytest.mark.parametrize(
+    ("candidate", "source"),
+    [
+        ("Led three teams", "Led 3 teams"),
+        ("Led 3 teams", "Led three teams"),
+        ("Doubled throughput", "Improved throughput 2x"),
+        ("Improved throughput 2x", "Doubled throughput"),
+        ("Halved latency", "Cut latency by 50%"),
+        ("Tripled sign-ups", "Grew sign-ups 3x"),
+    ],
+)
+def test_spelled_numbers_grounded_by_equivalents(candidate: str, source: str) -> None:
+    assert unsupported_numbers(candidate, source) == []
+
+
+@pytest.mark.parametrize(
+    ("candidate", "source"),
+    [
+        ("Led three teams", "Led teams across the org"),
+        ("Doubled throughput", "Improved throughput"),
+        ("Tripled sign-ups", "Grew sign-ups 2x"),
+        ("Cut latency in half", "Cut latency by 40%"),
+    ],
+)
+def test_spelled_numbers_cannot_be_introduced(candidate: str, source: str) -> None:
+    assert unsupported_numbers(candidate, source) != []
+
+
+def test_spelled_numbers_are_not_metrics() -> None:
+    assert extract_metrics("Led three teams and doubled output") == []
 
 
 # --- skills ---------------------------------------------------------------------------------
