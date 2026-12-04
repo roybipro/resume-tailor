@@ -1,0 +1,24 @@
+Machine Learning Engineer Intern
+
+Company: Northwind Labs
+
+About us
+Northwind Labs builds recommendation systems for online retailers. Our small research team ships models to production every month and mentors interns closely.
+
+What you'll do
+- Train and evaluate deep learning models for ranking and recommendation
+- Build data pipelines that prepare training sets from event logs
+- Run experiments and report results to the team each week
+- Help deploy models behind internal APIs
+
+Requirements
+- Currently pursuing a degree in computer science, statistics or a related field
+- Strong programming skills in Python
+- Hands-on experience with PyTorch or TensorFlow
+- Familiarity with SQL and Git
+- Good communication skills
+
+Nice to have
+- Experience with Docker
+- Published a Kaggle notebook or open-source project
+- Knowledge of AWS
