@@ -1,0 +1,23 @@
+Junior Frontend Engineer
+
+Company: Lumen Storefront
+
+About the role
+Lumen Storefront builds a checkout and catalog toolkit used by independent retailers. Our small frontend team ships a React component library and the dashboards merchants use every day. You will pair with senior engineers on production features and grow your skills in a supportive code review culture.
+
+Responsibilities
+- Build accessible React components with TypeScript for merchant dashboards
+- Write unit and component tests with Jest and React Testing Library
+- Fix layout and keyboard navigation bugs reported by customers
+- Review design specs with designers and flag accessibility gaps early
+
+Qualifications
+- 1+ years of experience building web interfaces with React
+- Working knowledge of TypeScript, HTML, and CSS
+- Understanding of WCAG basics such as color contrast and focus order
+- Familiarity with Git and pull request workflows
+
+Preferred
+- Experience with screen reader testing (NVDA, VoiceOver)
+- Familiarity with Storybook or design systems
+- Interest in performance profiling in the browser

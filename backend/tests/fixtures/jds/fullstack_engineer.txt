@@ -1,0 +1,25 @@
+Full-Stack Engineer
+
+Company: Sparrow Scheduling
+
+About the role
+Sparrow Scheduling makes booking software for clinics, studios, and field service teams. Our product engineers own features from the database to the browser. You will work across a Node.js API and a React front end, shipping changes in small, reviewed increments.
+
+Responsibilities
+- Design and build REST API endpoints in Node.js and Express
+- Build responsive React interfaces for scheduling and reporting screens
+- Model data and write migrations for PostgreSQL
+- Write integration tests for API routes and key user flows
+- Participate in on-call rotation and improve monitoring
+
+Requirements
+- 3+ years of experience building full-stack web applications
+- Strong proficiency in JavaScript or TypeScript
+- Experience with React and Node.js in production
+- Solid understanding of PostgreSQL, indexes, and query planning
+- Familiarity with REST API design, authentication, and error handling
+
+Nice to have
+- Experience with Next.js or server-side rendering
+- Knowledge of Docker and containerized deployments
+- Experience with event-driven systems or background job queues

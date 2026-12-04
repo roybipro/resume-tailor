@@ -1,0 +1,25 @@
+NLP Research Intern
+
+Company: Cobalt Language Lab
+
+About the role
+Cobalt Language Lab is a small research group studying how language models reason about text. Interns work alongside our research scientists on experiments that often turn into conference submissions. You will read papers, implement ideas in code, and help us measure what works.
+
+Responsibilities
+- Implement and fine-tune transformer models in PyTorch
+- Reproduce results from recent NLP research papers
+- Design evaluation sets for classification and information extraction tasks
+- Summarize experiment results in weekly written reports
+- Help maintain the team's shared training codebase
+
+Requirements
+- Enrolled in a graduate or advanced undergraduate program in computer science or a related field
+- Strong Python skills and familiarity with NumPy
+- Working knowledge of PyTorch and the Hugging Face transformers library
+- Understanding of core NLP concepts such as tokenization and embeddings
+- Ability to read and discuss research papers critically
+
+Nice to have
+- Publication or preprint in an NLP or machine learning venue
+- Experience with multilingual or low-resource language data
+- Familiarity with experiment tracking tools such as Weights and Biases

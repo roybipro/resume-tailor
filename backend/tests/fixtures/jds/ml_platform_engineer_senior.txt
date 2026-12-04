@@ -1,0 +1,25 @@
+Senior ML Platform Engineer
+
+Company: Vantage Forge Labs
+
+About the role
+Vantage Forge Labs builds the internal platform that data scientists use to train, deploy, and monitor models. As a senior engineer you will set technical direction for our MLOps stack and mentor engineers who build on it. You will make tradeoffs between reliability, cost, and developer speed across many product teams.
+
+Responsibilities
+- Design and operate Kubernetes-based training and inference infrastructure
+- Build and maintain a centralized feature store with online and offline serving
+- Develop Python services and libraries used by model developers
+- Define standards for model versioning, lineage, and rollback
+- Lead design reviews and mentor engineers across the platform group
+
+Requirements
+- 5+ years of software engineering experience, including 2+ years in ML infrastructure or MLOps
+- Expert Python skills with production experience in large codebases
+- Hands-on experience with Kubernetes, Helm, and container orchestration
+- Experience operating a feature store or similar data serving system
+- Track record of delivering reliable systems with clear ownership
+
+Preferred
+- Experience with Kubeflow, MLflow, or similar workflow tools
+- Familiarity with streaming systems such as Kafka
+- Background in performance tuning for GPU workloads
