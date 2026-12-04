@@ -1,4 +1,4 @@
-"""Tailoring engine: retrieve -> select -> LLM (structured) -> assemble -> grounding gate -> fit.
+"""Tailoring engine: retrieve -> select -> LLM (structured) -> assemble -> verify -> fit.
 
 The LLM only returns :class:`LLMTailorOutput` (IDs, order, bullet text). The engine builds the
 :class:`TailoredResume` itself - basics and entry display fields are copied from the profile,
@@ -6,14 +6,14 @@ The LLM only returns :class:`LLMTailorOutput` (IDs, order, bullet text). The eng
 
 * unknown, duplicate or non-candidate bullet IDs, and bullets cited under the wrong entry, are
   dropped (and reported);
-* a rephrased bullet that is not a closed-allowlist rephrase of its own source (a number or
-  skill not in the source, a lost source number, a scope/seniority word such as "led" or
-  "team" the source never uses, or any content word not justified by the source or the closed
-  synonym table - see :func:`app.grounding.rephrase.rephrase_problems`) is REVERTED to the
-  original text with ``status="reverted"`` and flags;
-* the LLM summary is kept only if all its sources exist and it is extractive (every sentence
-  is such a rephrase of one sentence of a cited source or of the profile summary); otherwise
-  the profile summary is used (or no summary);
+* a summary citing an unknown source is not used;
+* every rephrased bullet and the LLM summary then go through the verifier
+  (:func:`app.verify.policy.apply_verification`: numbers, skills, closed-vocabulary rephrase,
+  number relations / negation, entailment). Under the default ``revert`` policy a failing
+  bullet is REVERTED to the original text with ``status="reverted"`` and flags, and a failing
+  summary is replaced by the profile summary (or none); under ``flag`` the text is kept with
+  ``status="flagged"`` for review and is never exported unless accepted
+  (:func:`app.verify.policy.export_view`);
 * section order and skills are deterministic (see :mod:`app.tailor.selection`); education and
   at least one experience entry are always kept.
 
@@ -28,8 +28,6 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from app.core.telemetry import RunRecord, RunRecorder
-from app.grounding.check import check_text_grounded
-from app.grounding.rephrase import rephrase_problems, summary_problems
 from app.grounding.skills_vocab import SkillVocab
 from app.llm.base import LLMError, LLMProvider, Message
 from app.schemas.common import PROFILE_SUMMARY_ID
@@ -62,11 +60,17 @@ from app.tailor.selection import (
     profile_summary,
     select_content,
 )
+from app.verify.policy import (
+    VerificationPolicy,
+    VerificationReport,
+    apply_verification,
+    verify_bullet,
+)
+from app.verify.verifier import Verifier
 
 TAILOR_MAX_TOKENS = 4000
-_MAX_FLAGS = 20
-_MAX_FLAG_LEN = 300
 _MAX_ENTRY_BULLETS = 20
+_MAX_SUMMARY_FLAGS = 20
 
 
 class TailorInvariantError(RuntimeError):
@@ -93,16 +97,44 @@ class TailorReport:
     unchanged: list[str] = field(default_factory=list)
     rephrased: list[str] = field(default_factory=list)
     reverted: list[str] = field(default_factory=list)
+    flagged: list[str] = field(default_factory=list)
     dropped: list[DroppedItem] = field(default_factory=list)
     summary_source: SummarySource = "none"
     summary_flags: list[str] = field(default_factory=list)
+    verification: VerificationReport | None = None
+    """The verifier pass (run before the page budget, so it may cover dropped content)."""
 
     def counts(self) -> dict[str, int]:
         return {
             "unchanged": len(self.unchanged),
             "rephrased": len(self.rephrased),
             "reverted": len(self.reverted),
+            "flagged": len(self.flagged),
             "dropped": len(self.dropped),
+        }
+
+    def verifier_result(self) -> dict[str, int | str]:
+        """Counts for telemetry (``RunRecord.verifier_result``): final bullet statuses plus
+        the verifier's own counts, entailment method and policy."""
+        result: dict[str, int | str] = dict(self.counts())
+        if self.verification is not None:
+            result.update(self.verification.counts())
+        return result
+
+    def to_json(self, status: Literal["ok", "fallback"]) -> dict[str, object]:
+        """JSON-safe form, stored with the tailored resume (``tailored_resumes.report``)."""
+        return {
+            "status": status,
+            "unchanged": list(self.unchanged),
+            "rephrased": list(self.rephrased),
+            "reverted": list(self.reverted),
+            "flagged": list(self.flagged),
+            "dropped": [{"id": d.id, "kind": d.kind, "reason": d.reason} for d in self.dropped],
+            "summary_source": self.summary_source,
+            "summary_flags": list(self.summary_flags),
+            "verification": (
+                self.verification.model_dump(mode="json") if self.verification else None
+            ),
         }
 
 
@@ -116,11 +148,7 @@ class TailorResult:
     fit: FitResult
 
 
-# --- Grounding gate -----------------------------------------------------------------------
-
-
-def _flag(text: str) -> str:
-    return text if len(text) <= _MAX_FLAG_LEN else text[: _MAX_FLAG_LEN - 1] + "…"
+# --- Candidates and verification ----------------------------------------------------------
 
 
 def _unchanged(source: Bullet) -> TailoredBullet:
@@ -131,23 +159,28 @@ def _same_text(a: str, b: str) -> bool:
     return " ".join(a.split()) == " ".join(b.split())
 
 
-def gate_bullet(text: str, source: Bullet, vocab: SkillVocab) -> TailoredBullet:
-    """Accept a closed-allowlist rephrase (:func:`app.grounding.rephrase.rephrase_problems`),
-    or revert to the source text with flags."""
+def candidate_bullet(text: str, source: Bullet) -> TailoredBullet:
+    """The LLM's text for ``source`` as an UNVERIFIED bullet: ``unchanged`` if it only differs
+    in whitespace, else ``rephrased`` (the verifier then accepts, reverts or flags it)."""
     if _same_text(text, source.text):
         return _unchanged(source)
-    problems = rephrase_problems(text, source.text, vocab)
-    if problems:
-        return TailoredBullet(
-            source_bullet_id=source.id,
-            text=source.text,
-            original_text=source.text,
-            status="reverted",
-            flags=[_flag(f"reverted: {p}") for p in problems[:_MAX_FLAGS]],
-        )
     return TailoredBullet(
         source_bullet_id=source.id, text=text, original_text=source.text, status="rephrased"
     )
+
+
+def gate_bullet(
+    text: str,
+    source: Bullet,
+    vocab: SkillVocab,
+    verifier: Verifier | None = None,
+    policy: VerificationPolicy = "revert",
+) -> TailoredBullet:
+    """One bullet through the verifier: accepted, reverted (with flags) or flagged."""
+    bullet, _ = verify_bullet(
+        candidate_bullet(text, source), source.text, verifier or Verifier(), vocab, policy
+    )
+    return bullet
 
 
 def _summary_sources(source_ids: list[str], profile: MasterProfile) -> list[str] | None:
@@ -167,28 +200,21 @@ def _summary_sources(source_ids: list[str], profile: MasterProfile) -> list[str]
     return texts
 
 
-def gate_summary(
-    choice: LLMSummaryChoice | None, profile: MasterProfile, vocab: SkillVocab
+def candidate_summary(
+    choice: LLMSummaryChoice | None, profile: MasterProfile
 ) -> tuple[TailoredSummary | None, list[str]]:
-    """The LLM summary if every source exists and it is extractive, else ``None``.
+    """The LLM summary as an UNVERIFIED candidate, or ``None`` if it cites an unknown source.
 
-    Extractive: every sentence is a closed-allowlist rephrase of one sentence of a cited
-    source or of the profile summary (see :func:`app.grounding.rephrase.summary_problems`).
+    The profile summary verbatim is ``unchanged``; anything else is ``rephrased`` until the
+    verifier checks that it is extractive and grounded.
     """
     if choice is None:
         return None, []
-    sources = _summary_sources(choice.source_ids, profile)
-    if sources is None:
+    if _summary_sources(choice.source_ids, profile) is None:
         return None, ["summary cites an unknown source; not used"]
-    if profile.summary and _same_text(choice.text, profile.summary):
-        return TailoredSummary(text=choice.text, source_ids=list(choice.source_ids)), []
-    if profile.summary:
-        sources = [*sources, profile.summary]
-    problems = check_text_grounded(choice.text, sources, vocab)
-    problems += summary_problems(choice.text, sources, vocab)
-    if problems:
-        return None, [_flag(f"summary not used: {p}") for p in problems[:_MAX_FLAGS]]
-    return TailoredSummary(text=choice.text, source_ids=list(choice.source_ids)), []
+    same = bool(profile.summary) and _same_text(choice.text, profile.summary or "")
+    status: Literal["unchanged", "rephrased"] = "unchanged" if same else "rephrased"
+    return TailoredSummary(text=choice.text, source_ids=list(choice.source_ids), status=status), []
 
 
 # --- Assembly -----------------------------------------------------------------------------
@@ -260,7 +286,7 @@ def assemble(
                         dropped.append(DroppedItem(bid, "bullet", "too many bullets in entry"))
                     else:
                         used_bullets.add(bid)
-                        kept.append(gate_bullet(bullet_choice.text, bullets[bid], vocab))
+                        kept.append(candidate_bullet(bullet_choice.text, bullets[bid]))
                 if not kept and found[1].bullet_ids:
                     kept = restore(eid, found[1].bullet_ids)  # never show a bare entry
                 out.append(build_entry(entries[eid][1], found[1].skills, kept))
@@ -293,13 +319,19 @@ def assemble(
 
 
 def _report(resume: TailoredResume, dropped: list[DroppedItem], **extra: object) -> TailorReport:
-    by_status: dict[str, list[str]] = {"unchanged": [], "rephrased": [], "reverted": []}
+    by_status: dict[str, list[str]] = {
+        "unchanged": [],
+        "rephrased": [],
+        "reverted": [],
+        "flagged": [],
+    }
     for _, _, bullet in resume.iter_bullets():
         by_status.setdefault(bullet.status, []).append(bullet.source_bullet_id)
     return TailorReport(
         unchanged=by_status["unchanged"],
         rephrased=by_status["rephrased"],
         reverted=by_status["reverted"],
+        flagged=by_status["flagged"],
         dropped=dropped,
         **extra,  # type: ignore[arg-type]
     )
@@ -351,9 +383,13 @@ def tailor_resume(
     job_id: str | None,
     page_counter: PageCounter | None = None,
     reranker: DenseReranker | None = None,
+    verifier: Verifier | None = None,
+    policy: VerificationPolicy = "revert",
 ) -> TailorResult:
     """Tailor ``profile`` to ``analysis``. Always returns a grounded resume (see module doc).
 
+    ``verifier`` defaults to the deterministic one (lexical entailment); ``policy`` decides
+    whether failing text is reverted (default) or flagged for review.
     Raises :class:`TailorInvariantError` only if the final citation check fails (a bug).
     """
     started = time.perf_counter()
@@ -377,7 +413,7 @@ def tailor_resume(
         summary_source: SummarySource = "profile" if draft.summary is not None else "none"
     else:
         sections, dropped = assemble(profile, selection, output, vocab)
-        summary, summary_flags = gate_summary(output.summary, profile, vocab)
+        summary, summary_flags = candidate_summary(output.summary, profile)
         summary_source = "llm"
         if summary is None:
             summary = profile_summary(profile) if selection.include_summary else None
@@ -390,13 +426,31 @@ def tailor_resume(
             sections=sections,
         )
 
+    draft, verification = apply_verification(
+        draft, profile, verifier or Verifier(), policy, vocab=vocab
+    )
+    for item in verification.items:
+        if item.kind != "summary":
+            continue
+        if item.outcome == "reverted":
+            summary_flags += [f"summary not used: {p}" for p in item.problems]
+            summary_source = "profile" if draft.summary is not None else "none"
+        else:
+            summary_flags += [f"summary flagged: {p}" for p in item.problems]
+
     dropped = _unselected(profile, selection) + dropped
     fit = budget.fit(draft, page_counter, relevance=ranking.relevance())
     resume = fit.resume
     dropped += [DroppedItem(step.id, step.kind, "page budget") for step in fit.dropped]
     if resume.summary is None and summary_source != "none":
         summary_source = "none"
-    report = _report(resume, dropped, summary_source=summary_source, summary_flags=summary_flags)
+    report = _report(
+        resume,
+        dropped,
+        summary_source=summary_source,
+        summary_flags=summary_flags[:_MAX_SUMMARY_FLAGS],
+        verification=verification,
+    )
 
     def record(run_status: str, run_error: str | None) -> RunRecord:
         run = RunRecord(
@@ -410,7 +464,7 @@ def tailor_resume(
             status=run_status,  # type: ignore[arg-type]
             error=run_error,
             job_id=job_id,
-            verifier_result=report.counts(),
+            verifier_result=report.verifier_result(),
         )
         recorder.record(run)
         return run

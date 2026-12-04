@@ -155,6 +155,9 @@ class TailoredResume(Base):
         index=True,
     )
     data: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    report: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    """Tailoring + verification report (migration ``0003_tailored_report``); ``None`` for
+    rows stored before it existed."""
     created_at: Mapped[datetime] = _created_at()
 
 

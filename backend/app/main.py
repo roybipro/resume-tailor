@@ -8,6 +8,7 @@ from app.api.render import router as render_router
 from app.api.tailor import router as tailor_router
 from app.api.uploads import PARSE_PATH, too_large_detail
 from app.api.uploads import router as uploads_router
+from app.api.verify import router as verify_router
 from app.core.config import get_settings
 from app.core.limits import MULTIPART_OVERHEAD, BodySizeLimitMiddleware
 
@@ -39,6 +40,7 @@ def create_app() -> FastAPI:
     application.include_router(profiles_router)
     application.include_router(render_router)
     application.include_router(tailor_router)
+    application.include_router(verify_router)
 
     @application.get("/health")
     def health() -> dict[str, str]:

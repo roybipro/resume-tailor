@@ -115,6 +115,16 @@ class TailoredSummary(StrictModel):
     text: Annotated[str, Field(min_length=1, max_length=1000)]
     source_ids: Annotated[list[RequiredId], Field(min_length=1, max_length=20)]
     """Bullet or entry IDs backing the summary, or ``"summary"`` for the profile summary."""
+    status: BulletStatus = "unchanged"
+    """``unchanged`` = the profile summary verbatim; ``rephrased`` = a verified LLM summary;
+    ``flagged`` = an LLM summary that failed verification and was kept for review (it is
+    never exported unless ``accepted``; see :func:`app.verify.policy.export_view`)."""
+    original_text: Annotated[str, Field(max_length=1000)] | None = None
+    """What to show instead of a flagged summary (the profile summary; ``None`` = none)."""
+    flags: Annotated[list[Annotated[str, Field(max_length=300)]], Field(max_length=20)] = Field(
+        default_factory=list
+    )
+    accepted: bool | None = None
 
 
 class TailoredResume(StrictModel):
@@ -250,6 +260,11 @@ def entry_source_texts(entry: Entry) -> list[str]:
     return texts
 
 
+def summary_source_texts(source_ids: list[str], profile: MasterProfile) -> list[str]:
+    """Every text a summary citing ``source_ids`` may rely on (unknown IDs contribute none)."""
+    return _summary_sources(source_ids, profile)
+
+
 def _summary_sources(source_ids: list[str], profile: MasterProfile) -> list[str]:
     bullets = profile.bullet_index()
     entries = profile.entry_index()
@@ -284,6 +299,9 @@ def check_citations(
       equals the profile text; ``rephrased`` bullets are closed-allowlist rephrases of their
       source bullet (:func:`app.grounding.rephrase.rephrase_problems`; dropping a number is
       allowed here, inventing one is not);
+    * ``flagged`` bullets and summaries are unverified by definition (verifier ``flag``
+      policy): their text is not checked here, and :func:`app.verify.policy.export_view`
+      never exports it unless the user accepted it;
     * no entry or bullet is used twice.
 
     ``vocab`` (default: built-in + the profile's own skills) drives skill detection.
@@ -305,7 +323,13 @@ def check_citations(
             elif sid not in bullets and sid not in entries:
                 problems.append(f"summary cites unknown source id '{sid}'")
         text = tailored.summary.text
-        if not (profile.summary and " ".join(text.split()) == " ".join(profile.summary.split())):
+        if tailored.summary.status == "flagged":
+            # Unverified by definition: never exported unless the user accepts it. What is
+            # exported instead must be the profile's own summary (or nothing).
+            fallback = tailored.summary.original_text
+            if fallback is not None and fallback != profile.summary:
+                problems.append("flagged summary: original_text is not the profile summary")
+        elif not (profile.summary and " ".join(text.split()) == " ".join(profile.summary.split())):
             sources = _summary_sources(tailored.summary.source_ids, profile)
             if profile.summary and profile.summary not in sources:
                 sources.append(profile.summary)
