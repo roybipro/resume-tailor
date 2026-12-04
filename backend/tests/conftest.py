@@ -5,20 +5,62 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
-from app.db.session import engine
+from alembic import command
+from app.db.session import engine, get_db
 from app.main import create_app
 from app.schemas.profile import MasterProfile
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+
+
 @pytest.fixture
 def client() -> Iterator[TestClient]:
     with TestClient(create_app()) as test_client:
+        yield test_client
+
+
+@pytest.fixture(scope="session")
+def migrated_db() -> None:
+    """Bring the configured database to the latest migration once per test session."""
+    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
+    cfg.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
+    command.upgrade(cfg, "head")
+
+
+@pytest.fixture
+def db_session(migrated_db: None) -> Iterator[Session]:
+    """A session whose work is rolled back after the test (commit() only releases a savepoint)."""
+    connection = engine.connect()
+    outer = connection.begin()
+    session = Session(
+        bind=connection,
+        join_transaction_mode="create_savepoint",
+        autoflush=False,
+        expire_on_commit=False,
+    )
+    try:
+        yield session
+    finally:
+        session.close()
+        outer.rollback()
+        connection.close()
+
+
+@pytest.fixture
+def db_client(db_session: Session) -> Iterator[TestClient]:
+    """TestClient whose ``get_db`` yields the rolled-back-per-test ``db_session``."""
+    application = create_app()
+    application.dependency_overrides[get_db] = lambda: db_session
+    with TestClient(application) as test_client:
         yield test_client
 
 
