@@ -9,15 +9,18 @@ not.
 
 import io
 import json
+import logging
 import shutil
 import subprocess
 import tempfile
+import threading
 from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
 
 from pypdf import PdfReader
 
+from app.core.config import get_settings
 from app.schemas.tailored import TailoredResume
 
 Template = Literal["classic"]
@@ -26,6 +29,11 @@ Paper = Literal["us-letter", "a4"]
 TEMPLATES: tuple[str, ...] = ("classic",)
 PAPERS: tuple[str, ...] = ("us-letter", "a4")
 RENDER_TIMEOUT_SECONDS = 20.0
+RENDER_QUEUE_TIMEOUT_SECONDS = 10.0
+MAX_RESUME_CHARS = 30_000
+
+logger = logging.getLogger("app.render")
+_SLOTS = threading.BoundedSemaphore(max(1, get_settings().render_max_concurrency))
 
 _TEMPLATE_DIR = Path(__file__).parent / "templates"
 _PAPER_TO_TYPST = {"us-letter": "us-letter", "a4": "a4"}
@@ -33,6 +41,20 @@ _PAPER_TO_TYPST = {"us-letter": "us-letter", "a4": "a4"}
 
 class RenderError(Exception):
     """Rendering failed; the message is safe to show to API clients."""
+
+
+class RenderBusyError(Exception):
+    """All render slots are in use; the caller should retry later."""
+
+
+def _total_text_chars(value: object) -> int:
+    if isinstance(value, str):
+        return len(value)
+    if isinstance(value, dict):
+        return sum(_total_text_chars(v) for v in value.values())
+    if isinstance(value, list):
+        return sum(_total_text_chars(v) for v in value)
+    return 0
 
 
 def typst_binary() -> str | None:
@@ -43,9 +65,10 @@ def typst_available() -> bool:
     return typst_binary() is not None
 
 
-def _summarise_stderr(stderr: str, limit: int = 400) -> str:
+def _summarise_stderr(stderr: str, root: Path, limit: int = 400) -> str:
+    """Short stderr summary for logs only, with the temp dir path removed."""
     lines = [line.strip() for line in stderr.splitlines() if line.strip()]
-    text = " ".join(lines[:4])
+    text = " ".join(lines[:4]).replace(str(root), "<tmp>")
     return text[:limit] if text else "no details"
 
 
@@ -61,10 +84,19 @@ def render_pdf(
     if binary is None:
         raise RenderError("The typst CLI is not installed.")
     template_path = _TEMPLATE_DIR / f"{template}.typ"
-    payload = json.dumps(
-        {"paper": _PAPER_TO_TYPST[paper], "resume": resume.model_dump(mode="json")},
-        ensure_ascii=False,
-    )
+    dumped = resume.model_dump(mode="json")
+    if _total_text_chars(dumped) > MAX_RESUME_CHARS:
+        raise RenderError(f"The resume is too long to render (over {MAX_RESUME_CHARS} characters).")
+    payload = json.dumps({"paper": _PAPER_TO_TYPST[paper], "resume": dumped}, ensure_ascii=False)
+    if not _SLOTS.acquire(timeout=RENDER_QUEUE_TIMEOUT_SECONDS):
+        raise RenderBusyError("The renderer is busy; try again shortly.")
+    try:
+        return _compile(binary, template_path, payload)
+    finally:
+        _SLOTS.release()
+
+
+def _compile(binary: str, template_path: Path, payload: str) -> bytes:
     with tempfile.TemporaryDirectory(prefix="rt-render-") as tmp:
         root = Path(tmp)
         (root / "data.json").write_text(payload, "utf-8")
@@ -88,7 +120,12 @@ def render_pdf(
         except OSError as exc:
             raise RenderError("The typst CLI could not be started.") from exc
         if proc.returncode != 0 or not out.exists():
-            raise RenderError(f"Typst failed: {_summarise_stderr(proc.stderr)}")
+            logger.warning(
+                "typst compile failed (exit %s): %s",
+                proc.returncode,
+                _summarise_stderr(proc.stderr, root),
+            )
+            raise RenderError("The resume could not be compiled to PDF.")
         return out.read_bytes()
 
 

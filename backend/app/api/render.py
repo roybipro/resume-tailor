@@ -1,13 +1,15 @@
 """PDF rendering endpoints (FR-7)."""
 
+import logging
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Response
 
 from app.render.ats import AtsReport, ats_check
-from app.render.typst import RenderError, render_pdf, typst_available
+from app.render.typst import RenderBusyError, RenderError, render_pdf, typst_available
 from app.schemas.tailored import TailoredResume
 
+logger = logging.getLogger("app.api.render")
 router = APIRouter(prefix="/render", tags=["render"])
 
 TemplateQuery = Annotated[Literal["classic"], Query()]
@@ -19,6 +21,8 @@ def _render(resume: TailoredResume, template: str, paper: str) -> bytes:
         raise HTTPException(503, "PDF rendering is unavailable: the typst CLI is not installed.")
     try:
         return render_pdf(resume, template=template, paper=paper)
+    except RenderBusyError as exc:
+        raise HTTPException(503, str(exc)) from exc
     except RenderError as exc:
         raise HTTPException(422, f"Could not render the resume: {exc}") from exc
 
@@ -39,4 +43,9 @@ def render_pdf_endpoint(
 def ats_check_endpoint(
     resume: TailoredResume, template: TemplateQuery = "classic", paper: PaperQuery = "us-letter"
 ) -> AtsReport:
-    return ats_check(_render(resume, template, paper), resume)
+    pdf = _render(resume, template, paper)
+    try:
+        return ats_check(pdf, resume)
+    except Exception as exc:  # pypdf raises many unrelated types on odd PDFs
+        logger.warning("ATS check failed: %s", type(exc).__name__)
+        raise HTTPException(422, "The rendered PDF could not be analysed.") from exc

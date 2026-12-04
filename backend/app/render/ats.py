@@ -2,8 +2,9 @@
 
 The PDF text is extracted with pypdf (the same library the upload parser uses), normalised
 (whitespace, ligatures, hyphenation, smart quotes, bullet glyphs) and every expected item is
-searched for in order. Items are looked up with a moving cursor, so a heading or bullet that is
-present but out of order is reported as ``out_of_order``.
+searched for sequentially and without overlap: each item must start at or after the end of the
+previous match, so a short item cannot be satisfied by text that belongs to another item. An item
+that is only found in unconsumed text before the cursor is reported as ``out_of_order``.
 """
 
 import io
@@ -53,7 +54,8 @@ def normalise(text: str) -> str:
     """Casefolded, whitespace-collapsed text with ligatures, quotes, dashes and bullets unified."""
     text = _HYPHEN_BREAK.sub(r"\1\2", text)
     text = unicodedata.normalize("NFC", text).translate(_TRANSLATE)
-    return _NON_TEXT.sub("", text).casefold()
+    # Hyphens are dropped on both sides so "well-known" matches however the line was broken.
+    return _NON_TEXT.sub("", text).replace("-", "").casefold()
 
 
 class AtsItem(BaseModel):
@@ -93,14 +95,17 @@ def _expected_items(resume: TailoredResume) -> list[tuple[str, str]]:
                 items.append(("entry", entry.title))
             if entry.subtitle:
                 items.append(("subtitle", entry.subtitle))
+            if entry.skills:
+                items.append(("skills", ", ".join(entry.skills)))
             items.extend(("bullet", b.text) for b in entry.bullets)
     return items
 
 
 def ats_check(pdf: bytes, resume: TailoredResume) -> AtsReport:
-    """Verify headings, entry titles and bullets are recoverable, in order, from ``pdf``."""
+    """Verify headings, entry titles, skills and bullets are recoverable, in order, from ``pdf``."""
     raw, pages = extract_pdf_text(pdf)
     haystack = normalise(raw)
+    masked = haystack  # same text with already-matched spans blanked out
     cursor = 0
     missing: list[AtsItem] = []
     misordered: list[AtsItem] = []
@@ -110,14 +115,18 @@ def ats_check(pdf: bytes, resume: TailoredResume) -> AtsReport:
         if not needle:
             continue
         at = haystack.find(needle, cursor)
-        if at >= 0:
-            cursor = at + len(needle)
-        elif needle in haystack:
+        if at >= 0 and masked.startswith(needle, at):
+            end = at + len(needle)
+            masked = masked[:at] + "\0" * len(needle) + masked[end:]
+            cursor = end
+        elif (earlier := masked.find(needle)) >= 0:
+            end = earlier + len(needle)
+            masked = masked[:earlier] + "\0" * len(needle) + masked[end:]
             misordered.append(AtsItem(kind=kind, text=text, found=True, in_order=False))
         else:
             missing.append(AtsItem(kind=kind, text=text, found=False))
     return AtsReport(
-        ok=not missing and not misordered,
+        ok=not missing and not misordered and pages >= 1 and bool(haystack),
         page_count=pages,
         checked=len(expected),
         missing=missing,

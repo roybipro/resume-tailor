@@ -61,3 +61,31 @@ def test_503_without_typst(
     monkeypatch.setattr("app.api.render.typst_available", lambda: False)
     res = client.post("/render/pdf", json=sample.model_dump(mode="json"))
     assert res.status_code == 503
+
+
+def test_busy_is_503(
+    client: TestClient, sample: TailoredResume, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def busy(*_a: object, **_k: object) -> bytes:
+        raise typst_mod.RenderBusyError("busy")
+
+    monkeypatch.setattr("app.api.render.render_pdf", busy)
+    assert client.post("/render/pdf", json=sample.model_dump(mode="json")).status_code == 503
+
+
+def test_oversized_resume_is_422(
+    client: TestClient, sample: TailoredResume, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(typst_mod, "MAX_RESUME_CHARS", 50)
+    res = client.post("/render/pdf", json=sample.model_dump(mode="json"))
+    assert res.status_code == 422
+    assert "too long" in res.json()["detail"]
+
+
+def test_ats_check_pdf_failure_is_422(
+    client: TestClient, sample: TailoredResume, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.api.render.render_pdf", lambda *_a, **_k: b"junk")
+    res = client.post("/render/ats-check", json=sample.model_dump(mode="json"))
+    assert res.status_code == 422
+    assert res.json()["detail"] == "The rendered PDF could not be analysed."

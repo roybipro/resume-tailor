@@ -129,3 +129,71 @@ def test_missing_binary_is_a_render_error(
     assert not typst_mod.typst_available()
     with pytest.raises(RenderError, match="not installed"):
         render_pdf(sample)
+
+
+def test_ats_short_bullet_not_satisfied_by_other_bullet(sample: TailoredResume) -> None:
+    base = sample.model_copy(deep=True)
+    entry = base.sections[0].entries[0]
+    long_b = entry.bullets[0]
+    long_b.text = long_b.original_text = "Led team of five engineers through a platform migration"
+    pdf = render_pdf(base)
+    other = base.model_copy(deep=True)
+    short = other.sections[0].entries[0].bullets[1]
+    short.text = short.original_text = "Led team"
+    # the short bullet is expected after the long one but is not itself in the PDF
+    other.sections[0].entries[0].bullets = [long_b.model_copy(), short]
+    report = ats_check(pdf, other)
+    assert not report.ok
+    assert [i.text for i in report.missing] == ["Led team"]
+    assert report.out_of_order == []
+
+
+def test_ats_hyphenated_words_match(sample: TailoredResume) -> None:
+    resume = sample.model_copy(deep=True)
+    bullet = resume.sections[0].entries[0].bullets[0]
+    bullet.text = bullet.original_text = "Shipped a well-known state-of-the-art pipeline " * 3
+    report = ats_check(render_pdf(resume), resume)
+    assert report.missing == []
+    assert normalise("well-\nknown") == normalise("well-known") == "wellknown"
+
+
+def test_ats_checks_skills(sample: TailoredResume) -> None:
+    pdf = render_pdf(sample)
+    other = sample.model_copy(deep=True)
+    entry = next(e for s in other.sections for e in s.entries if e.skills)
+    entry.skills = [*entry.skills, "Zzqxlang"]
+    report = ats_check(pdf, other)
+    assert [i.kind for i in report.missing] == ["skills"]
+
+
+def test_ats_empty_pdf_is_not_ok(sample: TailoredResume, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.render import ats as ats_mod
+
+    monkeypatch.setattr(ats_mod, "extract_pdf_text", lambda _pdf: ("", 0))
+    assert not ats_check(b"", sample).ok
+
+
+def test_oversized_text_rejected(sample: TailoredResume, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(typst_mod, "MAX_RESUME_CHARS", 50)
+    with pytest.raises(RenderError, match="too long"):
+        render_pdf(sample)
+
+
+def test_busy_renderer_raises(sample: TailoredResume, monkeypatch: pytest.MonkeyPatch) -> None:
+    import threading
+
+    sem = threading.BoundedSemaphore(1)
+    sem.acquire()
+    monkeypatch.setattr(typst_mod, "_SLOTS", sem)
+    monkeypatch.setattr(typst_mod, "RENDER_QUEUE_TIMEOUT_SECONDS", 0.05)
+    with pytest.raises(typst_mod.RenderBusyError):
+        render_pdf(sample)
+
+
+def test_compile_failure_message_is_fixed(
+    sample: TailoredResume, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(typst_mod, "typst_binary", lambda: "/usr/bin/false")
+    with pytest.raises(RenderError) as info:
+        render_pdf(sample)
+    assert str(info.value) == "The resume could not be compiled to PDF."
