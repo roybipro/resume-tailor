@@ -1,0 +1,23 @@
+Senior Data Scientist
+
+Company: Lumen Health Analytics
+
+Lumen Health Analytics turns hospital operations data into forecasts that help clinics plan staffing. We are a remote-first team that values clear thinking and careful measurement.
+
+Responsibilities
+- Develop forecasting and classification models for patient demand
+- Design A/B tests and analyse results with product teams
+- Present findings to non-technical stakeholders
+- Mentor junior analysts
+
+Must have
+- 5+ years of experience in data science or applied statistics
+- Expert Python and pandas skills
+- Strong SQL for analysis on Snowflake or BigQuery
+- Experience with scikit-learn and XGBoost
+- Ability to explain statistical concepts clearly
+
+Bonus
+- Experience with Apache Airflow
+- Knowledge of Tableau
+- Background in healthcare

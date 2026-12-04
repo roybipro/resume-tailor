@@ -59,9 +59,8 @@ class JDAnalysis(StrictModel):
     @model_validator(mode="after")
     def _requirement_ids_unique(self) -> "JDAnalysis":
         ids = [r.id for r in (*self.must_haves, *self.nice_to_haves)]
-        duplicates = sorted({i for i in ids if ids.count(i) > 1})
-        if duplicates:
-            raise ValueError(f"duplicate requirement IDs: {', '.join(duplicates)}")
+        if len(set(ids)) != len(ids):
+            raise ValueError("requirement IDs must be unique")
         return self
 
     def requirements(self) -> list[tuple[Literal["must", "nice"], Requirement]]:

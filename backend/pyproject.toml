@@ -59,4 +59,8 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["db: tests that need a reachable Postgres database (skipped otherwise)"]
+markers = [
+    "db: tests that need a reachable Postgres database (skipped otherwise)",
+    "live: tests that call a real LLM API (need ANTHROPIC_API_KEY; skipped by default)",
+]
+addopts = "-m \"not live\""

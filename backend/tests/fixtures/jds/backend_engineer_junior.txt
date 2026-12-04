@@ -1,0 +1,23 @@
+Junior Backend Engineer
+
+Company: Harbor Payments
+
+About the role
+Harbor Payments is hiring a junior backend engineer to join our platform team. You will work with experienced engineers on the services that process invoices for small businesses.
+
+Responsibilities
+- Build and maintain REST APIs for invoicing and reporting
+- Write unit and integration tests for new features
+- Investigate production issues together with the on-call engineer
+- Improve database queries and migrations
+
+Qualifications
+- 1+ years of professional experience building web services
+- Proficiency in Java or Go
+- Experience with PostgreSQL
+- Understanding of REST APIs and CI/CD
+- Comfortable with Linux and Git
+
+Preferred
+- Experience with Kubernetes
+- Familiarity with Kafka or RabbitMQ
