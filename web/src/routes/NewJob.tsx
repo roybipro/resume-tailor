@@ -1,0 +1,228 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
+
+import { ApiError, analyzeJob, listProfiles, tailor } from "../api/client";
+import type { AnalyzeResponse, ProfileSummary, Requirement } from "../api/types";
+import { ErrorAlert, wordCount } from "../components/common";
+import { useLoad } from "../components/useLoad";
+
+export const MIN_WORDS = 50;
+
+function RequirementList({ title, items }: { title: string; items: Requirement[] }) {
+  return (
+    <section aria-label={title}>
+      <h3>
+        {title} ({items.length})
+      </h3>
+      {items.length === 0 ? (
+        <p className="muted">None found.</p>
+      ) : (
+        <ul className="chips">
+          {items.map((r) => (
+            <li key={r.id} className="chip">
+              {r.text}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function errorText(err: unknown): string {
+  return err instanceof ApiError ? err.message : "Something went wrong. Please try again.";
+}
+
+function TailorPanel({ analysis }: { analysis: AnalyzeResponse }) {
+  const navigate = useNavigate();
+  const profiles = useLoad<ProfileSummary[]>(listProfiles);
+  const [profileId, setProfileId] = useState("");
+  const [maxPages, setMaxPages] = useState<1 | 2>(1);
+  const [running, setRunning] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!running) return;
+    const timer = setInterval(() => setElapsed((s) => s + 1), 1000);
+    return () => clearInterval(timer);
+  }, [running]);
+
+  const list = profiles.data ?? [];
+  const selected = profileId || list[0]?.id || "";
+
+  async function onTailor(event: FormEvent) {
+    event.preventDefault();
+    if (!selected) return;
+    setError(null);
+    setElapsed(0);
+    setRunning(true);
+    try {
+      const result = await tailor({
+        profile_id: selected,
+        job_id: analysis.job_id,
+        max_pages: maxPages,
+      });
+      navigate(`/tailored/${result.tailored_id}`, { state: { report: result.report } });
+    } catch (err) {
+      setError(errorText(err));
+      setRunning(false);
+    }
+  }
+
+  return (
+    <form onSubmit={onTailor} className="card" aria-labelledby="tailor-heading">
+      <h2 id="tailor-heading">Tailor your resume</h2>
+      {profiles.error && <ErrorAlert>{profiles.error}</ErrorAlert>}
+      {!profiles.loading && list.length === 0 && !profiles.error ? (
+        <p>
+          You need a profile first. <Link to="/onboarding">Upload a resume</Link>.
+        </p>
+      ) : (
+        <>
+          <div className="field">
+            <label htmlFor="profile">Profile</label>
+            <select
+              id="profile"
+              value={selected}
+              disabled={running}
+              onChange={(e) => setProfileId(e.target.value)}
+            >
+              {list.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} (version {p.current_version_number ?? "–"})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="max-pages">Maximum pages</label>
+            <select
+              id="max-pages"
+              value={maxPages}
+              disabled={running}
+              onChange={(e) => setMaxPages(Number(e.target.value) === 2 ? 2 : 1)}
+            >
+              <option value="1">1 page</option>
+              <option value="2">2 pages</option>
+            </select>
+          </div>
+          <button type="submit" disabled={running || !selected}>
+            Tailor
+          </button>
+        </>
+      )}
+      <div role="status" className="live-status">
+        {running ? `Tailoring your resume… ${elapsed} s elapsed. This usually takes under a minute.` : ""}
+      </div>
+      {error && <ErrorAlert>{error}</ErrorAlert>}
+    </form>
+  );
+}
+
+export default function NewJob() {
+  const [text, setText] = useState("");
+  const [title, setTitle] = useState("");
+  const [company, setCompany] = useState("");
+  const [url, setUrl] = useState("");
+  const [analysis, setAnalysis] = useState<AnalyzeResponse | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const words = wordCount(text);
+
+  async function onAnalyze(event: FormEvent) {
+    event.preventDefault();
+    setAnalysis(null);
+    if (words < MIN_WORDS) {
+      setError(
+        `That job description is too short to analyze (${words} words). Paste at least ${MIN_WORDS} words.`,
+      );
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      setAnalysis(await analyzeJob({ jd_text: text, title, company, url }));
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const a = analysis?.analysis;
+
+  return (
+    <div>
+      <h1>New job</h1>
+      <form onSubmit={onAnalyze} aria-label="Job details">
+        <div className="field">
+          <label htmlFor="jd">Job description</label>
+          <textarea
+            id="jd"
+            rows={12}
+            value={text}
+            aria-describedby="jd-count"
+            onChange={(e) => setText(e.target.value)}
+          />
+          <p id="jd-count" className="muted">
+            {`${words} ${words === 1 ? "word" : "words"} (at least ${MIN_WORDS} needed)`}
+          </p>
+        </div>
+        <div className="field-row">
+          <div className="field">
+            <label htmlFor="company">Company (optional)</label>
+            <input id="company" value={company} onChange={(e) => setCompany(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="title">Job title (optional)</label>
+            <input id="title" value={title} onChange={(e) => setTitle(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="url">Job URL (optional)</label>
+            <input
+              id="url"
+              type="url"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+            />
+          </div>
+        </div>
+        <button type="submit" disabled={busy}>
+          Analyze job
+        </button>
+      </form>
+      <div role="status" className="live-status">
+        {busy ? "Analyzing the job description…" : a ? "Analysis complete." : ""}
+      </div>
+      {error && <ErrorAlert>{error}</ErrorAlert>}
+
+      {analysis && a && (
+        <section aria-labelledby="analysis-heading">
+          <h2 id="analysis-heading">What this role needs</h2>
+          <p>
+            <strong>{a.title || "Untitled role"}</strong>
+            {a.company ? ` at ${a.company}` : ""} · Seniority: <strong>{a.seniority}</strong>
+          </p>
+          <RequirementList title="Must-haves" items={a.must_haves ?? []} />
+          <RequirementList title="Nice-to-haves" items={a.nice_to_haves ?? []} />
+          <section aria-label="Keywords">
+            <h3>Keywords ({(a.keywords ?? []).length})</h3>
+            {(a.keywords ?? []).length === 0 ? (
+              <p className="muted">None found.</p>
+            ) : (
+              <ul className="chips">
+                {(a.keywords ?? []).map((k) => (
+                  <li key={k} className="chip">
+                    {k}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+          <TailorPanel analysis={analysis} />
+        </section>
+      )}
+    </div>
+  );
+}
