@@ -78,6 +78,18 @@ cd extension && npm ci && npm run build      # outputs extension/dist/
 
 The backend's CORS policy only allows the web app origins (`RT_CORS_ORIGINS`); no extension origin is granted. In Chrome (Manifest V3), extension pages such as the popup and options page can fetch any origin listed in `host_permissions` without CORS, so the manifest's `host_permissions` (`http://localhost:8010/*`, `http://127.0.0.1:8010/*`) are what grant access. Firefox and other browsers may treat extension fetches differently and could need a CORS allowance; that is intentionally not provided here. The backend URL must be `http://localhost:8010` or `http://127.0.0.1:8010`; to use another port or host, edit `host_permissions` and `connect-src` in `extension/public/manifest.json` and rebuild. Imported drafts are single-use: the first successful read deletes them (max 50 stored).
 
+### Extension end-to-end test
+
+`extension/e2e/send-job.spec.ts` loads the built extension in Playwright Chromium (new headless mode, `channel: "chromium"`; pinned `@playwright/test` 1.65.0 matches Chromium build 1254), serves a synthetic job posting, clicks "Send this job to Resume Tailor" in the popup, and asserts that the real backend stored the draft and the real web app opens `/jobs/new?draft=...` pre-filled.
+
+```bash
+cd backend && uv sync --frozen && cd ../web && npm ci && cd ../extension && npm ci
+npx playwright install chromium     # once, if the browser is not installed yet
+npm run build && npm run test:e2e
+```
+
+Playwright starts the backend (running `alembic upgrade head` first) on port 8010 and `npm run dev` for the web app on 5174 (reusing them if already running locally). Postgres must be up (`make db-up`). The database defaults to `resume_tailor_test_d` on localhost:5434; override with `E2E_DATABASE_URL`. Harness notes: the toolbar popup cannot be clicked by Playwright, so `popup.html` is opened as a tab and only its `chrome.tabs.query` for the active tab is redirected to the job tab; the job page is served by request interception on `http://localhost:8010/__e2e__/job.html` because the manifest only grants host access to that origin. CI runs this as the `extension-e2e` job.
+
 ## Evaluation
 
 The pipeline is scored against the PRD success metrics (time to PDF, unsupported claims, must-have coverage vs the original resume, ATS re-extraction, JD analysis precision/recall) on a 20-JD synthetic corpus (`eval/corpus.json`):
