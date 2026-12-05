@@ -60,8 +60,11 @@ function MatchSummary({ id, jobId }: { id: string; jobId: string }) {
         <strong>{Math.round(data.match_score)} / 100</strong> · {coveredMusts} of {musts.length}{" "}
         must-haves covered · {data.gaps.length} {data.gaps.length === 1 ? "gap" : "gaps"}
       </p>
+      <p className="muted">This score is for this tailored resume only.</p>
       <p>
-        <Link to={`/jobs/${encodeURIComponent(jobId)}/match`}>See the full match report</Link>
+        <Link to={`/jobs/${encodeURIComponent(jobId)}/match`}>
+          Check your full profile against this job
+        </Link>
       </p>
     </section>
   );

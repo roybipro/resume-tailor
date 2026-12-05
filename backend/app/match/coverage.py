@@ -105,7 +105,12 @@ def source_from_tailored(resume: TailoredResume) -> CoverageSource:
         )
     for section in resume.sections:
         for entry in section.entries:
-            label = "Skills" if section.kind == "skills" else f"Project {entry.title}"
+            if section.kind == "skills":
+                label = "Skills"
+            elif section.kind == "projects":
+                label = f"Project {entry.title}"
+            else:
+                continue
             listed.extend((skill, f"{label}: {skill}") for skill in entry.skills)
     return CoverageSource(bullets, listed)
 
@@ -164,16 +169,29 @@ def _score_requirements(
     bm25 = BM25([tokenize(" ".join([b.text, *b.skills])) for b in source.bullets])
 
     listed: dict[str, str] = {}
+    listed_names: dict[str, str] = {}
     for name, label in source.listed_skills:
-        listed.setdefault(_canon(name, vocab).casefold(), label)
-    all_direct = {s.casefold() for skills in bullet_skills for s in skills} | set(listed)
-    claimed = set(all_direct)
-    claimed.update(s.casefold() for s in implied_skills([*all_direct]))
+        canonical = _canon(name, vocab)
+        listed.setdefault(canonical.casefold(), label)
+        listed_names.setdefault(canonical.casefold(), canonical)
+    all_direct = {s for skills in bullet_skills for s in skills} | set(listed_names.values())
+    claimed = {s.casefold() for s in all_direct}
+    claimed.update(s.casefold() for s in implied_skills(sorted(all_direct)))
 
     results: list[RequirementCoverage] = []
     for priority, req in analysis.requirements():
         results.append(
-            _cover(req, priority, source, vocab, bm25, bullet_skills, bullet_terms, listed)
+            _cover(
+                req,
+                priority,
+                source,
+                vocab,
+                bm25,
+                bullet_skills,
+                bullet_terms,
+                listed,
+                listed_names,
+            )
         )
     return results, claimed, bullet_terms
 
@@ -187,6 +205,7 @@ def _cover(
     bullet_skills: list[list[str]],
     bullet_terms: list[set[str]],
     listed: dict[str, str],
+    listed_names: dict[str, str],
 ) -> RequirementCoverage:
     skills = _requirement_skills(req, vocab)
     terms = sorted(set(tokenize(req.text)))
@@ -198,7 +217,7 @@ def _cover(
     hits: dict[int, list[tuple[int, str, str]]] = {}
     direct_keys = [{d.casefold() for d in direct} for direct in bullet_skills]
     implied_by_bullet = [implied_skills(s) for s in bullet_skills]
-    listed_implied = {s.casefold() for s in implied_skills(list(listed))}
+    listed_implied = {s.casefold() for s in implied_skills(list(listed_names.values()))}
     for skill in skills:
         key = skill.casefold()
         is_direct = key in listed
@@ -265,10 +284,11 @@ def _keyword_coverage(
 ) -> tuple[list[str], list[str]]:
     covered: list[str] = []
     missing: list[str] = []
-    all_terms: set[str] = set().union(*bullet_terms) if bullet_terms else set()
     for keyword in keywords:
         terms = set(tokenize(keyword))
-        if _canon(keyword, vocab).casefold() in claimed or (terms and terms <= all_terms):
+        if _canon(keyword, vocab).casefold() in claimed or (
+            terms and any(terms <= doc for doc in bullet_terms)
+        ):
             covered.append(keyword)
         else:
             missing.append(keyword)

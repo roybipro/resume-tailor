@@ -126,7 +126,7 @@ describe("Tailored", () => {
     renderApp("/tailored/abcdef123456");
     expect(await screen.findByText("71 / 100")).toBeInTheDocument();
     expect(screen.getByText(/1 of 2 must-haves covered/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "See the full match report" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Check your full profile against this job" })).toHaveAttribute(
       "href",
       "/jobs/j1/match",
     );

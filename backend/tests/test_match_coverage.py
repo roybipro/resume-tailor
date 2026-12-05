@@ -139,3 +139,26 @@ def test_tailored_resume_is_scored_like_the_profile(sample_profile: MasterProfil
     for r in report.requirements:
         assert {s.bullet_id for s in r.supporting} <= shown
     assert by_text(report.requirements, "Python").status == "covered"
+
+
+def test_skills_section_only_skill_implies_broader_skill(sample_profile: MasterProfile) -> None:
+    analysis = JDAnalysis(must_haves=[req("m1", "Deep Learning background", "Deep Learning")])
+    report = score_profile(sample_profile, analysis)
+    item = report.requirements[0]
+    # PyTorch is only in the skills section (canonical case) and implies Deep Learning.
+    assert item.implied_skills == ["Deep Learning"] and item.matched_skills == []
+    assert item.status == "partial"
+    assert item.skill_sources == ["Skills list implies Deep Learning"]
+
+
+def test_multiword_keyword_needs_all_terms_in_one_bullet(sample_profile: MasterProfile) -> None:
+    analysis = JDAnalysis(must_haves=[req("m1", "Python")], keywords=["zzzq yyyx"])
+    report = score_profile(sample_profile, analysis)
+    assert report.keywords_missing == ["zzzq yyyx"]
+    from app.grounding.skills_vocab import SkillVocab
+    from app.match.coverage import _keyword_coverage
+
+    covered, missing = _keyword_coverage(
+        ["alpha beta"], set(), [{"alpha", "gamma"}, {"beta", "delta"}], SkillVocab.default()
+    )
+    assert covered == [] and missing == ["alpha beta"]
