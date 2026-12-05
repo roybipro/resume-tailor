@@ -46,26 +46,52 @@ test.afterAll(async () => {
 });
 
 async function extensionId(): Promise<string> {
-  // The extension has no background worker, so its id is read from chrome://extensions state:
-  // the first extension page we open reveals it. Service workers are checked first in case one
-  // is added later.
+  // The extension has no background worker, so its id is read from chrome://extensions state.
+  // Service workers are checked first in case one is added later.
   const [worker] = context.serviceWorkers();
   if (worker) return new URL(worker.url()).host;
   const page = await context.newPage();
-  await page.goto("chrome://extensions/");
-  const id = await page.evaluate(async () => {
-    const info = await (
-      globalThis as unknown as {
-        chrome: { developerPrivate: { getExtensionsInfo: () => Promise<{ id: string; name: string }[]> } };
-      }
-    ).chrome.developerPrivate.getExtensionsInfo();
-    return info.find((e) => e.name.startsWith("Resume Tailor"))?.id ?? "";
-  });
-  await page.close();
-  return id;
+  try {
+    await page.goto("chrome://extensions/");
+    let id = "";
+    await expect
+      .poll(async () => {
+        id = await page.evaluate(async () => {
+          const info = await (
+            globalThis as unknown as {
+              chrome: { developerPrivate: { getExtensionsInfo: () => Promise<{ id: string; name: string }[]> } };
+            }
+          ).chrome.developerPrivate.getExtensionsInfo();
+          return info.find((e) => e.name.startsWith("Resume Tailor"))?.id ?? "";
+        });
+        return id;
+      }, { message: "extension id" })
+      .not.toBe("");
+    return id;
+  } finally {
+    await page.close();
+  }
 }
 
-test("sends the job page text to the app and opens /jobs/new pre-filled", async () => {
+const escapeRegExp = (v: string): string => v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// eslint-disable-next-line no-empty-pattern -- Playwright requires a destructured first argument
+test("sends the job page text to the app and opens /jobs/new pre-filled", async ({}, testInfo) => {
+  // Trace + screenshots are kept in test-results only when the test fails.
+  await context.tracing.start({ screenshots: true, snapshots: true });
+  try {
+    await sendJobFlow();
+    await context.tracing.stop();
+  } catch (err) {
+    for (const [i, page] of context.pages().entries()) {
+      await page.screenshot({ path: testInfo.outputPath(`failure-${i}.png`) }).catch(() => undefined);
+    }
+    await context.tracing.stop({ path: testInfo.outputPath("trace.zip") }).catch(() => undefined);
+    throw err;
+  }
+});
+
+async function sendJobFlow(): Promise<void> {
   await context.route(JOB_URL, (route) => route.fulfill({ contentType: "text/html", body: JOB_HTML }));
 
   // The popup closes itself after sending, so the response body is no longer readable by then:
@@ -90,13 +116,19 @@ test("sends the job page text to the app and opens /jobs/new pre-filled", async 
   // instead. There chrome.tabs.query({active, currentWindow}) would return the popup tab itself,
   // so the harness (not the extension) finds the job tab's id from an extension page and
   // overrides that single query in the popup page before its scripts run.
+  // NOT covered: that the real toolbar click targets the active tab (the harness redirects that
+  // query), so this must be checked manually in a headed browser.
   const helper = await context.newPage();
-  await helper.goto(`chrome-extension://${id}/options.html`);
-  const jobTabId = await helper.evaluate(async (url) => {
-    const tabs = await chrome.tabs.query({ url });
-    return tabs[0]?.id ?? null;
-  }, JOB_URL);
-  await helper.close();
+  let jobTabId: number | null;
+  try {
+    await helper.goto(`chrome-extension://${id}/options.html`);
+    jobTabId = await helper.evaluate(async (url) => {
+      const tabs = await chrome.tabs.query({ url });
+      return tabs[0]?.id ?? null;
+    }, JOB_URL);
+  } finally {
+    await helper.close();
+  }
   expect(jobTabId, "job tab visible to the extension (host permission)").not.toBeNull();
 
   const popup = await context.newPage();
@@ -134,8 +166,8 @@ test("sends the job page text to the app and opens /jobs/new pre-filled", async 
   expect(new URL(app.url()).searchParams.get("draft")).toMatch(/^[\w-]{8,}$/);
 
   // ...and the form is pre-filled from the draft.
-  await expect(app.getByLabel("Job description")).toHaveValue(new RegExp(JD_SENTENCES[1]!.slice(0, 40)));
-  await expect(app.getByLabel("Job description")).toHaveValue(new RegExp(JD_MARKER));
+  await expect(app.getByLabel("Job description")).toHaveValue(new RegExp(escapeRegExp(JD_SENTENCES[1]!)));
+  await expect(app.getByLabel("Job description")).toHaveValue(new RegExp(escapeRegExp(JD_MARKER)));
   await expect(app.getByLabel("Job title (optional)")).toHaveValue("Senior Platform Engineer - Acme Synthetic");
   await expect(app.getByLabel("Job URL (optional)")).toHaveValue(JOB_URL);
-});
+}
