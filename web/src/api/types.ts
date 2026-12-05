@@ -51,3 +51,4 @@ export type CoverReport = S["CoverReport"];
 export type DroppedSentence = S["DroppedSentence"];
 export type CoverLetterResponse = S["CoverLetterResponse"];
 export type CoverLetterOut = S["CoverLetterOut"];
+export type DraftOut = S["DraftOut"];

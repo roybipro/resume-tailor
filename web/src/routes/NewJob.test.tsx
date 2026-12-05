@@ -156,4 +156,34 @@ describe("NewJob", () => {
       "40",
     );
   });
+
+  it("prefills the form from an extension draft and shows where it came from", async () => {
+    const { calls } = mockFetch([
+      {
+        path: "/jobs/drafts/d1",
+        body: {
+          id: "d1",
+          jd_text: jd,
+          title: "Staff Engineer",
+          company: "Globex",
+          url: "https://jobs.example.com/p/1",
+          expires_at: "2030-01-01T00:00:00Z",
+        },
+      },
+    ]);
+    const { container } = renderApp("/jobs/new?draft=d1");
+    expect(await screen.findByText(/Imported from jobs\.example\.com/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Job description")).toHaveValue(jd);
+    expect(screen.getByLabelText("Job title (optional)")).toHaveValue("Staff Engineer");
+    expect(screen.getByLabelText("Company (optional)")).toHaveValue("Globex");
+    expect(screen.getByLabelText("Job URL (optional)")).toHaveValue("https://jobs.example.com/p/1");
+    expect(calls.map((c) => c.url)).toEqual(["/jobs/drafts/d1"]);
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("explains an expired draft", async () => {
+    mockFetch([{ path: "/jobs/drafts/old", status: 404, body: { detail: "Draft not found or expired." } }]);
+    renderApp("/jobs/new?draft=old");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/expired/i);
+  });
 });
