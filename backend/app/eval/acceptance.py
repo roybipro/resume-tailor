@@ -51,7 +51,7 @@ CLEAN_BASELINE_JD = "injection_clean"
 AC_TITLES: dict[str, str] = {
     "AC1": "One-page PDF/DOCX resume becomes a complete, editable profile",
     "AC2": "Profile edits persist and create a new version",
-    "AC3": "JD must-have skills agree with the human-labelled golden set",
+    "AC3": "JD must-have skills agree with the agent-labelled golden set",
     "AC4": "Tailored resume is one page and cites only existing profile bullets",
     "AC5": "No output bullet has a number or tool missing from its source bullet",
     "AC6": "PDF downloads in under 60 s from JD submission",

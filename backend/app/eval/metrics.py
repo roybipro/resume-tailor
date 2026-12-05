@@ -653,7 +653,7 @@ LIMITATIONS = [
     "re-check other wording of a rephrased bullet (for example a changed verb or scope): the "
     "verifier's closed-vocabulary rephrase check (`app/grounding/rephrase.py`) handles that "
     "during tailoring, and meaning changes through words that check treats as interchangeable "
-    "are not detected. With the fake provider no bullet is rephrased.",
+    "are not detected. The fake provider only swaps leading verbs (`app/tailor/fake_handler.py`).",
     "**Metrics not measurable offline.** User edits per tailored resume and interview callback "
     "rate need real usage; the figures shown come from whatever the configured database holds "
     "(this harness rolls back its own writes).",
