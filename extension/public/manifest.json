@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Resume Tailor: send job",
+  "version": "0.1.0",
+  "description": "Send the job description on the current page to your local Resume Tailor app.",
+  "action": {
+    "default_title": "Send this job to Resume Tailor",
+    "default_popup": "popup.html"
+  },
+  "options_ui": { "page": "options.html", "open_in_tab": false },
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["http://localhost/*", "http://127.0.0.1/*"],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; connect-src http://localhost:* http://127.0.0.1:*"
+  }
+}

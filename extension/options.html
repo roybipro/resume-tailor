@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Resume Tailor settings</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Resume Tailor settings</h1>
+      <form id="form">
+        <div class="field">
+          <label for="backend">Backend URL</label>
+          <input id="backend" type="url" required aria-describedby="backend-hint" />
+          <p id="backend-hint" class="hint">Where the Resume Tailor API runs. Default http://localhost:8010</p>
+        </div>
+        <div class="field">
+          <label for="app">App URL</label>
+          <input id="app" type="url" required aria-describedby="app-hint" />
+          <p id="app-hint" class="hint">Where the web app runs. Default http://localhost:5174</p>
+        </div>
+        <button type="submit">Save</button>
+        <button type="button" id="reset">Reset to defaults</button>
+      </form>
+      <div id="status" role="status" aria-live="polite"></div>
+      <div id="error" role="alert" hidden></div>
+    </main>
+    <script type="module" src="/src/options.ts"></script>
+  </body>
+</html>
