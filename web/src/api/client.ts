@@ -6,6 +6,8 @@ import type {
   MatchReport,
   MasterProfile,
   Paper,
+  TemplateInfo,
+  TemplateName,
   ParseResponse,
   ProfileOut,
   ProfileSummary,
@@ -69,7 +71,10 @@ async function send(path: string, init?: RequestInit): Promise<Response> {
   try {
     res = await fetch(`${API_BASE}${path}`, init);
   } catch {
-    throw new ApiError(0, "Could not reach the server. Check that the backend is running.");
+    throw new ApiError(
+      0,
+      "Could not reach the server. Check that the backend is running.",
+    );
   }
   if (!res.ok) throw await toApiError(res);
   return res;
@@ -94,7 +99,8 @@ export function parseResume(file: File): Promise<ParseResponse> {
 }
 
 export const listProfiles = () => json<ProfileSummary[]>("/profiles");
-export const getProfile = (id: string) => json<ProfileOut>(`/profiles/${encodeURIComponent(id)}`);
+export const getProfile = (id: string) =>
+  json<ProfileOut>(`/profiles/${encodeURIComponent(id)}`);
 export const listVersions = (id: string) =>
   json<VersionSummary[]>(`/profiles/${encodeURIComponent(id)}/versions`);
 
@@ -115,9 +121,16 @@ export function createProfile(body: {
   return json<ProfileOut>("/profiles", jsonBody("POST", payload));
 }
 
-export function replaceProfile(id: string, profile: MasterProfile, note = ""): Promise<ProfileOut> {
+export function replaceProfile(
+  id: string,
+  profile: MasterProfile,
+  note = "",
+): Promise<ProfileOut> {
   const query = note ? `?note=${encodeURIComponent(note)}` : "";
-  return json<ProfileOut>(`/profiles/${encodeURIComponent(id)}${query}`, jsonBody("PUT", profile));
+  return json<ProfileOut>(
+    `/profiles/${encodeURIComponent(id)}${query}`,
+    jsonBody("PUT", profile),
+  );
 }
 
 export const listJobs = () => json<JobSummary[]>("/jobs");
@@ -155,16 +168,33 @@ export const listTailored = () => json<TailoredSummaryOut[]>("/tailored");
 export const getTailored = (id: string) =>
   json<TailoredOut>(`/tailored/${encodeURIComponent(id)}`);
 
-export function pdfUrl(id: string, paper: Paper): string {
-  return `${API_BASE}/tailored/${encodeURIComponent(id)}/pdf?paper=${paper}`;
+export const listTemplates = () => json<TemplateInfo[]>("/render/templates");
+
+export function pdfUrl(
+  id: string,
+  paper: Paper,
+  template: TemplateName,
+): string {
+  return `${API_BASE}/tailored/${encodeURIComponent(id)}/pdf?paper=${paper}&template=${template}`;
 }
 
-export async function fetchPdf(id: string, paper: Paper): Promise<Blob> {
-  const res = await send(`/tailored/${encodeURIComponent(id)}/pdf?paper=${paper}`);
+export function docxUrl(id: string, paper: Paper): string {
+  return `${API_BASE}/tailored/${encodeURIComponent(id)}/docx?paper=${paper}`;
+}
+
+export async function fetchPdf(
+  id: string,
+  paper: Paper,
+  template: TemplateName,
+): Promise<Blob> {
+  const res = await send(
+    `/tailored/${encodeURIComponent(id)}/pdf?paper=${paper}&template=${template}`,
+  );
   return res.blob();
 }
 
-export const getDiff = (id: string) => json<DiffOut>(`/tailored/${encodeURIComponent(id)}/diff`);
+export const getDiff = (id: string) =>
+  json<DiffOut>(`/tailored/${encodeURIComponent(id)}/diff`);
 
 export function postDecisions(
   id: string,
