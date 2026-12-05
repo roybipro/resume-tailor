@@ -9,8 +9,8 @@
   },
   "options_ui": { "page": "options.html", "open_in_tab": false },
   "permissions": ["activeTab", "scripting", "storage"],
-  "host_permissions": ["http://localhost/*", "http://127.0.0.1/*"],
+  "host_permissions": ["http://localhost:8010/*", "http://127.0.0.1:8010/*"],
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; connect-src http://localhost:* http://127.0.0.1:*"
+    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; connect-src http://localhost:8010 http://127.0.0.1:8010"
   }
 }

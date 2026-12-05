@@ -1,4 +1,4 @@
-import { DEFAULTS, loadSettings, normalizeBaseUrl, saveSettings } from "./settings";
+import { DEFAULTS, loadSettings, normalizeBackendUrl, normalizeBaseUrl, saveSettings } from "./settings";
 
 async function main(): Promise<void> {
   const backend = document.getElementById("backend") as HTMLInputElement;
@@ -12,10 +12,12 @@ async function main(): Promise<void> {
   document.getElementById("form")?.addEventListener("submit", (event) => {
     event.preventDefault();
     void (async () => {
-      const b = normalizeBaseUrl(backend.value);
+      const b = normalizeBackendUrl(backend.value);
       const a = normalizeBaseUrl(app.value);
       if (!b || !a) {
-        errorBox.textContent = "Both addresses must be valid http:// or https:// URLs.";
+        errorBox.textContent = b
+          ? "The app address must be a valid http:// or https:// URL."
+          : "The backend address must be http://localhost:8010 or http://127.0.0.1:8010 (other hosts or ports need a manifest change).";
         errorBox.hidden = false;
         status.textContent = "";
         (b ? app : backend).focus();

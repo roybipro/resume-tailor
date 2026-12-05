@@ -54,9 +54,9 @@ cd extension && npm ci && npm run build      # outputs extension/dist/
 
 1. Open `chrome://extensions`, enable Developer mode, choose Load unpacked, and select `extension/dist`.
 2. Start the backend and web app, open a job posting, select the job description (optional; otherwise the main text of the page is used), click the extension icon, check the preview, and press "Send this job to Resume Tailor". The app opens at `/jobs/new` with the form pre-filled; imported drafts expire after 24 hours.
-3. Settings (right-click the icon, Options): backend URL (default `http://localhost:8010`) and app URL (default `http://localhost:5174`). The extension's CSP only allows connections to localhost; to use another host, edit `connect-src` in `extension/public/manifest.json`.
+3. Settings (right-click the icon, Options): backend URL (default `http://localhost:8010`) and app URL (default `http://localhost:5174`). 
 
-The backend accepts requests from any `chrome-extension://<32 a-p chars>` origin (`RT_CORS_ORIGIN_REGEX`); pin it to your extension's ID in `.env` to be stricter.
+The backend's CORS policy only allows the web app origins (`RT_CORS_ORIGINS`); no extension origin is granted. In Chrome (Manifest V3), extension pages such as the popup and options page can fetch any origin listed in `host_permissions` without CORS, so the manifest's `host_permissions` (`http://localhost:8010/*`, `http://127.0.0.1:8010/*`) are what grant access. Firefox and other browsers may treat extension fetches differently and could need a CORS allowance; that is intentionally not provided here. The backend URL must be `http://localhost:8010` or `http://127.0.0.1:8010`; to use another port or host, edit `host_permissions` and `connect-src` in `extension/public/manifest.json` and rebuild. Imported drafts are single-use: the first successful read deletes them (max 50 stored).
 
 ## Evaluation
 

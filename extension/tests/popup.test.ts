@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { initPopup, buildPayload } from "../src/popup-core";
-import { DEFAULTS, normalizeBaseUrl } from "../src/settings";
+import { DEFAULTS, normalizeBackendUrl, normalizeBaseUrl } from "../src/settings";
 
 const popupHtml = `
 <div id="status" role="status"></div><div id="error" role="alert" hidden></div>
@@ -117,5 +117,24 @@ describe("helpers", () => {
     expect(normalizeBaseUrl("http://localhost:8010/")).toBe("http://localhost:8010");
     expect(normalizeBaseUrl("javascript:alert(1)")).toBeNull();
     expect(normalizeBaseUrl("nope")).toBeNull();
+  });
+});
+
+describe("payload url hygiene and backend validation", () => {
+  it("drops urls with whitespace or control characters", () => {
+    for (const url of ["https://x.example/a b", "https://x.example/a\nb", "https://x.example/\u0000"]) {
+      expect(buildPayload({ text: "x", title: "t", url, fromSelection: false }).url).toBeUndefined();
+    }
+    expect(buildPayload({ text: "x", title: "t", url: "https://x.example/ok", fromSelection: false }).url).toBe(
+      "https://x.example/ok",
+    );
+  });
+
+  it("only accepts the local backend on port 8010", () => {
+    expect(normalizeBackendUrl("http://localhost:8010/")).toBe("http://localhost:8010");
+    expect(normalizeBackendUrl("http://127.0.0.1:8010")).toBe("http://127.0.0.1:8010");
+    for (const bad of ["http://localhost:9000", "http://localhost", "https://localhost:8010", "http://evil.example:8010"]) {
+      expect(normalizeBackendUrl(bad)).toBeNull();
+    }
   });
 });

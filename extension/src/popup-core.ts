@@ -35,11 +35,22 @@ export interface DraftPayload {
   url?: string;
 }
 
+/** No whitespace or control characters anywhere in the URL. */
+function isCleanUrl(url: string): boolean {
+  for (const ch of url) {
+    const c = ch.codePointAt(0) ?? 0;
+    if (c <= 0x20 || (c >= 0x7f && c <= 0x9f) || /\s/.test(ch)) return false;
+  }
+  return true;
+}
+
 export function buildPayload(page: CapturedPage): DraftPayload {
   const payload: DraftPayload = { jd_text: page.text };
   const title = page.title.slice(0, 200).trim();
   if (title) payload.title = title;
-  if (/^https?:\/\//i.test(page.url) && page.url.length <= 500) payload.url = page.url;
+  if (/^https?:\/\//i.test(page.url) && page.url.length <= 500 && isCleanUrl(page.url)) {
+    payload.url = page.url;
+  }
   return payload;
 }
 

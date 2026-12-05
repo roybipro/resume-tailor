@@ -19,10 +19,22 @@ export function normalizeBaseUrl(value: string): string | null {
   }
 }
 
+/**
+ * The backend must be the local default (port 8010 on localhost / 127.0.0.1): that is all the
+ * manifest's host_permissions and CSP allow. Returns the normalised URL or null.
+ */
+export function normalizeBackendUrl(value: string): string | null {
+  const normalized = normalizeBaseUrl(value);
+  if (!normalized) return null;
+  const u = new URL(normalized);
+  const localHost = u.hostname === "localhost" || u.hostname === "127.0.0.1";
+  return u.protocol === "http:" && localHost && u.port === "8010" ? normalized : null;
+}
+
 export async function loadSettings(): Promise<Settings> {
   const stored = (await chrome.storage.sync.get(DEFAULTS as unknown as Record<string, unknown>)) as Partial<Settings>;
   return {
-    backendUrl: normalizeBaseUrl(stored.backendUrl ?? "") ?? DEFAULTS.backendUrl,
+    backendUrl: normalizeBackendUrl(stored.backendUrl ?? "") ?? DEFAULTS.backendUrl,
     appUrl: normalizeBaseUrl(stored.appUrl ?? "") ?? DEFAULTS.appUrl,
   };
 }

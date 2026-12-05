@@ -27,16 +27,13 @@ class Settings(BaseSettings):
     jd_rate_limit_per_minute: int = 30
     render_max_concurrency: int = 2
     cors_origins: list[str] = ["http://localhost:5174"]
-    # Allow-list pattern for browser-extension origins (Chrome extension IDs are 32 chars a-p).
-    # Set to an empty string to disable; pin it to your own extension ID to be stricter.
-    cors_origin_regex: str | None = r"^chrome-extension://[a-p]{32}$"
     # Verifier (FR-10/FR-11). The NLI cross-encoder is used only if the ``ml`` extra is
     # installed AND the model is already in the local Hugging Face cache (never downloaded).
     nli_model: str = "cross-encoder/nli-deberta-v3-xsmall"
     nli_threshold: float = 0.5
     verifier_mode: Literal["revert", "flag"] = "revert"
 
-    @field_validator("fernet_key", "cors_origin_regex", mode="before")
+    @field_validator("fernet_key", mode="before")
     @classmethod
     def _empty_to_none(cls, value: object) -> object:
         return None if value == "" else value
