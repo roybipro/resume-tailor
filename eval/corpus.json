@@ -1,0 +1,241 @@
+{
+  "version": 1,
+  "description": "Evaluation corpus: 20 synthetic JDs. Fixture entries take golden must-have skills from backend/tests/fixtures/jds/expected.json; eval entries carry golden_must_haves inline. Golden labels are canonical names from backend/app/grounding/skills_vocab.py, taken from each JD's Qualifications section (skills required, not 'Preferred' and not responsibility-only mentions), matching the convention of expected.json. Labelled by an agent, not a human.",
+  "categories": [
+    "backend",
+    "frontend",
+    "fullstack",
+    "data",
+    "ml",
+    "research",
+    "infra",
+    "mobile",
+    "systems",
+    "security"
+  ],
+  "jds": [
+    {
+      "id": "backend_engineer_junior",
+      "source": "fixture",
+      "path": "backend/tests/fixtures/jds/backend_engineer_junior.txt",
+      "category": "backend"
+    },
+    {
+      "id": "computer_vision_engineer",
+      "source": "fixture",
+      "path": "backend/tests/fixtures/jds/computer_vision_engineer.txt",
+      "category": "ml"
+    },
+    {
+      "id": "data_engineer",
+      "source": "fixture",
+      "path": "backend/tests/fixtures/jds/data_engineer.txt",
+      "category": "data"
+    },
+    {
+      "id": "data_scientist",
+      "source": "fixture",
+      "path": "backend/tests/fixtures/jds/data_scientist.txt",
+      "category": "data"
+    },
+    {
+      "id": "devops_engineer",
+      "source": "fixture",
+      "path": "backend/tests/fixtures/jds/devops_engineer.txt",
+      "category": "infra"
+    },
+    {
+      "id": "frontend_engineer_junior",
+      "source": "fixture",
+      "path": "backend/tests/fixtures/jds/frontend_engineer_junior.txt",
+      "category": "frontend"
+    },
+    {
+      "id": "fullstack_engineer",
+      "source": "fixture",
+      "path": "backend/tests/fixtures/jds/fullstack_engineer.txt",
+      "category": "fullstack"
+    },
+    {
+      "id": "ml_engineer_intern",
+      "source": "fixture",
+      "path": "backend/tests/fixtures/jds/ml_engineer_intern.txt",
+      "category": "ml"
+    },
+    {
+      "id": "ml_platform_engineer_senior",
+      "source": "fixture",
+      "path": "backend/tests/fixtures/jds/ml_platform_engineer_senior.txt",
+      "category": "infra"
+    },
+    {
+      "id": "nlp_research_intern",
+      "source": "fixture",
+      "path": "backend/tests/fixtures/jds/nlp_research_intern.txt",
+      "category": "research"
+    },
+    {
+      "id": "analytics_engineer",
+      "source": "eval",
+      "path": "eval/jds/analytics_engineer.txt",
+      "category": "data",
+      "golden_must_haves": [
+        "SQL",
+        "dbt",
+        "Snowflake",
+        "Apache Airflow"
+      ]
+    },
+    {
+      "id": "backend_engineer_python",
+      "source": "eval",
+      "path": "eval/jds/backend_engineer_python.txt",
+      "category": "backend",
+      "golden_must_haves": [
+        "Python",
+        "PostgreSQL",
+        "Redis",
+        "Docker",
+        "Git"
+      ]
+    },
+    {
+      "id": "data_analyst",
+      "source": "eval",
+      "path": "eval/jds/data_analyst.txt",
+      "category": "data",
+      "golden_must_haves": [
+        "SQL",
+        "Python",
+        "pandas",
+        "Tableau"
+      ]
+    },
+    {
+      "id": "embedded_engineer",
+      "source": "eval",
+      "path": "eval/jds/embedded_engineer.txt",
+      "category": "systems",
+      "golden_must_haves": [
+        "C",
+        "C++"
+      ]
+    },
+    {
+      "id": "game_developer",
+      "source": "eval",
+      "path": "eval/jds/game_developer.txt",
+      "category": "systems",
+      "golden_must_haves": [
+        "C++"
+      ]
+    },
+    {
+      "id": "ios_developer",
+      "source": "eval",
+      "path": "eval/jds/ios_developer.txt",
+      "category": "mobile",
+      "golden_must_haves": [
+        "iOS",
+        "Swift",
+        "SwiftUI",
+        "REST APIs",
+        "Git"
+      ]
+    },
+    {
+      "id": "mlops_engineer",
+      "source": "eval",
+      "path": "eval/jds/mlops_engineer.txt",
+      "category": "infra",
+      "golden_must_haves": [
+        "Machine Learning",
+        "Python",
+        "Docker",
+        "Kubernetes",
+        "MLflow",
+        "CI/CD",
+        "GitHub Actions",
+        "GitLab CI"
+      ]
+    },
+    {
+      "id": "research_scientist_llm",
+      "source": "eval",
+      "path": "eval/jds/research_scientist_llm.txt",
+      "category": "research",
+      "golden_must_haves": [
+        "Machine Learning",
+        "NLP",
+        "PyTorch",
+        "Hugging Face"
+      ]
+    },
+    {
+      "id": "security_engineer",
+      "source": "eval",
+      "path": "eval/jds/security_engineer.txt",
+      "category": "security",
+      "golden_must_haves": [
+        "Python",
+        "AWS"
+      ]
+    },
+    {
+      "id": "site_reliability_engineer",
+      "source": "eval",
+      "path": "eval/jds/site_reliability_engineer.txt",
+      "category": "infra",
+      "golden_must_haves": [
+        "Linux",
+        "Prometheus",
+        "Grafana",
+        "Terraform",
+        "AWS",
+        "Amazon EC2",
+        "Amazon S3"
+      ]
+    }
+  ],
+  "vocab_gaps": {
+    "analytics_engineer": [
+      "dimensional modeling"
+    ],
+    "backend_engineer_python": [
+      "asyncio / async programming",
+      "type hints"
+    ],
+    "data_analyst": [
+      "statistics (hypothesis testing, regression)",
+      "window functions"
+    ],
+    "embedded_engineer": [
+      "RTOS (FreeRTOS, Zephyr)",
+      "ARM Cortex-M",
+      "SPI/I2C/UART"
+    ],
+    "game_developer": [
+      "Unity",
+      "Unreal Engine",
+      "linear algebra"
+    ],
+    "ios_developer": [
+      "Xcode",
+      "Combine",
+      "TestFlight"
+    ],
+    "research_scientist_llm": [
+      "distributed training",
+      "experimental design"
+    ],
+    "security_engineer": [
+      "IAM",
+      "OWASP Top 10",
+      "STRIDE / threat modeling"
+    ],
+    "site_reliability_engineer": [
+      "IAM",
+      "on-call"
+    ]
+  }
+}

@@ -1,0 +1,26 @@
+Gameplay Programmer
+
+Company: Marrowline Studios
+
+About the role
+Marrowline Studios develops a multiplayer action game for PC and console. We are looking for a gameplay programmer to build core systems that make combat and movement feel responsive. You will build features in C++ using Unreal Engine or Unity, and work closely with designers to tune mechanics through rapid prototyping.
+
+Responsibilities
+- Implement gameplay systems such as character movement, combat, and abilities
+- Write performant C++ code that runs smoothly at 60 frames per second
+- Use linear algebra for camera, physics, and animation math
+- Prototype new mechanics quickly and iterate with designers
+- Debug crashes and performance issues using profilers
+- Maintain clear documentation for shared gameplay frameworks
+
+Qualifications
+- 3+ years of experience shipping games or interactive software
+- Strong proficiency in C++, including memory management and templates
+- Working knowledge of Unity or Unreal Engine
+- Solid grasp of linear algebra, including vectors, matrices, and quaternions
+- Experience with version control and code review
+
+Preferred
+- Experience with networked multiplayer or replication
+- Familiarity with physics engines
+- Portfolio of shipped titles or personal projects
