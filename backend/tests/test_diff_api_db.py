@@ -16,6 +16,7 @@ from app.db.models import TailoredResume as TailoredResumeRow
 from app.db.session import engine
 from app.llm.fake import FakeProvider
 from app.parsing.extract import extract_text
+from app.render import docx as docx_mod
 from app.render.ats import extract_pdf_text, normalise
 from app.render.typst import typst_available
 from app.schemas.tailored import TailoredResume
@@ -287,3 +288,12 @@ def test_docx_uses_exportable_view(api: TestClient, stored: Stored) -> None:
 def test_docx_unknown_id_and_bad_paper(api: TestClient, stored: Stored) -> None:
     assert api.get("/tailored/nope/docx").status_code == 404
     assert api.get(f"/tailored/{stored.id}/docx?paper=legal").status_code == 422
+
+
+def test_docx_render_error_is_422(
+    api: TestClient, stored: Stored, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(docx_mod, "MAX_RESUME_CHARS", 50)
+    response = api.get(f"/tailored/{stored.id}/docx")
+    assert response.status_code == 422
+    assert "too long" in response.json()["detail"]

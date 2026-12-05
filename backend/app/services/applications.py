@@ -35,7 +35,11 @@ def create_application(
     applied_at: datetime | None,
     notes: str,
 ) -> ApplicationView:
-    """Raises :class:`TailoredNotFoundError`; ``job_id`` comes from the tailored resume."""
+    """Raises :class:`TailoredNotFoundError`; ``job_id`` comes from the tailored resume.
+
+    ``applied_at`` semantics: with status ``applied``, omitting ``applied_at`` backfills the
+    current time, while an explicit ``applied_at: null`` leaves the date empty (on update too).
+    """
     resume = get_tailored(db, tailored_resume_id)
     if applied_at is None and status == "applied":
         applied_at = datetime.now(UTC)
@@ -85,7 +89,11 @@ def get_application(db: Session, application_id: str) -> ApplicationView:
 def update_application(
     db: Session, application_id: str, changes: dict[str, Any]
 ) -> ApplicationView:
-    """Apply ``changes`` (any of ``status``, ``applied_at``, ``notes``) to an application."""
+    """Apply ``changes`` (any of ``status``, ``applied_at``, ``notes``) to an application.
+
+    If status is ``applied`` and ``applied_at`` is omitted from ``changes``, an empty date is
+    backfilled with now; an explicit ``applied_at: null`` leaves the date empty.
+    """
     view = get_application(db, application_id)
     row = view.application
     for key, value in changes.items():

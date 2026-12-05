@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import {
@@ -50,6 +50,11 @@ function Editor({ initial }: { initial: Detail }) {
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const resume = app.resume;
+  const errorRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (error) errorRef.current?.focus();
+  }, [error]);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -116,7 +121,10 @@ function Editor({ initial }: { initial: Detail }) {
           <div className="field-row">
             <div className="field">
               <label htmlFor="app-status">Status</label>
-              <StatusSelect id="app-status" value={status} onChange={setStatus} />
+              <StatusSelect id="app-status" value={status} onChange={(v) => {
+                  setStatus(v);
+                  setSaved(false);
+                }} />
             </div>
             <div className="field">
               <label htmlFor="app-date">Date applied</label>
@@ -124,7 +132,10 @@ function Editor({ initial }: { initial: Detail }) {
                 id="app-date"
                 type="date"
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
+                onChange={(e) => {
+                  setDate(e.target.value);
+                  setSaved(false);
+                }}
               />
             </div>
           </div>
@@ -135,13 +146,16 @@ function Editor({ initial }: { initial: Detail }) {
               rows={5}
               maxLength={NOTES_MAX}
               value={notes}
-              onChange={(e) => setNotes(e.target.value)}
+              onChange={(e) => {
+                setNotes(e.target.value);
+                setSaved(false);
+              }}
             />
           </div>
           <div role="status" className="live-status">
             {saved ? "Application saved." : ""}
           </div>
-          {error && <ErrorAlert>{error}</ErrorAlert>}
+          {error && <ErrorAlert alertRef={errorRef}>{error}</ErrorAlert>}
           <p>
             <button type="submit" disabled={busy}>
               Save changes

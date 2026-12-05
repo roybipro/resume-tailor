@@ -9,7 +9,8 @@ The LLM only returns :class:`LLMCoverOutput` (body sentences with ``source_ids``
   relations / negation, entailment). Failing sentences are DROPPED and listed in the report;
 * writes the non-factual sentences itself from a closed template set
   (:mod:`app.cover.template`): greeting, "I am applying for the <title> role at <company>.",
-  thanks, sign-off and the profile name;
+  thanks, sign-off and the profile name. Title, company and name must each pass a strict
+  allowlist as a whole, else they are left out (generic opening / unsigned letter);
 * if fewer than :data:`MIN_BODY_SENTENCES` sentences survive, or the LLM fails, falls back to a
   deterministic letter whose body is the original text of the top three cited bullets (the
   model's valid citations first, then the resume's own order).
@@ -49,7 +50,11 @@ from app.cover.template import (
     CLOSING,
     GREETING,
     THANKS,
+    allowed_openings,
+    is_safe_field,
+    is_safe_name,
     opening_sentence,
+    safe_name,
     sanitize_field,
 )
 from app.grounding.rephrase import split_sentences
@@ -196,11 +201,17 @@ def check_letter(
     against exactly them; every template sentence is one of the closed set."""
     vocab = vocab or SkillVocab.from_profile(profile)
     index = {s.id: s for s in cover_sources(profile, resume)}
-    allowed = {opening_sentence(letter.job_title, letter.company), THANKS}
+    # Independent of how the letter was built: the fields must pass the allowlist themselves
+    # and the opening must be one of the fixed forms over them.
+    allowed = allowed_openings(letter.job_title, letter.company) | {THANKS}
     problems: list[str] = []
     if letter.greeting != GREETING or letter.closing != CLOSING:
         problems.append("greeting or closing is not a template")
-    if letter.signature != sanitize_field(profile.basics.name, cut_sentences=False):
+    if not is_safe_field(letter.job_title) or not is_safe_field(letter.company):
+        problems.append("job title or company is not a plain title / name")
+    if not is_safe_name(letter.signature) or not is_safe_name(letter.name):
+        problems.append("signature is not a plain name")
+    if letter.signature not in ("", safe_name(profile.basics.name)):
         problems.append("signature is not the profile name")
     for sentence in letter.sentences():
         if sentence.kind == "template":
@@ -243,7 +254,7 @@ def generate_cover_letter(
     index = {s.id: s for s in sources}
     title = sanitize_field(job_title if job_title is not None else analysis.title)
     company_name = sanitize_field(company if company is not None else analysis.company)
-    name = sanitize_field(profile.basics.name, cut_sentences=False)
+    name = safe_name(profile.basics.name)
 
     status: Literal["ok", "fallback"] = "ok"
     fallback_reason: str | None = None

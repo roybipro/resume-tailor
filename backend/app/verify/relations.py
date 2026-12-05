@@ -37,7 +37,10 @@ reorderings and deletions that change the claim:
   may be neither added nor removed.
 * **contribution scope** - if the aligned source sentence says the work was shared
   (``helped``, ``assisted``, ``contributed``, ``supported``, ``co-...``), the candidate must
-  keep such a word: "Helped build the pipeline" cannot become "Built the pipeline".
+  keep such a word: "Helped build the pipeline" cannot become "Built the pipeline". Likewise
+  team context (``team``, ``with 3 engineers``, ``together with``, ``alongside``, ``group
+  of``, ``partnered with``, ``collaborated``): "Led a team of 4 to write the chess engine"
+  cannot become "(I) wrote the chess engine".
 
 Like the rest of the verifier this prefers over-flagging: a failure only means the original
 bullet text is shown.
@@ -116,6 +119,16 @@ _CUE_NORMAL: dict[str, str] = {
 _CONTRIBUTION_RE = re.compile(
     r"(?i)\b(?:help(?:s|ed|ing)?|assist(?:s|ed|ing)?|contribut(?:e|es|ed|ing|ion|ions|or)"
     r"|support(?:s|ed|ing)?|co-[a-z]+|coauthor(?:s|ed)?|cowrote)\b"
+)
+_PEOPLE = (
+    r"(?:other\s+|fellow\s+)?(?:engineers?|people|developers?|students?|teammates?|colleagues?"
+    r"|members?|others|peers|interns?|analysts?|scientists?|designers?|researchers?)"
+)
+_TEAM_RE = re.compile(
+    r"(?i)\b(?:teams?|teammates?|teamed|together\s+with|alongside|group\s+of"
+    r"|partner(?:ed|ing)?\s+with|collaborat(?:e|es|ed|ing|ion|ively)"
+    r"|with\s+(?:\d+|two|three|four|five|six|seven|eight|nine|ten|several|a\s+few|other|fellow)"
+    rf"\s+{_PEOPLE}|with\s+(?:other|fellow)\s+{_PEOPLE})\b"
 )
 
 _QUALIFIER_BEFORE_RE = re.compile(
@@ -430,5 +443,11 @@ def negation_problems(candidate: str, sources: Sequence[str]) -> list[str]:
                 problems,
                 f"contribution word '{contribution.group(0)}' from the source is dropped "
                 "(overstates ownership)",
+            )
+        team = _TEAM_RE.search(aligned)
+        if team and not _TEAM_RE.search(sentence) and not _CONTRIBUTION_RE.search(sentence):
+            _add(
+                problems,
+                f"team context '{team.group(0)}' from the source is dropped (overstates ownership)",
             )
     return problems
