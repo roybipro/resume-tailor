@@ -207,3 +207,30 @@ def test_telemetry_failure_after_commit_is_not_a_500(
 
 def test_export_pdf_unknown_id_is_404(client: TestClient) -> None:
     assert client.get("/tailored/does-not-exist/pdf").status_code == 404
+
+
+def test_tailor_accepts_template_and_uses_it_for_page_budget(
+    client: TestClient, sample_profile_data: dict[str, object], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.api import tailor as tailor_api
+
+    seen: list[str] = []
+    real = tailor_api.make_page_counter
+
+    def spy(template: str = "classic", paper: str = "us-letter") -> object:
+        seen.append(template)
+        return real(template, paper)
+
+    monkeypatch.setattr(tailor_api, "make_page_counter", spy)
+    profile_id = _profile_id(client, sample_profile_data)
+    job_id = _job_id(client)
+    ok = client.post(
+        "/tailor", json={"profile_id": profile_id, "job_id": job_id, "template": "compact"}
+    )
+    assert ok.status_code == 200
+    bad = client.post(
+        "/tailor", json={"profile_id": profile_id, "job_id": job_id, "template": "nope"}
+    )
+    assert bad.status_code == 422
+    if typst_available():
+        assert seen == ["compact"]

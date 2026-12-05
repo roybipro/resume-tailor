@@ -4,12 +4,20 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   ApiError,
   createCoverLetter,
+  docxUrl,
   fetchPdf,
   getTailored,
   getTailoredMatch,
+  listTemplates,
   pdfUrl,
 } from "../api/client";
-import type { Paper, ReportOut, TailoredBullet } from "../api/types";
+import type {
+  Paper,
+  ReportOut,
+  TailoredBullet,
+  TemplateInfo,
+  TemplateName,
+} from "../api/types";
 import { ErrorAlert } from "../components/common";
 import { useLoad } from "../components/useLoad";
 
@@ -41,8 +49,8 @@ function ReportSummary({ report }: { report: ReportOut }) {
       <h2 id="report-heading">Tailoring report</h2>
       {report.status === "fallback" && (
         <p>
-          <strong>Fallback used:</strong> the model output could not be used, so a deterministic
-          selection was made from your profile.
+          <strong>Fallback used:</strong> the model output could not be used, so
+          a deterministic selection was made from your profile.
         </p>
       )}
       <ul className="plain-list">
@@ -64,8 +72,9 @@ function MatchSummary({ id, jobId }: { id: string; jobId: string }) {
     <section aria-labelledby="match-heading" className="card">
       <h2 id="match-heading">Match with this job</h2>
       <p>
-        <strong>{Math.round(data.match_score)} / 100</strong> · {coveredMusts} of {musts.length}{" "}
-        must-haves covered · {data.gaps.length} {data.gaps.length === 1 ? "gap" : "gaps"}
+        <strong>{Math.round(data.match_score)} / 100</strong> · {coveredMusts}{" "}
+        of {musts.length} must-haves covered · {data.gaps.length}{" "}
+        {data.gaps.length === 1 ? "gap" : "gaps"}
       </p>
       <p className="muted">This score is for this tailored resume only.</p>
       <p>
@@ -77,16 +86,47 @@ function MatchSummary({ id, jobId }: { id: string; jobId: string }) {
   );
 }
 
+const DEFAULT_TEMPLATES: TemplateInfo[] = [
+  {
+    name: "classic",
+    description:
+      "Serif, single column, ruled section headings. The safe default.",
+  },
+  {
+    name: "modern",
+    description: "Sans-serif with a subtle accent rule under headings.",
+  },
+  {
+    name: "compact",
+    description: "Tighter spacing and smaller type for dense one-page resumes.",
+  },
+];
+
 function PdfPanel({ id }: { id: string }) {
   const [paper, setPaper] = useState<Paper>("us-letter");
+  const [template, setTemplate] = useState<TemplateName>("classic");
+  const [templates, setTemplates] = useState<TemplateInfo[]>(DEFAULT_TEMPLATES);
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
+    listTemplates().then(
+      (list) => {
+        if (active && list.length > 0) setTemplates(list);
+      },
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
     let created: string | null = null;
-    fetchPdf(id, paper).then(
+    fetchPdf(id, paper, template).then(
       (blob) => {
         if (!active) return;
         if (typeof URL.createObjectURL === "function") {
@@ -100,7 +140,9 @@ function PdfPanel({ id }: { id: string }) {
         if (!active) return;
         setBlobUrl(null);
         setError(
-          err instanceof ApiError ? `Preview unavailable: ${err.message}` : "Preview unavailable.",
+          err instanceof ApiError
+            ? `Preview unavailable: ${err.message}`
+            : "Preview unavailable.",
         );
         setLoading(false);
       },
@@ -109,11 +151,37 @@ function PdfPanel({ id }: { id: string }) {
       active = false;
       if (created) URL.revokeObjectURL(created);
     };
-  }, [id, paper]);
+  }, [id, paper, template]);
 
   return (
     <section aria-labelledby="pdf-heading">
-      <h2 id="pdf-heading">PDF</h2>
+      <h2 id="pdf-heading">Export</h2>
+      <fieldset className="template-picker">
+        <legend>Template</legend>
+        {templates.map((t) => (
+          <div key={t.name} className="field">
+            <label htmlFor={`template-${t.name}`}>
+              <input
+                type="radio"
+                id={`template-${t.name}`}
+                name="template"
+                value={t.name}
+                checked={template === t.name}
+                aria-describedby={`template-${t.name}-desc`}
+                onChange={() => {
+                  setLoading(true);
+                  setBlobUrl(null);
+                  setTemplate(t.name);
+                }}
+              />{" "}
+              {t.name.charAt(0).toUpperCase() + t.name.slice(1)}
+            </label>
+            <p id={`template-${t.name}-desc`} className="muted">
+              {t.description}
+            </p>
+          </div>
+        ))}
+      </fieldset>
       <div className="field-row">
         <div className="field">
           <label htmlFor="paper">Paper size</label>
@@ -132,16 +200,27 @@ function PdfPanel({ id }: { id: string }) {
         </div>
       </div>
       <div role="status" className="live-status">
-        {loading ? "Rendering PDF preview…" : blobUrl ? "PDF preview ready." : ""}
+        {loading
+          ? "Rendering PDF preview…"
+          : blobUrl
+            ? "PDF preview ready."
+            : ""}
       </div>
       {error && <ErrorAlert>{error}</ErrorAlert>}
       <p>
         <a
           className="button"
-          href={blobUrl ?? pdfUrl(id, paper)}
+          href={blobUrl ?? pdfUrl(id, paper, template)}
           download={`resume-${id.slice(0, 8)}.pdf`}
         >
           Download PDF
+        </a>{" "}
+        <a
+          className="button"
+          href={docxUrl(id, paper)}
+          download={`resume-${id.slice(0, 8)}.docx`}
+        >
+          Download DOCX
         </a>
       </p>
       {blobUrl && (
@@ -153,7 +232,8 @@ function PdfPanel({ id }: { id: string }) {
           className="pdf-preview"
         >
           <p>
-            Your browser cannot display the PDF preview. Use the Download PDF link above.
+            Your browser cannot display the PDF preview. Use the Download PDF
+            link above.
           </p>
         </object>
       )}
@@ -219,11 +299,15 @@ function TailoredView({ id }: { id: string }) {
         <section aria-labelledby="review-cta-heading" className="card">
           <h2 id="review-cta-heading">Review the changes</h2>
           <p>
-            See what was rephrased, compare each bullet with your original, and accept or reject
-            changes. Your choices decide what the PDF below contains.
+            See what was rephrased, compare each bullet with your original, and
+            accept or reject changes. Your choices decide what the PDF below
+            contains.
           </p>
           <p>
-            <Link className="button" to={`/tailored/${encodeURIComponent(id)}/review`}>
+            <Link
+              className="button"
+              to={`/tailored/${encodeURIComponent(id)}/review`}
+            >
               Review changes
             </Link>
           </p>
@@ -241,7 +325,11 @@ function TailoredView({ id }: { id: string }) {
           <section aria-labelledby="resume-heading" className="resume">
             <h2 id="resume-heading">{resume.basics.name || "Your resume"}</h2>
             <p className="muted">
-              {[resume.basics.email, resume.basics.phone, resume.basics.location]
+              {[
+                resume.basics.email,
+                resume.basics.phone,
+                resume.basics.location,
+              ]
                 .filter(Boolean)
                 .join(" · ")}
             </p>
@@ -249,11 +337,16 @@ function TailoredView({ id }: { id: string }) {
               <>
                 <h3>Summary</h3>
                 <p>{resume.summary.text}</p>
-                <p className="muted">Sources: {resume.summary.source_ids.join(", ")}</p>
+                <p className="muted">
+                  Sources: {resume.summary.source_ids.join(", ")}
+                </p>
               </>
             )}
             {(resume.sections ?? []).map((section) => (
-              <section key={section.kind} aria-labelledby={`section-${section.kind}`}>
+              <section
+                key={section.kind}
+                aria-labelledby={`section-${section.kind}`}
+              >
                 <h3 id={`section-${section.kind}`}>{section.title}</h3>
                 {(section.entries ?? []).map((entry) => (
                   <article key={entry.source_entry_id} className="entry">
@@ -262,19 +355,26 @@ function TailoredView({ id }: { id: string }) {
                       {entry.subtitle ? `, ${entry.subtitle}` : ""}
                     </h4>
                     <p className="muted">
-                      {[entry.location, [entry.start, entry.end].filter(Boolean).join(" – ")]
+                      {[
+                        entry.location,
+                        [entry.start, entry.end].filter(Boolean).join(" – "),
+                      ]
                         .filter(Boolean)
                         .join(" · ")}
                     </p>
                     {entry.details && <p>{entry.details}</p>}
-                    {(entry.skills ?? []).length > 0 && <p>{entry.skills?.join(", ")}</p>}
+                    {(entry.skills ?? []).length > 0 && (
+                      <p>{entry.skills?.join(", ")}</p>
+                    )}
                     {(entry.bullets ?? []).length > 0 && (
                       <ul className="bullets">
                         {entry.bullets?.map((b) => (
                           <li key={b.source_bullet_id}>
                             <p>{b.text}</p>
                             <p className="bullet-meta">
-                              <span className="muted">Source: {b.source_bullet_id}</span>{" "}
+                              <span className="muted">
+                                Source: {b.source_bullet_id}
+                              </span>{" "}
                               <StatusBadge status={b.status ?? "unchanged"} />
                             </p>
                             {(b.flags ?? []).length > 0 && (
@@ -286,7 +386,8 @@ function TailoredView({ id }: { id: string }) {
                             )}
                             {b.status === "reverted" && (
                               <p className="muted">
-                                The rewrite could not be verified, so the original text is shown.
+                                The rewrite could not be verified, so the
+                                original text is shown.
                               </p>
                             )}
                           </li>

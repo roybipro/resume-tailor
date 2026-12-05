@@ -31,6 +31,8 @@ export type SupportingBullet = S["SupportingBullet"];
 export type Gap = S["Gap"];
 
 export type Paper = "us-letter" | "a4";
+export type TemplateInfo = S["TemplateOut"];
+export type TemplateName = TemplateInfo["name"];
 
 export type DiffOut = S["DiffOut"];
 export type DiffItem = S["DiffItem"];
