@@ -353,6 +353,43 @@
         "title": "Bullet",
         "type": "object"
       },
+      "CheckResult": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "name": {
+            "enum": [
+              "numbers",
+              "skills",
+              "rephrase",
+              "relations",
+              "entailment"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "passed",
+          "detail"
+        ],
+        "title": "CheckResult",
+        "type": "object"
+      },
       "DeleteBulletOp": {
         "additionalProperties": false,
         "properties": {
@@ -1490,13 +1527,20 @@
         "type": "object"
       },
       "ReportOut": {
-        "description": "What the engine did. ``reverted`` bullets failed grounding and show the original text.",
+        "description": "What the engine did. ``reverted`` bullets failed verification and show the original\ntext; ``flagged`` bullets (``flag`` policy) keep unverified text that is never exported\nunless accepted. ``verification`` holds the verifier's counts, method and failures.",
         "properties": {
           "dropped": {
             "items": {
               "$ref": "#/components/schemas/DroppedOut"
             },
             "title": "Dropped",
+            "type": "array"
+          },
+          "flagged": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Flagged",
             "type": "array"
           },
           "rephrased": {
@@ -1521,6 +1565,13 @@
             "title": "Status",
             "type": "string"
           },
+          "summary_flags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Summary Flags",
+            "type": "array"
+          },
           "summary_source": {
             "enum": [
               "llm",
@@ -1536,6 +1587,16 @@
             },
             "title": "Unchanged",
             "type": "array"
+          },
+          "verification": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VerificationReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -1989,6 +2050,16 @@
             "title": "Profile Version Id",
             "type": "string"
           },
+          "report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "resume": {
             "$ref": "#/components/schemas/TailoredResume"
           }
@@ -2103,6 +2174,38 @@
       "TailoredSummary": {
         "additionalProperties": false,
         "properties": {
+          "accepted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted"
+          },
+          "flags": {
+            "items": {
+              "maxLength": 300,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Flags",
+            "type": "array"
+          },
+          "original_text": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Text"
+          },
           "source_ids": {
             "items": {
               "maxLength": 64,
@@ -2114,6 +2217,17 @@
             "minItems": 1,
             "title": "Source Ids",
             "type": "array"
+          },
+          "status": {
+            "default": "unchanged",
+            "enum": [
+              "unchanged",
+              "rephrased",
+              "reverted",
+              "flagged"
+            ],
+            "title": "Status",
+            "type": "string"
           },
           "text": {
             "maxLength": 1000,
@@ -2254,6 +2368,201 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "Verdict": {
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/CheckResult"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "entailment_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entailment Score"
+          },
+          "method": {
+            "enum": [
+              "nli",
+              "lexical"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "rephrase",
+              "extractive"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "method",
+          "mode",
+          "checks"
+        ],
+        "title": "Verdict",
+        "type": "object"
+      },
+      "VerificationReport": {
+        "properties": {
+          "checked": {
+            "default": 0,
+            "title": "Checked",
+            "type": "integer"
+          },
+          "flagged": {
+            "default": 0,
+            "title": "Flagged",
+            "type": "integer"
+          },
+          "invariant_violations": {
+            "default": 0,
+            "title": "Invariant Violations",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VerifiedItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "method": {
+            "enum": [
+              "nli",
+              "lexical"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "passed": {
+            "default": 0,
+            "title": "Passed",
+            "type": "integer"
+          },
+          "policy": {
+            "enum": [
+              "revert",
+              "flag"
+            ],
+            "title": "Policy",
+            "type": "string"
+          },
+          "reverted": {
+            "default": 0,
+            "title": "Reverted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "method",
+          "policy"
+        ],
+        "title": "VerificationReport",
+        "type": "object"
+      },
+      "VerifiedItem": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "bullet",
+              "summary"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "passed",
+              "reverted",
+              "flagged"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "outcome"
+        ],
+        "title": "VerifiedItem",
+        "type": "object"
+      },
+      "VerifyRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "candidate": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Candidate",
+            "type": "string"
+          },
+          "keep_numbers": {
+            "default": false,
+            "title": "Keep Numbers",
+            "type": "boolean"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "rephrase",
+                  "extractive"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
+          "source_texts": {
+            "items": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Source Texts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "source_texts",
+          "candidate"
+        ],
+        "title": "VerifyRequest",
         "type": "object"
       },
       "VersionOut": {
@@ -3234,7 +3543,7 @@
     },
     "/tailored/{tailored_id}/pdf": {
       "get": {
-        "description": "Render a stored tailored resume to PDF (FR-7).",
+        "description": "Render a stored tailored resume to PDF (FR-7).\n\nRendered from :func:`app.verify.policy.export_view`: a flagged bullet or summary is shown\nwith its original text unless the user accepted it (NFR Accuracy).",
         "operationId": "export_tailored_pdf_tailored__tailored_id__pdf_get",
         "parameters": [
           {
@@ -3293,6 +3602,47 @@
         "summary": "Export Tailored Pdf",
         "tags": [
           "tailor"
+        ]
+      }
+    },
+    "/verify": {
+      "post": {
+        "operationId": "verify_verify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Verdict"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verify",
+        "tags": [
+          "verify"
         ]
       }
     }
