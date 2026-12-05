@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import {
   ApiError,
+  createCoverLetter,
   docxUrl,
   fetchPdf,
   getTailored,
@@ -240,6 +241,43 @@ function PdfPanel({ id }: { id: string }) {
   );
 }
 
+function CoverLetterPanel({ id }: { id: string }) {
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function generate() {
+    setBusy(true);
+    setError(null);
+    try {
+      const created = await createCoverLetter(id);
+      navigate(`/cover-letters/${encodeURIComponent(created.cover_letter_id)}`);
+    } catch (err: unknown) {
+      setError(err instanceof ApiError ? err.message : "Could not generate the cover letter.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section aria-labelledby="cover-cta-heading" className="card">
+      <h2 id="cover-cta-heading">Cover letter</h2>
+      <p>
+        Write a matching cover letter. Every sentence restates a bullet of this resume and is
+        checked against it; nothing new is claimed.
+      </p>
+      <p>
+        <button type="button" onClick={() => void generate()} disabled={busy}>
+          {busy ? "Generating cover letter…" : "Generate cover letter"}
+        </button>
+      </p>
+      <div role="status" className="live-status">
+        {busy ? "Generating cover letter…" : ""}
+      </div>
+      {error && <ErrorAlert>{error}</ErrorAlert>}
+    </section>
+  );
+}
+
 export default function Tailored() {
   const { id = "" } = useParams();
   return <TailoredView key={id} id={id} />;
@@ -361,6 +399,7 @@ function TailoredView({ id }: { id: string }) {
               </section>
             ))}
           </section>
+          <CoverLetterPanel id={id} />
           <PdfPanel id={id} />
         </>
       )}

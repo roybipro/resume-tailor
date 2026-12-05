@@ -4,6 +4,57 @@
  */
 
 export interface paths {
+    "/cover-letters/{cover_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Cover Letter */
+        get: operations["get_cover_letter_cover_letters__cover_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cover-letters/{cover_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Cover Letter Pdf */
+        get: operations["export_cover_letter_pdf_cover_letters__cover_id__pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cover-letters/{cover_id}/txt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Cover Letter Txt */
+        get: operations["export_cover_letter_txt_cover_letters__cover_id__txt_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -322,6 +373,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tailored/{tailored_id}/cover-letter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Cover Letter */
+        post: operations["create_cover_letter_tailored__tailored_id__cover_letter_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tailored/{tailored_id}/cover-letters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Cover Letters */
+        get: operations["list_cover_letters_tailored__tailored_id__cover_letters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tailored/{tailored_id}/decisions": {
         parameters: {
             query?: never;
@@ -588,6 +673,109 @@ export interface components {
             /** Problems */
             problems?: string[];
         };
+        /** CoverLetter */
+        CoverLetter: {
+            /** Closing */
+            closing: string;
+            /**
+             * Company
+             * @default
+             */
+            company: string;
+            /** Greeting */
+            greeting: string;
+            /**
+             * Job Title
+             * @default
+             */
+            job_title: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /** Paragraphs */
+            paragraphs: components["schemas"]["CoverParagraph"][];
+            /**
+             * Signature
+             * @default
+             */
+            signature: string;
+        };
+        /** CoverLetterOut */
+        CoverLetterOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: string;
+            letter: components["schemas"]["CoverLetter"];
+            report: components["schemas"]["CoverReport"];
+            /** Tailored Resume Id */
+            tailored_resume_id: string;
+        };
+        /** CoverLetterResponse */
+        CoverLetterResponse: {
+            /** Cover Letter Id */
+            cover_letter_id: string;
+            letter: components["schemas"]["CoverLetter"];
+            report: components["schemas"]["CoverReport"];
+        };
+        /** CoverLetterSummaryOut */
+        CoverLetterSummaryOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Tailored Resume Id */
+            tailored_resume_id: string;
+        };
+        /** CoverParagraph */
+        CoverParagraph: {
+            /** Sentences */
+            sentences: components["schemas"]["CoverSentence"][];
+        };
+        /** CoverReport */
+        CoverReport: {
+            /** Dropped */
+            dropped?: components["schemas"]["DroppedSentence"][];
+            /** Fallback Reason */
+            fallback_reason?: string | null;
+            /** Method */
+            method: string;
+            /**
+             * Proposed
+             * @default 0
+             */
+            proposed: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "fallback";
+            /**
+             * Verified
+             * @default 0
+             */
+            verified: number;
+        };
+        /** CoverSentence */
+        CoverSentence: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "template" | "factual";
+            /** Source Ids */
+            source_ids?: string[];
+            /** Text */
+            text: string;
+        };
         /** DecisionIn */
         DecisionIn: {
             /**
@@ -725,6 +913,17 @@ export interface components {
             kind: "bullet" | "entry" | "summary";
             /** Reason */
             reason: string;
+        };
+        /** DroppedSentence */
+        DroppedSentence: {
+            /** Index */
+            index: number;
+            /** Reasons */
+            reasons: string[];
+            /** Source Ids */
+            source_ids: string[];
+            /** Text */
+            text: string;
         };
         /** EducationEntry */
         EducationEntry: {
@@ -1549,6 +1748,101 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_cover_letter_cover_letters__cover_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cover_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverLetterOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_cover_letter_pdf_cover_letters__cover_id__pdf_get: {
+        parameters: {
+            query?: {
+                paper?: "us-letter" | "a4";
+            };
+            header?: never;
+            path: {
+                cover_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_cover_letter_txt_cover_letters__cover_id__txt_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cover_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_health_get: {
         parameters: {
             query?: never;
@@ -2163,6 +2457,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TailoredOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_cover_letter_tailored__tailored_id__cover_letter_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tailored_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverLetterResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_cover_letters_tailored__tailored_id__cover_letters_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tailored_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverLetterSummaryOut"][];
                 };
             };
             /** @description Validation Error */
