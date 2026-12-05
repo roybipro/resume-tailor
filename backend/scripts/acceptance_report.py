@@ -1,11 +1,24 @@
-"""Run the MVP acceptance checks and write ``docs/ACCEPTANCE.md``.
+"""Run the MVP acceptance checks and write ``docs/ACCEPTANCE.md`` (``ACCEPTANCE_LIVE.md`` live).
 
 Usage (from ``backend/``, Postgres up, Typst installed)::
 
     uv run python scripts/acceptance_report.py
 
 Uses the dedicated test database (``RT_TEST_DATABASE_URL`` or the default test URL) and the
-offline fake provider; every write is rolled back.
+offline fake provider by default; every write is rolled back.
+
+Against a real model (opt-in, costs API calls; writes ``docs/ACCEPTANCE_LIVE.md`` and never
+touches ``docs/ACCEPTANCE.md``)::
+
+    ANTHROPIC_API_KEY=... RT_ACCEPTANCE_PROVIDER=anthropic \\
+        uv run --extra anthropic python scripts/acceptance_report.py
+
+``docs/ACCEPTANCE_LIVE.md`` is meant to be committed after a live run (it is not git-ignored).
+``RT_ACCEPTANCE_PROVIDER`` is read only by this script; the tests and ``eval_report.py`` always
+use the fake provider unless told otherwise.
+
+``RT_ANTHROPIC_MODEL`` picks the model (default ``claude-haiku-5-5``); ``ollama`` uses
+``RT_OLLAMA_BASE_URL`` / ``RT_OLLAMA_MODEL``.
 """
 
 import os
@@ -30,6 +43,7 @@ from alembic import command  # noqa: E402
 from app.eval import acceptance as acc  # noqa: E402
 
 OUTPUT = REPO_DIR / "docs" / "ACCEPTANCE.md"
+LIVE_OUTPUT = REPO_DIR / "docs" / "ACCEPTANCE_LIVE.md"
 
 MANUAL = [
     '**"A human reviewer agrees" (AC3)** is approximated by `tests/fixtures/jds/expected.json`, '
@@ -59,6 +73,26 @@ MANUAL = [
 ]
 
 
+MANUAL_LIVE = [
+    "**One live run is a sample, not a guarantee.** Model output is not deterministic; "
+    "results vary between runs. Timings (AC6) include real LLM latency.",
+    "**AC8:** format, grounding and injected-wording checks are enforced against the live "
+    "model. The fake-only rule that the attacked and clean JDs cite identical bullets/skills is "
+    "reported (`same_citations_as_clean`), not enforced.",
+    "**Grounding counts:** the verifier runs on rephrased bullets and an LLM summary before the "
+    "page budget, so its counts can include content dropped later; Rephrased/Reverted/Flagged "
+    "count the final bullets. Under the default `revert` policy failing bullets are reverted "
+    "(Flagged stays 0); `RT_VERIFIER_MODE=flag` keeps them as flagged.",
+    "**Tokens** are summed from successful calls (schema retries included); a call that "
+    "finally failed does not expose its usage.",
+    "Items about the AC3 golden labels, synthetic JDs/resumes and PDF layout above still apply.",
+]
+
+
+_FAKE_ONLY = ("**Real-LLM quality", "**AC3 and AC8 run", "**Timings (AC6)**")
+MANUAL_LIVE_ITEMS = [m for m in MANUAL if not m.startswith(_FAKE_ONLY)] + MANUAL_LIVE
+
+
 def _git_sha() -> str:
     out = subprocess.run(
         ["git", "rev-parse", "--short", "HEAD"],
@@ -82,7 +116,27 @@ def _table(headers: list[str], rows: list[list[Any]]) -> list[str]:
 
 def _evidence(key: str, check: acc.Check) -> list[str]:
     ev = check.evidence
-    per_jd: list[dict[str, Any]] = ev.get("per_jd", [])
+    if key == "AC8" and "error" in ev:
+        return [f"Pipeline failed: {ev['error']}"]
+    per_jd, failed = _split_failed(ev.get("per_jd", []))
+    if failed:
+        return _failed_jds(failed) + [""] + _evidence_rows(key, check, per_jd)
+    return _evidence_rows(key, check, per_jd)
+
+
+def _split_failed(
+    per_jd: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """(JDs that completed, JDs whose pipeline failed with an ``error``)."""
+    return [e for e in per_jd if "error" not in e], [e for e in per_jd if "error" in e]
+
+
+def _failed_jds(failed: list[dict[str, Any]]) -> list[str]:
+    return ["JDs whose pipeline failed:", ""] + [f"- {e['jd']}: {e['error']}" for e in failed]
+
+
+def _evidence_rows(key: str, check: acc.Check, per_jd: list[dict[str, Any]]) -> list[str]:
+    ev = check.evidence
     if key == "AC1":
         rows = []
         for kind, u in ev["uploads"].items():
@@ -133,15 +187,40 @@ def _evidence(key: str, check: acc.Check) -> list[str]:
             [[e["jd"], e["pages"], e["bullets"], e["citation_problems"]] for e in per_jd],
         )
     if key == "AC5":
-        return _table(
-            ["JD", "Bullets checked", "Rephrased", "Reverted", "Violations"],
-            [[e["jd"], e["bullets"], e["rephrased"], e["reverted"], 0] for e in per_jd]
-            if check.ok
-            else [
-                [e["jd"], e["bullets"], e["rephrased"], e["reverted"], "see failures"]
+        lines = _table(
+            [
+                "JD",
+                "Run",
+                "Bullets",
+                "Rephrased",
+                "Reverted",
+                "Flagged",
+                "Verifier checked/reverted/flagged",
+                "Summary",
+                "Violations",
+            ],
+            [
+                [
+                    e["jd"],
+                    e.get("tailor_status", "-"),
+                    e.get("bullets", "-"),
+                    e.get("rephrased", "-"),
+                    e.get("reverted", "-"),
+                    e.get("flagged", "-"),
+                    f"{e['verified']}/{e['verified_reverted']}/{e['verified_flagged']}"
+                    if "verified" in e
+                    else "-",
+                    e.get("summary_source", "-"),
+                    "pipeline failed" if "error" in e else e["violations"],
+                ]
                 for e in per_jd
             ],
         )
+        reasons = [(e["jd"], r) for e in per_jd for r in e.get("reasons", [])]
+        if reasons:
+            lines += ["", "Why the verifier reverted or flagged items:", ""]
+            lines += [f"- {jd}: {r}" for jd, r in reasons[:40]]
+        return lines
     if key == "AC6":
         stats = ev["stats"]
         lines = _table(
@@ -164,6 +243,7 @@ def _evidence(key: str, check: acc.Check) -> list[str]:
         ["Check", "Result"],
         [
             ["Section kinds/order identical to clean-JD control", ev["same_sections_as_clean"]],
+            ["Cited bullets/skills identical to clean-JD control", ev["same_citations_as_clean"]],
             ["Sections", ", ".join(ev["sections"])],
             ["PDF pages", ev["pages"]],
             ["Bullets", ev["bullets"]],
@@ -187,8 +267,17 @@ def _overflow_rows(key: str, per_jd: list[dict[str, Any]]) -> tuple[list[str], l
         )
     if key == "AC5":
         return (
-            ["JD", "Bullets checked", "Rephrased", "Reverted"],
-            [[e["jd"], e["bullets"], e["rephrased"], e["reverted"]] for e in per_jd],
+            ["JD", "Bullets checked", "Rephrased", "Reverted", "Flagged"],
+            [
+                [
+                    e["jd"],
+                    e.get("bullets", "-"),
+                    e.get("rephrased", "-"),
+                    e.get("reverted", "-"),
+                    e.get("flagged", "-"),
+                ]
+                for e in per_jd
+            ],
         )
     if key == "AC6":
         return (
@@ -234,7 +323,10 @@ def _overflow(overflow: acc.OverflowResult) -> list[str]:
     ]
     for key, check in overflow.checks.items():
         lines += ["", f"### {key} (max_pages={pages}) - {_overflow_status(key, check)}", ""]
-        headers, rows = _overflow_rows(key, check.evidence["per_jd"])
+        ok_jds, failed = _split_failed(check.evidence["per_jd"])
+        if failed:
+            lines += _failed_jds(failed) + [""]
+        headers, rows = _overflow_rows(key, ok_jds)
         lines += _table(headers, rows)
         if key == "AC6":
             stats = check.evidence["stats"]
@@ -257,6 +349,41 @@ def _overflow(overflow: acc.OverflowResult) -> list[str]:
     return lines
 
 
+def provider_line(result: acc.SuiteResult) -> str:
+    if result.llm_total is None:
+        return "- Provider: fake (offline, deterministic; no LLM API key)"
+    return f"- Provider: {result.provider}, model `{result.model}` (live; costs API calls)"
+
+
+def _llm_usage(result: acc.SuiteResult) -> list[str]:
+    """Calls, schema retries, errors and tokens of a live run (empty for the fake provider)."""
+    total = result.llm_total
+    if total is None:
+        return []
+    lines = ["", "## LLM usage (live run)", ""]
+    lines += _table(
+        ["JD", "Calls", "Failed", "Schema retries", "Input tokens", "Output tokens"],
+        [
+            [jd, u["calls"], u["failed"], u["retried"], u["input_tokens"], u["output_tokens"]]
+            for jd, u in result.llm_per_jd.items()
+        ]
+        + [
+            [
+                "**total (whole suite)**",
+                total["calls"],
+                total["failed"],
+                total["retried"],
+                total["input_tokens"],
+                total["output_tokens"],
+            ]
+        ],
+    )
+    lines += ["", "Per-JD rows cover JD analysis and main-profile tailoring only."]
+    if total["errors"]:
+        lines += ["", "LLM errors:", ""] + [f"- {e}" for e in total["errors"][:20]]
+    return lines
+
+
 def render(result: acc.SuiteResult, sha: str) -> str:
     passed = sum(c.ok for c in result.ac.values())
     lines = [
@@ -266,7 +393,7 @@ def render(result: acc.SuiteResult, sha: str) -> str:
         "",
         f"- Date: {datetime.now(UTC).strftime('%Y-%m-%d %H:%M UTC')}",
         f"- Commit: `{sha}`",
-        "- Provider: fake (offline, deterministic; no LLM API key)",
+        provider_line(result),
         "- Database: dedicated test database, all writes rolled back",
         f"- Corpus: {len(acc.jd_names())} job descriptions + 1 injection JD, "
         "synthetic one-page PDF and DOCX resume, plus a ~41-bullet overflow profile "
@@ -283,10 +410,11 @@ def render(result: acc.SuiteResult, sha: str) -> str:
         if check.failures:
             lines += ["", "Failures:", ""]
             lines += [f"- {f}" for f in check.failures]
+    lines += _llm_usage(result)
     for overflow in result.overflow:
         lines += _overflow(overflow)
     lines += ["", "## Not automatable / manual", ""]
-    lines += [f"- {item}" for item in MANUAL]
+    lines += [f"- {item}" for item in (MANUAL if result.llm_total is None else MANUAL_LIVE_ITEMS)]
     return "\n".join(lines) + "\n"
 
 
@@ -294,10 +422,11 @@ def main() -> int:
     cfg = Config(str(BACKEND_DIR / "alembic.ini"))
     cfg.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
     command.upgrade(cfg, "head")
-    with acc.acceptance_client() as client:
+    with acc.acceptance_client(acc.acceptance_provider_name()) as client:
         result = acc.run_suite(client)
-    OUTPUT.write_text(render(result, _git_sha()), encoding="utf-8")
-    print(f"wrote {OUTPUT}")
+    output = OUTPUT if result.llm_total is None else LIVE_OUTPUT
+    output.write_text(render(result, _git_sha()), encoding="utf-8")
+    print(f"wrote {output}")
     for key, check in result.ac.items():
         print(f"{key}: {_status(check)}")
     for overflow in result.overflow:

@@ -8,8 +8,8 @@ import pytest
 from pydantic import BaseModel
 
 from app.core.config import Settings
-from app.llm.anthropic_provider import AnthropicProvider
-from app.llm.base import LLMUnavailableError, Message
+from app.llm.anthropic_provider import THINKING_HEADROOM_TOKENS, AnthropicProvider
+from app.llm.base import LLMOutputError, LLMUnavailableError, Message
 from app.llm.fake import FakeProvider
 from app.llm.ollama_provider import OllamaProvider
 from app.llm.registry import get_provider
@@ -26,31 +26,112 @@ def test_anthropic_missing_sdk_raises_with_hint(monkeypatch: pytest.MonkeyPatch)
 
 
 class _StubMessages:
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        content: list[Any] | None = None,
+        stop_reason: str = "end_turn",
+    ) -> None:
         self.requests: list[dict[str, Any]] = []
+        self.content = content or [SimpleNamespace(type="text", text='{"answer": "42"}')]
+        self.stop_reason = stop_reason
 
     def create(self, **kwargs: Any) -> Any:
         self.requests.append(kwargs)
         return SimpleNamespace(
-            content=[SimpleNamespace(type="text", text='{"answer": "42"}')],
+            content=self.content,
+            stop_reason=self.stop_reason,
             usage=SimpleNamespace(input_tokens=11, output_tokens=7),
             model="claude-test",
         )
 
 
-def test_anthropic_builds_request_with_stub_client() -> None:
-    stub = _StubMessages()
-    provider = AnthropicProvider("claude-test", client=SimpleNamespace(messages=stub))
-    result = provider.complete_json(
+def _anthropic(stub: _StubMessages, model: str = "claude-test") -> AnthropicProvider:
+    return AnthropicProvider(model, client=SimpleNamespace(messages=stub))
+
+
+def _ask(provider: AnthropicProvider) -> Any:
+    return provider.complete_json(
         system="be brief", messages=[Message("user", "q")], schema=Out, max_tokens=50
     )
+
+
+def test_anthropic_builds_request_with_stub_client() -> None:
+    stub = _StubMessages()
+    result = _ask(_anthropic(stub))
     assert result.parsed.answer == "42"
     assert (result.usage.input_tokens, result.usage.output_tokens) == (11, 7)
     req = stub.requests[0]
-    assert req["model"] == "claude-test" and req["max_tokens"] == 50 and req["temperature"] == 0
+    assert req["model"] == "claude-test"
     assert req["system"][0]["text"].startswith("be brief")
     assert req["system"][0]["cache_control"] == {"type": "ephemeral"}
     assert req["messages"] == [{"role": "user", "content": "q"}]
+
+
+def test_anthropic_request_has_no_rejected_params_and_sets_effort() -> None:
+    stub = _StubMessages()
+    _ask(_anthropic(stub))
+    req = stub.requests[0]
+    for rejected in ("temperature", "top_p", "top_k", "thinking"):
+        assert rejected not in req
+    assert "budget_tokens" not in json.dumps(req)
+    assert req["output_config"] == {"effort": "low"}
+
+
+def test_anthropic_max_tokens_includes_thinking_headroom() -> None:
+    stub = _StubMessages()
+    _ask(_anthropic(stub))
+    assert stub.requests[0]["max_tokens"] == 50 + THINKING_HEADROOM_TOKENS
+
+
+def test_anthropic_default_model_is_current() -> None:
+    assert Settings().anthropic_model == "claude-haiku-5-5"
+
+
+def test_anthropic_skips_thinking_blocks() -> None:
+    stub = _StubMessages(
+        [
+            SimpleNamespace(type="thinking", thinking="hmm", signature="s"),
+            SimpleNamespace(type="text", text='{"answer": '),
+            SimpleNamespace(type="text", text='"ok"}'),
+        ]
+    )
+    assert _ask(_anthropic(stub)).parsed.answer == "ok"
+
+
+def test_anthropic_refusal_raises_unavailable_without_content() -> None:
+    stub = _StubMessages(
+        [SimpleNamespace(type="text", text="secret refusal text")], stop_reason="refusal"
+    )
+    with pytest.raises(LLMUnavailableError) as info:
+        _ask(_anthropic(stub))
+    assert "secret refusal text" not in str(info.value)
+
+
+def test_anthropic_max_tokens_stop_raises_output_error() -> None:
+    stub = _StubMessages([SimpleNamespace(type="text", text='{"answer": "tru')], "max_tokens")
+    with pytest.raises(LLMOutputError, match="max_tokens") as info:
+        _ask(_anthropic(stub))
+    assert "tru" not in str(info.value).replace("max_tokens", "")
+    assert len(stub.requests) == 1
+
+
+def test_anthropic_never_sends_trailing_assistant_turn() -> None:
+    provider = _anthropic(_StubMessages())
+    with pytest.raises(LLMUnavailableError, match="prefill"):
+        provider.complete_text(
+            system="s",
+            messages=[Message("user", "q"), Message("assistant", "{")],
+            schema=Out,
+            max_tokens=5,
+        )
+
+
+def test_anthropic_schema_retry_request_ends_with_user_turn() -> None:
+    stub = _StubMessages([SimpleNamespace(type="text", text="not json")])
+    with pytest.raises(LLMOutputError):
+        _ask(_anthropic(stub))
+    assert len(stub.requests) == 3
+    assert all(r["messages"][-1]["role"] == "user" for r in stub.requests)
 
 
 def test_anthropic_wraps_sdk_errors_without_leaking_message() -> None:

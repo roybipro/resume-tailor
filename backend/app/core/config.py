@@ -18,7 +18,7 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+psycopg://resume:resume@localhost:5434/resume_tailor"
     llm_provider: str = "fake"
-    anthropic_model: str = "claude-haiku-4-5"
+    anthropic_model: str = "claude-haiku-5-5"
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "llama3.1"
     fernet_key: str | None = None

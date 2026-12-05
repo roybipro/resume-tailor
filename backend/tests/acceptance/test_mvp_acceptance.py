@@ -20,7 +20,7 @@ PAGE_BUDGETS: list[Literal[1, 2]] = [1, 2]
 
 @pytest.fixture
 def client(db_client: TestClient) -> TestClient:
-    return acc.configure(db_client)
+    return acc.configure(db_client, "fake")
 
 
 @pytest.fixture

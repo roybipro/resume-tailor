@@ -5,7 +5,23 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from app.llm.base import JSONProvider, LLMUnavailableError, Message, RawCompletion, Usage
+from app.llm.base import (
+    JSONProvider,
+    LLMOutputError,
+    LLMUnavailableError,
+    Message,
+    RawCompletion,
+    Usage,
+)
+
+# Current Claude models think adaptively by default and those tokens count against
+# ``max_tokens``, so the caller's budget gets this fixed headroom on top. Consequently the
+# caller's ``max_tokens`` is NOT a hard cap on output: up to this many extra tokens may be spent
+# (mostly on thinking). Thinking is neither
+# configured nor disabled (Opus 5.5 rejects ``{"type": "disabled"}``); spend is steered with
+# ``output_config.effort`` instead.
+THINKING_HEADROOM_TOKENS = 8000
+EFFORT = "low"
 
 INSTALL_HINT = (
     "The 'anthropic' package is not installed. Install it with: uv sync --extra anthropic"
@@ -15,7 +31,7 @@ INSTALL_HINT = (
 class AnthropicProvider(JSONProvider):
     name = "anthropic"
 
-    def __init__(self, model: str, *, client: Any | None = None, timeout: float = 60.0) -> None:
+    def __init__(self, model: str, *, client: Any | None = None, timeout: float = 120.0) -> None:
         self.model = model
         if client is None:
             try:
@@ -35,12 +51,18 @@ class AnthropicProvider(JSONProvider):
     def build_request(
         self, *, system: str, messages: list[Message], max_tokens: int, temperature: float
     ) -> dict[str, Any]:
+        # ``temperature`` stays in the interface (ollama/fake use it) but is never sent: the
+        # current API version returns 400 for temperature/top_p/top_k on every model.
+        del temperature
+        if messages and messages[-1].role == "assistant":
+            raise LLMUnavailableError("Anthropic models reject assistant prefill (last turn)")
         return {
             "model": self.model,
-            "max_tokens": max_tokens,
-            "temperature": temperature,
+            "max_tokens": max_tokens + THINKING_HEADROOM_TOKENS,
+            "output_config": {"effort": EFFORT},
             # Cache the (static, long) system prompt across calls.
             "system": [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
+            # Assistant prefill is rejected by these models: a request must end with a user turn.
             "messages": [{"role": m.role, "content": m.content} for m in messages],
         }
 
@@ -63,8 +85,17 @@ class AnthropicProvider(JSONProvider):
             # Only the exception type: messages could echo request content.
             raise LLMUnavailableError(f"Anthropic request failed ({type(exc).__name__})") from exc
         latency_ms = int((time.perf_counter() - started) * 1000)
+        stop_reason = getattr(response, "stop_reason", None)
+        if stop_reason == "refusal":
+            # HTTP 200 but the model declined; never echo content.
+            raise LLMUnavailableError("Anthropic model declined the request (stop_reason=refusal)")
+        if stop_reason == "max_tokens":
+            raise LLMOutputError(
+                "Anthropic reply was cut off at max_tokens before the JSON was complete"
+            )
+        # Skip ``thinking`` (and any other non-text) blocks.
         text = "".join(
-            block.text for block in response.content if getattr(block, "type", "text") == "text"
+            block.text for block in response.content if getattr(block, "type", None) == "text"
         )
         usage = Usage(
             int(getattr(response.usage, "input_tokens", 0) or 0),
