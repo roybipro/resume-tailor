@@ -18,8 +18,7 @@ Source of truth for *what* to build: [PRD.md](PRD.md). This file covers *how*: a
   - In 10 of the 11 ties, the remaining must-haves are not in the master profile at all (years of experience, degrees, soft skills, tools the candidate lacks). The other tie, devops, is 100% for both resumes.
   - Remaining options: broaden the eval master profile or the JDs (eval data), or change the grounding policy so tailored resumes may list tag-backed skills. That policy option is the owner's call, and the measurement already counts tags, so it would not move this metric.
 - **Owner actions:**
-  - Close draft PRs #32 and #33 (made on the old history). #43 supersedes #33's ideas, and #35 covers #32's scope.
-  - Close #17 if no longer wanted.
+  - Close PRs #32 and #33 (#33 is a draft; both were made on the old history). #43 supersedes #33's ideas, and #35 covers #32's scope.
   - Run the first live acceptance with a key: `cd backend && ANTHROPIC_API_KEY=... RT_ACCEPTANCE_PROVIDER=anthropic uv run --extra anthropic python scripts/acceptance_report.py` writes `docs/ACCEPTANCE_LIVE.md`. Then run `uv run --extra anthropic pytest -m live`.
 - **Known follow-ups:**
   - The real NLI model and real-LLM runs are unverified (no model downloads or API key in the build environment). The 8000-token thinking headroom and effort `low` are untuned.
