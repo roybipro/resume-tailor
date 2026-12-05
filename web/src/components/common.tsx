@@ -1,9 +1,17 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 
 /** Error text announced to assistive tech as soon as it appears. */
-export function ErrorAlert({ children, id }: { children: ReactNode; id?: string }) {
+export function ErrorAlert({
+  children,
+  id,
+  alertRef,
+}: {
+  children: ReactNode;
+  id?: string;
+  alertRef?: Ref<HTMLDivElement>;
+}) {
   return (
-    <div id={id} role="alert" className="alert alert-error">
+    <div id={id} ref={alertRef} tabIndex={alertRef ? -1 : undefined} role="alert" className="alert alert-error">
       <span aria-hidden="true">✖ </span>
       {children}
     </div>

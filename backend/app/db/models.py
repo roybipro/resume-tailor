@@ -173,7 +173,7 @@ class Application(Base):
     tailored_resume_id: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("tailored_resumes.id", ondelete="SET NULL"), nullable=True
     )
-    status: Mapped[str] = mapped_column(String(30), nullable=False, default="saved")
+    status: Mapped[str] = mapped_column(String(30), nullable=False, default="draft")
     applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
     created_at: Mapped[datetime] = _created_at()

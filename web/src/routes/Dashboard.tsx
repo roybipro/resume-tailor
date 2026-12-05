@@ -115,7 +115,7 @@ export default function Dashboard() {
             <ul className="plain-list">
               {apps.slice(0, 5).map((a) => (
                 <li key={a.id}>
-                  <Link to={`/applications/${a.id}`}>
+                  <Link to={`/applications/${encodeURIComponent(a.id)}`}>
                     {a.job_title || "Untitled role"}
                     {a.job_company ? ` at ${a.job_company}` : ""}
                   </Link>{" "}
