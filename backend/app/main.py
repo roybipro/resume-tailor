@@ -6,6 +6,7 @@ from app.api.jobs import router as jobs_router
 from app.api.match import router as match_router
 from app.api.profiles import router as profiles_router
 from app.api.render import router as render_router
+from app.api.review import router as review_router
 from app.api.tailor import router as tailor_router
 from app.api.uploads import PARSE_PATH, too_large_detail
 from app.api.uploads import router as uploads_router
@@ -41,6 +42,7 @@ def create_app() -> FastAPI:
     application.include_router(profiles_router)
     application.include_router(render_router)
     application.include_router(tailor_router)
+    application.include_router(review_router)
     application.include_router(verify_router)
     application.include_router(match_router)
 

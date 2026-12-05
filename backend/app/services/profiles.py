@@ -20,6 +20,7 @@ from app.db.models import (
     LlmRun,
     Profile,
     ProfileVersion,
+    TailoredDecision,
     TailoredResume,
     Upload,
 )
@@ -255,7 +256,7 @@ def delete_all_user_data(db: Session, user_id: str = LOCAL_USER_ID) -> None:
     Stored upload files are not touched here: the caller must call ``storage.delete_all()``
     only after the transaction commits, so a failed commit never loses files.
     """
-    for model in (Application, TailoredResume, LlmRun, Job, Profile, Upload):
+    for model in (Application, TailoredDecision, TailoredResume, LlmRun, Job, Profile, Upload):
         db.execute(delete(model).where(model.user_id == user_id))
     db.flush()
     db.expire_all()
