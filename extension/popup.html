@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Resume Tailor</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Resume Tailor</h1>
+      <div id="status" role="status" aria-live="polite">Reading this page…</div>
+      <div id="error" role="alert" hidden></div>
+      <section id="result" hidden aria-labelledby="preview-label">
+        <p id="source"></p>
+        <p id="count"></p>
+        <h2 id="preview-label">Preview</h2>
+        <pre id="preview" tabindex="0" aria-labelledby="preview-label"></pre>
+      </section>
+      <div class="actions">
+        <button id="send" type="button" disabled>Send this job to Resume Tailor</button>
+        <a id="open-options" href="options.html" target="_blank">Settings</a>
+      </div>
+    </main>
+    <script type="module" src="/src/popup.ts"></script>
+  </body>
+</html>
