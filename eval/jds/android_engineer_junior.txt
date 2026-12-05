@@ -1,0 +1,33 @@
+Junior Android Engineer
+
+Company: Pebblecrest Mobile
+
+About us
+Pebblecrest Mobile makes a habit-tracking app used by over a million people. We are a friendly team of mobile engineers and designers, and we ship to the Play Store every two weeks.
+
+Your role
+- Build new screens and features in our Android app
+- Fix bugs and improve crash-free session rates
+- Write unit and UI tests for the features you ship
+- Work with designers in Figma to match specs closely
+- Take part in code reviews and sprint planning
+
+Requirements
+- 1 year of experience with Android development, internships welcome
+- Proficiency in Kotlin
+- Understanding of Android app architecture and lifecycle
+- Experience consuming REST APIs
+- Familiarity with Git and Agile workflows
+
+Nice to have
+- Experience with Firebase for analytics or push notifications
+- Some Java background
+- A published app, even a personal project
+
+Benefits
+- Health, dental and vision coverage from day one
+- 25 days paid time off plus a learning stipend
+- Hybrid schedule with a home-office allowance
+
+Equal opportunity
+We are an equal opportunity employer. We welcome applicants of every background and do not discriminate on the basis of race, gender, age, disability, religion or any other protected status.

@@ -1,0 +1,33 @@
+Analytics Engineer
+
+Company: Marlowe & Finch Retail Group
+
+About the team
+Marlowe & Finch is an online home-goods retailer. The analytics engineering team builds the trusted data models that finance, marketing and merchandising use every day.
+
+What you will do
+- Model raw event and order data into clean, documented marts using dbt
+- Write and review SQL transformations in Snowflake
+- Add tests and freshness checks so dashboards stay trustworthy
+- Partner with analysts to build Looker explores and Tableau reports
+- Define metrics consistently across teams
+
+Requirements
+- Advanced SQL skills
+- Hands-on experience with dbt
+- Experience with a cloud data warehouse such as Snowflake or BigQuery
+- Good understanding of dimensional modeling
+- Familiarity with Git workflows
+
+Nice to have
+- Python scripting for data tasks
+- Experience with Apache Airflow
+- Interest in A/B testing and experimentation metrics
+
+Benefits
+- Health, dental and vision coverage from day one
+- 25 days paid time off plus a learning stipend
+- Hybrid schedule with a home-office allowance
+
+Equal opportunity
+We are an equal opportunity employer. We welcome applicants of every background and do not discriminate on the basis of race, gender, age, disability, religion or any other protected status.

@@ -50,6 +50,7 @@ Or use `make db-up`, `make backend-dev`, `make web-dev`, `make test`, `make lint
 - [Build plan & architecture](docs/PLAN.md)
 - [Agent log](docs/AGENT_LOG.md)
 - [MVP acceptance results](docs/ACCEPTANCE.md) (regenerate with `cd backend && uv run python scripts/acceptance_report.py`)
+- [Evaluation vs PRD success metrics](docs/EVAL.md) (regenerate with `make eval`; see [eval/README.md](eval/README.md) for real-LLM runs)
 
 ## License
 

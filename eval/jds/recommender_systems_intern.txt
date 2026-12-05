@@ -1,0 +1,32 @@
+Machine Learning Intern, Recommendations
+
+Company: Copperline Media
+
+About us
+Copperline Media runs a streaming platform for independent films. Our recommendations team personalizes the home page and email digests for millions of viewers. This summer internship is hands-on: interns ship an experiment to real users.
+
+Responsibilities
+- Train and evaluate candidate ranking models offline
+- Build feature pipelines over viewing logs with PySpark
+- Analyze online A/B tests with senior data scientists
+- Present results and next steps to the team at the end of the internship
+
+Requirements
+- Currently pursuing a BS, MS or PhD in computer science, statistics or related field
+- Proficiency in Python
+- Coursework or projects in machine learning
+- Experience with pandas and NumPy
+- Working knowledge of SQL
+
+Preferred qualifications
+- Experience with PyTorch or TensorFlow
+- Familiarity with A/B testing
+- Experience with Apache Spark
+
+Benefits
+- Health, dental and vision coverage from day one
+- 25 days paid time off plus a learning stipend
+- Hybrid schedule with a home-office allowance
+
+Equal opportunity
+We are an equal opportunity employer. We welcome applicants of every background and do not discriminate on the basis of race, gender, age, disability, religion or any other protected status.

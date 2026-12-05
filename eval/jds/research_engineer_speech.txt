@@ -1,0 +1,33 @@
+Research Engineer, Speech Recognition
+
+Company: Larkspur Voice Systems
+
+About the team
+Larkspur Voice Systems develops on-device speech recognition for in-car assistants. The research engineering group sits between our scientists and production, turning papers into fast, reliable training code. You will help train and evaluate acoustic and language models across many languages.
+
+Responsibilities
+- Implement and reproduce speech model architectures from recent papers
+- Maintain distributed training pipelines and data loaders for large audio corpora
+- Run ablations and report word error rate across languages and noise conditions
+- Optimize models for low-latency inference on embedded targets
+- Write clear internal reports on experiments
+
+Requirements
+- MS or BS with strong research track record in machine learning or speech
+- Fluent in Python and PyTorch
+- Solid understanding of deep learning for sequence modeling
+- Experience with NumPy and SciPy for signal processing
+- Comfort working on Linux compute clusters
+
+Preferred qualifications
+- Experience exporting models to ONNX
+- Knowledge of C++ for inference code
+- Publications at speech or ML venues
+
+Benefits
+- Health, dental and vision coverage from day one
+- 25 days paid time off plus a learning stipend
+- Hybrid schedule with a home-office allowance
+
+Equal opportunity
+We are an equal opportunity employer. We welcome applicants of every background and do not discriminate on the basis of race, gender, age, disability, religion or any other protected status.

@@ -1,4 +1,4 @@
-.PHONY: db-up backend-dev web-dev test lint
+.PHONY: db-up backend-dev web-dev test lint eval
 
 db-up:
 	docker compose up -d db
@@ -16,3 +16,6 @@ test:
 lint:
 	cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy app
 	cd web && npm run lint && npm run typecheck
+
+eval:
+	cd backend && uv run python scripts/eval_report.py

@@ -1,0 +1,33 @@
+Junior Application Security Engineer
+
+Company: Ravenhill Secure
+
+About us
+Ravenhill Secure provides identity and payments infrastructure for fintech startups. Our security team reviews designs, tests code and helps engineers fix issues before attackers find them.
+
+Responsibilities
+- Perform threat modeling and security reviews of new services
+- Triage findings from static analysis and dependency scanners
+- Support penetration tests and help developers remediate vulnerabilities
+- Improve secure defaults in our shared libraries
+- Write short guidance for engineers on common web risks
+
+What we're looking for
+- Understanding of the OWASP Top 10 and common web vulnerabilities
+- Knowledge of OAuth and modern authentication flows
+- Ability to read and write Python or Go
+- Comfort with Linux command line and Git
+- Curiosity and clear written communication
+
+Bonus points
+- Experience with Burp Suite or similar tools
+- Knowledge of AWS IAM
+- Capture-the-flag experience
+
+Benefits
+- Health, dental and vision coverage from day one
+- 25 days paid time off plus a learning stipend
+- Hybrid schedule with a home-office allowance
+
+Equal opportunity
+We are an equal opportunity employer. We welcome applicants of every background and do not discriminate on the basis of race, gender, age, disability, religion or any other protected status.

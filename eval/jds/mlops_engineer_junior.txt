@@ -1,0 +1,33 @@
+Junior MLOps Engineer
+
+Company: Quillfeather Analytics
+
+About us
+Quillfeather Analytics builds demand-forecasting software for regional grocery chains. Our small ML platform team helps data scientists move models from notebooks into reliable, monitored services. We value clear documentation and calm on-call rotations.
+
+What you'll do
+- Package training and inference code into Docker images and ship them through CI/CD
+- Track experiments and register model versions with MLflow
+- Maintain scheduled retraining workflows in Apache Airflow
+- Add monitoring for data drift and prediction latency
+- Pair with data scientists to turn exploratory code into tested Python modules
+
+What you bring
+- Degree in computer science or equivalent project experience
+- Solid Python skills and comfort reading other people's code
+- Working knowledge of Docker and Git
+- Familiarity with MLOps practices such as model versioning and reproducible training
+- Experience with MLflow or a similar experiment tracker
+
+Nice to have
+- Exposure to Kubernetes or Helm
+- Experience with AWS or GCP
+- Contributions to open-source ML tooling
+
+Benefits
+- Health, dental and vision coverage from day one
+- 25 days paid time off plus a learning stipend
+- Hybrid schedule with a home-office allowance
+
+Equal opportunity
+We are an equal opportunity employer. We welcome applicants of every background and do not discriminate on the basis of race, gender, age, disability, religion or any other protected status.

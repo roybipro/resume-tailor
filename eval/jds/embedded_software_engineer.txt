@@ -1,0 +1,34 @@
+Embedded Software Engineer
+
+Company: Talonridge Devices
+
+About the role
+Talonridge Devices designs battery-powered environmental sensors. Our firmware team writes the code that runs on small microcontrollers in the field for years at a time, so correctness and power efficiency matter.
+
+Responsibilities
+- Write and debug firmware for ARM Cortex-M microcontrollers
+- Implement drivers for sensors over I2C, SPI and UART
+- Reduce power consumption and memory footprint
+- Bring up new boards together with hardware engineers
+- Create automated tests and hardware-in-the-loop checks
+
+Requirements
+- BS in computer engineering, electrical engineering or related field
+- Strong C programming skills
+- Experience with C++ in resource-constrained environments
+- Ability to read schematics and use oscilloscopes or logic analyzers
+- Experience with Git and CI/CD for firmware builds
+- Working knowledge of Linux for tooling and cross-compilation
+
+Nice to have
+- Experience with an RTOS such as FreeRTOS or Zephyr
+- Python for test automation
+- Experience with Bluetooth Low Energy
+
+Benefits
+- Health, dental and vision coverage from day one
+- 25 days paid time off plus a learning stipend
+- Hybrid schedule with a home-office allowance
+
+Equal opportunity
+We are an equal opportunity employer. We welcome applicants of every background and do not discriminate on the basis of race, gender, age, disability, religion or any other protected status.
