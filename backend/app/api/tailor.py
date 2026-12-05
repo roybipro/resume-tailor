@@ -15,6 +15,7 @@ from app.core.telemetry import InMemoryRunRecorder, RunRecorder
 from app.db.models import TailoredResume as TailoredResumeRow
 from app.db.session import get_db
 from app.llm.base import LLMProvider
+from app.render.docx import DOCX_MEDIA_TYPE, render_docx
 from app.render.typst import make_page_counter, typst_available
 from app.schemas.common import RequiredId, StrictModel
 from app.schemas.tailored import TailoredResume
@@ -36,6 +37,8 @@ class TailorRequest(StrictModel):
     profile_id: RequiredId
     job_id: RequiredId
     max_pages: Literal[1, 2] = 1
+    template: Literal["classic", "modern", "compact"] = "classic"
+    """Template used to count pages for the page budget; not stored (pick it again on export)."""
 
 
 class DroppedOut(BaseModel):
@@ -79,9 +82,10 @@ class TailoredOut(TailoredSummaryOut):
     """The stored tailoring report; ``None`` for resumes stored before reports were kept."""
 
 
-def page_counter_dep() -> PageCounter | None:
-    """Count pages with the real Typst renderer; fall back to the line estimate without Typst."""
-    return make_page_counter() if typst_available() else None
+def page_counter_dep(body: TailorRequest) -> PageCounter | None:
+    """Count pages with the real Typst renderer, using the template the user picked; fall back
+    to the line estimate without Typst."""
+    return make_page_counter(body.template) if typst_available() else None
 
 
 def reranker_dep() -> DenseReranker | None:
@@ -189,6 +193,26 @@ def get_tailored(tailored_id: str, db: Db) -> TailoredOut:
         **_summary(row).model_dump(),
         resume=service.stored_resume(row),
         report=_stored_report(row),
+    )
+
+
+@router.get(
+    "/tailored/{tailored_id}/docx",
+    response_class=Response,
+    responses={200: {"content": {DOCX_MEDIA_TYPE: {}}}},
+)
+def export_tailored_docx(tailored_id: str, db: Db, paper: PaperQuery = "us-letter") -> Response:
+    """Export a stored tailored resume as an ATS-friendly DOCX (FR-12), from the same
+    exportable view as the PDF so flagged or rejected text never leaks."""
+    try:
+        row = service.get_tailored(db, tailored_id)
+    except service.TailoredNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Tailored resume not found.") from exc
+    data = render_docx(decisions_service.exportable_resume(db, row), paper=paper)
+    return Response(
+        data,
+        media_type=DOCX_MEDIA_TYPE,
+        headers={"Content-Disposition": f'attachment; filename="resume-{tailored_id[:8]}.docx"'},
     )
 
 
