@@ -5,11 +5,12 @@ from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.jobs import provider_dep, rate_limit_dep, recorder_dep
 from app.api.render import PaperQuery, TemplateQuery, render_or_http_error
+from app.core.config import get_settings
 from app.core.telemetry import InMemoryRunRecorder, RunRecorder
 from app.db.models import TailoredResume as TailoredResumeRow
 from app.db.session import get_db
@@ -22,6 +23,8 @@ from app.services.profiles import ProfileNotFoundError, VersionNotFoundError
 from app.tailor.budget import PageCounter
 from app.tailor.engine import DropKind, TailorInvariantError, TailorReport
 from app.tailor.retrieval import DenseReranker, get_dense_reranker
+from app.verify.policy import VerificationReport, export_view
+from app.verify.verifier import Verifier
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["tailor"])
@@ -41,14 +44,19 @@ class DroppedOut(BaseModel):
 
 
 class ReportOut(BaseModel):
-    """What the engine did. ``reverted`` bullets failed grounding and show the original text."""
+    """What the engine did. ``reverted`` bullets failed verification and show the original
+    text; ``flagged`` bullets (``flag`` policy) keep unverified text that is never exported
+    unless accepted. ``verification`` holds the verifier's counts, method and failures."""
 
     status: Literal["ok", "fallback"]
     dropped: list[DroppedOut]
     reverted: list[str]
     rephrased: list[str]
     unchanged: list[str]
+    flagged: list[str] = Field(default_factory=list)
     summary_source: Literal["llm", "profile", "none"]
+    summary_flags: list[str] = Field(default_factory=list)
+    verification: VerificationReport | None = None
 
 
 class TailorResponse(BaseModel):
@@ -66,6 +74,8 @@ class TailoredSummaryOut(BaseModel):
 
 class TailoredOut(TailoredSummaryOut):
     resume: TailoredResume
+    report: ReportOut | None = None
+    """The stored tailoring report; ``None`` for resumes stored before reports were kept."""
 
 
 def page_counter_dep() -> PageCounter | None:
@@ -78,15 +88,18 @@ def reranker_dep() -> DenseReranker | None:
     return get_dense_reranker()
 
 
+def verifier_dep() -> Verifier:
+    """NLI cross-encoder only when ``sentence-transformers`` and a locally cached model exist;
+    otherwise the deterministic lexical verifier."""
+    return Verifier.from_settings()
+
+
 def _report(status: Literal["ok", "fallback"], report: TailorReport) -> ReportOut:
-    return ReportOut(
-        status=status,
-        dropped=[DroppedOut(id=d.id, kind=d.kind, reason=d.reason) for d in report.dropped],
-        reverted=report.reverted,
-        rephrased=report.rephrased,
-        unchanged=report.unchanged,
-        summary_source=report.summary_source,
-    )
+    return ReportOut.model_validate(report.to_json(status))
+
+
+def _stored_report(row: TailoredResumeRow) -> ReportOut | None:
+    return ReportOut.model_validate(row.report) if row.report else None
 
 
 def _summary(row: TailoredResumeRow) -> TailoredSummaryOut:
@@ -115,6 +128,7 @@ def tailor(
     recorder: Annotated[RunRecorder, Depends(recorder_dep)],
     page_counter: Annotated[PageCounter | None, Depends(page_counter_dep)],
     reranker: Annotated[DenseReranker | None, Depends(reranker_dep)],
+    verifier: Annotated[Verifier, Depends(verifier_dep)],
     db: Db,
 ) -> TailorResponse:
     # Runs are buffered and written after the tailored row commits (the DB recorder commits).
@@ -129,6 +143,8 @@ def tailor(
             recorder=buffer,
             page_counter=page_counter,
             reranker=reranker,
+            verifier=verifier,
+            policy=get_settings().verifier_mode,
         )
     except (ProfileNotFoundError, VersionNotFoundError) as exc:
         raise HTTPException(status_code=404, detail="Profile not found.") from exc
@@ -168,7 +184,11 @@ def get_tailored(tailored_id: str, db: Db) -> TailoredOut:
         row = service.get_tailored(db, tailored_id)
     except service.TailoredNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Tailored resume not found.") from exc
-    return TailoredOut(**_summary(row).model_dump(), resume=service.stored_resume(row))
+    return TailoredOut(
+        **_summary(row).model_dump(),
+        resume=service.stored_resume(row),
+        report=_stored_report(row),
+    )
 
 
 @router.get(
@@ -182,12 +202,15 @@ def export_tailored_pdf(
     template: TemplateQuery = "classic",
     paper: PaperQuery = "us-letter",
 ) -> Response:
-    """Render a stored tailored resume to PDF (FR-7)."""
+    """Render a stored tailored resume to PDF (FR-7).
+
+    Rendered from :func:`app.verify.policy.export_view`: a flagged bullet or summary is shown
+    with its original text unless the user accepted it (NFR Accuracy)."""
     try:
         row = service.get_tailored(db, tailored_id)
     except service.TailoredNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Tailored resume not found.") from exc
-    pdf = render_or_http_error(service.stored_resume(row), template, paper)
+    pdf = render_or_http_error(export_view(service.stored_resume(row)), template, paper)
     return Response(
         pdf,
         media_type="application/pdf",

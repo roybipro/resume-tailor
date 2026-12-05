@@ -23,8 +23,9 @@ class RunRecord:
     status: RunStatus = "ok"
     error: str | None = None  # exception class name only
     job_id: str | None = None
-    verifier_result: dict[str, int] | None = None
-    """Verifier counts, e.g. ``{"rephrased": 3, "reverted": 1, ...}`` (tailoring)."""
+    verifier_result: dict[str, int | str] | None = None
+    """Verifier counts plus the entailment method and policy, e.g. ``{"rephrased": 3,
+    "reverted": 1, "verified": 4, "method": "lexical", "policy": "revert", ...}``."""
 
 
 class RunRecorder(Protocol):

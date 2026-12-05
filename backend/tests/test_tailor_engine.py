@@ -84,7 +84,12 @@ def test_fake_tailoring_is_grounded(sample_profile: MasterProfile, jd: str) -> N
     assert record.prompt_version == TAILOR_PROMPT_VERSION
     assert record.provider == "fake" and record.model == "fake-1"
     assert record.input_tokens > 0 and record.output_tokens > 0
-    assert record.verifier_result == result.report.counts()
+    assert record.verifier_result == result.report.verifier_result()
+    assert record.verifier_result["method"] == "lexical"
+    assert record.verifier_result["policy"] == "revert"
+    # The verifier runs before the page budget, so it may have checked more than is shown.
+    assert int(record.verifier_result["verified"]) >= len(result.report.rephrased)
+    assert record.verifier_result["verified_reverted"] == 0
 
 
 def test_sections_keep_education_and_experience(sample_profile: MasterProfile) -> None:

@@ -21,7 +21,7 @@ is extractive and can never combine or inflate claims.
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 
 from app.grounding.check import check_text_grounded
 from app.grounding.facts import unsupported_numbers
@@ -83,13 +83,15 @@ other meaning-changing words are deliberately absent)."""
 
 NUMBER_WORDS: frozenset[str] = frozenset(
     {
-        "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+        "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
         "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen",
         "eighteen", "nineteen", "twenty", "thirty", "forty", "fifty", "sixty", "seventy",
         "eighty", "ninety", "hundred", "thousand", "million", "billion", "dozen", "percent",
     }
 )  # fmt: skip
-"""Free here because number grounding (:func:`unsupported_numbers`) checks them."""
+"""Free here because number grounding (:func:`unsupported_numbers`) checks them. ``zero`` is
+deliberately absent: it is not a grounded number but a limiting cue ("with zero errors"), so it
+must come from the source (see :mod:`app.verify.relations`)."""
 
 _TOKEN = re.compile(r"[A-Za-z0-9]+")
 _NUMERIC = re.compile(r"\d+[a-z]{0,2}")
@@ -150,6 +152,16 @@ def _justified(word: str, source_forms: set[str]) -> bool:
     return any(forms & group and group & source_forms for group in _SYNONYM_FORMS)
 
 
+def word_forms(words: Iterable[str]) -> set[str]:
+    """Every inflection-stripped form of ``words`` (for :func:`same_word_or_synonym`)."""
+    return {f for word in words for f in _forms(word.casefold())}
+
+
+def same_word_or_synonym(word: str, forms: set[str]) -> bool:
+    """True if ``word`` is one of ``forms`` up to inflection or the closed synonym table."""
+    return _justified(word, forms)
+
+
 def rephrase_problems(
     text: str, source: str, vocab: SkillVocab, *, keep_numbers: bool = True
 ) -> list[str]:
@@ -166,6 +178,23 @@ def rephrase_problems(
             f"number '{token}' from the source is missing"
             for token in unsupported_numbers(source, [text], vocab)
         ]
+    scope, new = unjustified_words(text, source, vocab)
+    problems += [f"scope word '{w}' is not in the source" for w in scope]
+    problems += [f"word '{w}' is not in the source" for w in new]
+    return problems
+
+
+def content_words(text: str, vocab: SkillVocab) -> list[str]:
+    """Claim-bearing words of ``text``: skill mentions, function words and numbers removed."""
+    return _content_words(text, vocab)
+
+
+def unjustified_words(text: str, source: str, vocab: SkillVocab) -> tuple[list[str], list[str]]:
+    """``(scope_words, other_words)`` of ``text`` that ``source`` does not justify.
+
+    A word is justified by the same word in the source (up to inflection) or by a source word
+    of the same closed synonym group. Each list keeps first-seen order without duplicates.
+    """
     source_forms = _source_forms(source)
     scope: list[str] = []
     new: list[str] = []
@@ -175,9 +204,7 @@ def rephrase_problems(
         target = scope if _forms(word.casefold()) & _SCOPE_FORMS else new
         if word.casefold() not in {w.casefold() for w in target}:
             target.append(word)
-    problems += [f"scope word '{w}' is not in the source" for w in scope]
-    problems += [f"word '{w}' is not in the source" for w in new]
-    return problems
+    return scope, new
 
 
 def split_sentences(text: str) -> list[str]:

@@ -22,6 +22,8 @@ from app.services.profiles import get_current
 from app.tailor.budget import PageBudget, PageCounter
 from app.tailor.engine import TailorResult, tailor_resume
 from app.tailor.retrieval import DenseReranker
+from app.verify.policy import VerificationPolicy
+from app.verify.verifier import Verifier
 
 
 class JobNotFoundError(Exception):
@@ -59,6 +61,8 @@ def tailor_for_job(
     recorder: RunRecorder,
     page_counter: PageCounter | None = None,
     reranker: DenseReranker | None = None,
+    verifier: Verifier | None = None,
+    policy: VerificationPolicy = "revert",
 ) -> TailoringOutcome:
     """Tailor the CURRENT version of ``profile_id`` to ``job_id`` and store the result.
 
@@ -81,12 +85,16 @@ def tailor_for_job(
         job_id=job.id,
         page_counter=page_counter,
         reranker=reranker,
+        verifier=verifier,
+        policy=policy,
     )
     row = TailoredResumeRow(
         user_id=LOCAL_USER_ID,
         job_id=job.id,
         profile_version_id=version.id,
         data=result.resume.model_dump(mode="json"),
+        # Written on INSERT: the row (report included) is immutable afterwards.
+        report=result.report.to_json(result.status),
         # Explicit (not the server's transaction time) so rows made in one transaction still
         # list newest first.
         created_at=datetime.now(UTC),
