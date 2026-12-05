@@ -238,6 +238,158 @@ def test_negation_is_compared_with_the_aligned_source_sentence() -> None:
     assert negation_problems("Missed a release deadline.", sources)
 
 
+# --- (d2) subject binding, limiting cues, contribution scope, qualifiers (review findings) ---
+
+
+def relation_problems(candidate: str, source: str) -> list[str]:
+    result = verdict(candidate, source, keep_numbers=True)
+    assert not result.ok
+    assert "relations" in result.failed()
+    return [p for p in result.problems if p.startswith("relations: ")]
+
+
+@pytest.mark.parametrize(
+    ("source", "candidate"),
+    [
+        ("Cut latency 40%, improved uptime 10%", "Cut uptime 40%, improved latency 10%"),
+        ("Improved revenue 10%; reduced cost 20%", "Improved cost 10%; reduced revenue 20%"),
+        ("Improved A by 40% and B by 10%", "Improved A by 10% and B by 40%"),
+        ("Improved A by 40% and B by 10%", "Improved B by 40% and A by 10%"),
+        (
+            "Reduced latency by 40% in A and 10% in B",
+            "Reduced latency by 10% in A and 40% in B",
+        ),
+        ("Mentored 3 interns and 5 engineers", "Mentored 5 interns and 3 engineers"),
+    ],
+)
+def test_swapped_number_subjects_fail(source: str, candidate: str) -> None:
+    problems = relation_problems(candidate, source)
+    assert any("swapped subjects" in p for p in problems)
+
+
+@pytest.mark.parametrize(
+    ("source", "candidate"),
+    [
+        # Clauses reordered with their numbers: every binding is preserved.
+        ("Improved A by 40% and B by 10%", "Improved B by 10% and A by 40%"),
+        ("Cut latency 40%, improved uptime 10%", "Improved uptime 10%, cut latency 40%"),
+        (LATENCY, "Increased throughput 2x and reduced p95 API latency by 40% with Redis caching"),
+        ("Increased conversion from 52% to 85%", "Increased conversion to 85%, up from 52%"),
+        # A verb synonym bound to another number elsewhere is not a subject swap.
+        (
+            "Built X with 5 nodes, developed Y with 3 nodes",
+            "Developed X with 5 nodes, developed Y with 3 nodes",
+        ),
+    ],
+)
+def test_preserved_number_subjects_pass(source: str, candidate: str) -> None:
+    assert verdict(candidate, source, keep_numbers=True).ok
+
+
+def test_number_binding_heuristic() -> None:
+    uses = {u.token: u for u in number_uses("Cut latency by 40% in API and 10% for jobs today")}
+    assert uses["40%"].binding == {"latency", "api"}
+    assert uses["10%"].binding == {"jobs", "today"}
+    # Direction, function and number words never bind; the noun after a count does.
+    assert number_uses("Mentored 3 interns")[0].binding == {"mentored", "interns"}
+
+
+def test_by_amount_may_not_replace_an_end_value() -> None:
+    problems = relation_problems(
+        "Increased conversion by 85% from 52%", "Increased conversion from 52% to 85%"
+    )
+    assert any("'to' value in the source but a 'by' value" in p for p in problems)
+    # A source number with no role may be written as "by X".
+    assert number_relation_problems("Cut latency by 40%", ["40% latency cut"]) == []
+
+
+@pytest.mark.parametrize(
+    ("source", "candidate", "cue"),
+    [
+        ("Built pipeline; failed to scale", "Built pipeline; scale", "failed to"),
+        ("Built pipeline; unable to scale", "Built pipeline; scale", "unable to"),
+        ("Built pipeline; few jobs failed", "Built pipeline; jobs failed", "few"),
+        ("Built pipeline; rarely failed", "Built pipeline; failed", "rarely"),
+        ("Built pipeline; barely worked", "Built pipeline; worked", "barely"),
+        ("Built pipeline; hardly worked", "Built pipeline; worked", "hardly"),
+        ("Built an API with zero errors", "Built an API with errors", "zero"),
+        ("Built a pipeline with fewer errors", "Built a pipeline with errors", "fewer"),
+        ("Built a pipeline with less downtime", "Built a pipeline with downtime", "less"),
+        ("Built pipeline; all tests passed", "Built pipeline; tests passed", "all"),
+        ("Built pipeline, some jobs failed", "Built pipeline, jobs failed", "some"),
+        ("Built pipeline, partially automated", "Built pipeline, automated", "partially"),
+        ("Built an API, no longer failing", "Built an API, failing", "no longer"),
+        ("Built an API despite lack of tests", "Built an API despite tests", "lack of"),
+    ],
+)
+def test_dropped_limiting_cue_fails(source: str, candidate: str, cue: str) -> None:
+    problems = relation_problems(candidate, source)
+    assert any(f"'{cue}' from the source is dropped" in p for p in problems)
+
+
+def test_added_limiting_cue_fails_and_kept_cue_passes() -> None:
+    problems = relation_problems("Built pipeline; all tests passed", "Built pipeline; tests passed")
+    assert any("limiting word 'all' is added" in p for p in problems)
+    assert verdict("Developed pipeline; few jobs failed", "Built pipeline; few jobs failed").ok
+    # "zero" is a limiting cue, not a free number word: adding it is an unjustified word too.
+    assert "rephrase" in failed("Built an API with zero errors", "Built an API with errors")
+    assert negation_cues("failed to scale, lacking tests, no longer used") == {
+        "failed to": 1,
+        "lack of": 1,
+        "no longer": 1,
+    }
+
+
+@pytest.mark.parametrize(
+    ("source", "candidate"),
+    [
+        ("Helped build pipeline", "Built pipeline"),
+        ("Helped build pipeline", "Developed pipeline"),
+        ("Assisted in building the billing service", "Built the billing service"),
+        ("Contributed to building the billing service", "Built the billing service"),
+        ("Co-designed the billing service", "Designed the billing service"),
+    ],
+)
+def test_dropped_contribution_scope_fails(source: str, candidate: str) -> None:
+    problems = relation_problems(candidate, source)
+    assert any("contribution word" in p and "overstates ownership" in p for p in problems)
+
+
+def test_kept_contribution_scope_passes() -> None:
+    # The fake model's own swap (Helped -> Supported) keeps the contribution scope.
+    assert verdict("Supported build pipeline", "Helped build pipeline").ok
+
+
+@pytest.mark.parametrize(
+    ("source", "candidate", "qualifier"),
+    [
+        ("Reduced cost by over 20%", "Reduced cost by 20%", "over"),
+        ("Reduced cost by about 20%", "Reduced cost by 20%", "about"),
+        ("Reduced cost by approximately 20%", "Reduced cost by 20%", "about"),
+        ("Reduced cost by ~20%", "Reduced cost by 20%", "about"),
+        ("Reduced cost by nearly 20%", "Reduced cost by 20%", "almost"),
+        ("Reduced cost by at least 20%", "Reduced cost by 20%", "at least"),
+        ("Reduced cost by more than 20%", "Reduced cost by 20%", "over"),
+        ("Reduced cost by 20% in testing", "Reduced cost by 20%", "in testing"),
+        ("Improved accuracy by 20% in a pilot", "Improved accuracy by 20%", "in pilot"),
+        ("Improved accuracy by 20% in a prototype", "Improved accuracy by 20%", "in prototype"),
+        ("Improved accuracy by 20% in staging", "Improved accuracy by 20%", "in staging"),
+        ("Reduced cost by a projected 20%", "Reduced cost by 20%", "projected"),
+        ("Reduced cost by an estimated 20%", "Reduced cost by 20%", "estimated"),
+    ],
+)
+def test_dropped_number_qualifier_fails(source: str, candidate: str, qualifier: str) -> None:
+    problems = relation_problems(candidate, source)
+    assert any(f"qualifier '{qualifier}' of '20%' in the source is dropped" in p for p in problems)
+
+
+def test_number_qualifier_kept_or_added() -> None:
+    assert verdict("Cut cost by over 20% in testing", "Reduced cost by over 20% in testing").ok
+    assert number_relation_problems("Cut cost by around 20%", ["Cut cost by about 20%"]) == []
+    problems = number_relation_problems("Cut cost by over 20%", ["Cut cost by 20%"])
+    assert problems == ["qualifier 'over' of '20%' is not in the source"]
+
+
 # --- (e) entailment ------------------------------------------------------------------------
 
 
