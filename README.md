@@ -44,11 +44,22 @@ cd ../web && npm run gen:api                            # writes web/src/api/sch
 
 Or use `make db-up`, `make backend-dev`, `make web-dev`, `make test`, `make lint`.
 
+## Evaluation
+
+The pipeline is scored against the PRD success metrics (time to PDF, unsupported claims, must-have coverage vs the original resume, ATS re-extraction, JD analysis precision/recall) on a 20-JD synthetic corpus (`eval/corpus.json`):
+
+```bash
+cd backend && uv run python scripts/eval_report.py [--provider fake] [--out ../docs/EVAL.md]
+```
+
+Results: [docs/EVAL.md](docs/EVAL.md). The script exits non-zero only if an MVP-target metric fails; `--provider anthropic|ollama` call a real LLM and must be chosen explicitly.
+
 ## Docs
 
 - [Product requirements](docs/PRD.md)
 - [Build plan & architecture](docs/PLAN.md)
 - [Agent log](docs/AGENT_LOG.md)
+- [Evaluation results](docs/EVAL.md)
 - [MVP acceptance results](docs/ACCEPTANCE.md) (regenerate with `cd backend && uv run python scripts/acceptance_report.py`)
 
 ## License

@@ -6,7 +6,8 @@ Source of truth for *what* to build: [PRD.md](PRD.md). This file covers *how*: a
 
 *Updated by the lead after each milestone so a successor can resume from the repo alone.*
 
-- **Current milestone:** M10 (`feat/docx-and-templates`, issue #11). Done: M0 (#16), M1 (#18), M2 (#19), M3 (#20), M5 (#21), M4 (#22), M6 (#23), MVP acceptance (#24), M7 (#25), M8 (#26), M9 (#28). Released: `v0.1.0` (MVP), `v1.1.0` (M7-M9).
+- **Current milestone:** M14 (`feat/browser-extension`, issue #15). Done: M0-M13 (PRs #16, #18-#31, #34, #35). Released: `v0.1.0` (MVP), `v1.1.0` (M7-M9), `v1.2.0` (M10-M13).
+- **Open decision for the owner:** PRD metric "must-have coverage vs original resume" misses its targets on the synthetic eval (higher on 9/20, 11 ties, 0 lower; see [EVAL.md](EVAL.md)). Ties come from the original resume already matching the master profile, plus 5 JDs whose remaining evidence exists only as bullet skill tags that grounding rules do not let a tailored resume list. Options: count bullet tags in the tailored score, or allow tag-backed skills in the skills section (a grounding-policy change).
 - **Open PR not from the lead:** #17 (`copilot/chorescaffold`) duplicates M0; left open for the owner to decide.
 - **Known follow-ups:** real NLI model and real-LLM runs are unverified (no model downloads / API key in the build environment); no free-text editing of tailored bullets; CJK/emoji glyphs dropped by the bundled font.
 - **Local test DBs:** parallel worktrees should set `RT_TEST_DATABASE_URL` to their own database (e.g. `resume_tailor_test_m9`) because branches can carry different migration heads.
