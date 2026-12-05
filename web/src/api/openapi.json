@@ -390,6 +390,50 @@
         "title": "CheckResult",
         "type": "object"
       },
+      "DecisionIn": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "enum": [
+              "accept",
+              "reject"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "target_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Target Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target_id",
+          "decision"
+        ],
+        "title": "DecisionIn",
+        "type": "object"
+      },
+      "DecisionsIn": {
+        "additionalProperties": false,
+        "properties": {
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionIn"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Decisions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "decisions"
+        ],
+        "title": "DecisionsIn",
+        "type": "object"
+      },
       "DeleteBulletOp": {
         "additionalProperties": false,
         "properties": {
@@ -434,6 +478,268 @@
           "entry_id"
         ],
         "title": "DeleteEntryOp",
+        "type": "object"
+      },
+      "DiffCounts": {
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "integer"
+          },
+          "bullets": {
+            "title": "Bullets",
+            "type": "integer"
+          },
+          "flagged": {
+            "title": "Flagged",
+            "type": "integer"
+          },
+          "rejected": {
+            "title": "Rejected",
+            "type": "integer"
+          },
+          "rephrased": {
+            "title": "Rephrased",
+            "type": "integer"
+          },
+          "reverted": {
+            "title": "Reverted",
+            "type": "integer"
+          },
+          "unchanged": {
+            "title": "Unchanged",
+            "type": "integer"
+          },
+          "undecided": {
+            "title": "Undecided",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bullets",
+          "unchanged",
+          "rephrased",
+          "flagged",
+          "reverted",
+          "accepted",
+          "rejected",
+          "undecided"
+        ],
+        "title": "DiffCounts",
+        "type": "object"
+      },
+      "DiffEntry": {
+        "properties": {
+          "bullets": {
+            "items": {
+              "$ref": "#/components/schemas/DiffItem"
+            },
+            "title": "Bullets",
+            "type": "array"
+          },
+          "source_entry_id": {
+            "title": "Source Entry Id",
+            "type": "string"
+          },
+          "subtitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subtitle"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_entry_id",
+          "title",
+          "subtitle",
+          "bullets"
+        ],
+        "title": "DiffEntry",
+        "type": "object"
+      },
+      "DiffItem": {
+        "description": "One bullet (or the summary) with the original-vs-tailored diff and the user's decision.\n\n``effective_text`` is what a downloaded PDF shows right now (decisions applied, flagged\ntext hidden unless accepted); ``None`` only for a summary that would be left out.",
+        "properties": {
+          "bullet_id": {
+            "title": "Bullet Id",
+            "type": "string"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "enum": [
+                  "accept",
+                  "reject"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "effective_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Text"
+          },
+          "flags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "ops": {
+            "items": {
+              "$ref": "#/components/schemas/DiffOp"
+            },
+            "title": "Ops",
+            "type": "array"
+          },
+          "original_text": {
+            "title": "Original Text",
+            "type": "string"
+          },
+          "source_bullet_id": {
+            "title": "Source Bullet Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "unchanged",
+              "rephrased",
+              "reverted",
+              "flagged"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tailored_text": {
+            "title": "Tailored Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bullet_id",
+          "source_bullet_id",
+          "original_text",
+          "tailored_text",
+          "ops",
+          "status",
+          "flags",
+          "decision",
+          "effective_text"
+        ],
+        "title": "DiffItem",
+        "type": "object"
+      },
+      "DiffOp": {
+        "properties": {
+          "op": {
+            "enum": [
+              "equal",
+              "insert",
+              "delete"
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "text"
+        ],
+        "title": "DiffOp",
+        "type": "object"
+      },
+      "DiffOut": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/DiffCounts"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/DiffSection"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiffItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tailored_id": {
+            "title": "Tailored Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tailored_id",
+          "summary",
+          "sections",
+          "counts"
+        ],
+        "title": "DiffOut",
+        "type": "object"
+      },
+      "DiffSection": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/DiffEntry"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "experience",
+              "projects",
+              "skills",
+              "education",
+              "publications"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "entries"
+        ],
+        "title": "DiffSection",
         "type": "object"
       },
       "DroppedOut": {
@@ -3499,6 +3805,101 @@
         ]
       }
     },
+    "/tailored/{tailored_id}/decisions": {
+      "post": {
+        "description": "Append accept/reject decisions (latest per target wins) and return the updated diff.",
+        "operationId": "post_decisions_tailored__tailored_id__decisions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tailored_id",
+            "required": true,
+            "schema": {
+              "title": "Tailored Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiffOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Decisions",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/tailored/{tailored_id}/diff": {
+      "get": {
+        "operationId": "get_diff_tailored__tailored_id__diff_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tailored_id",
+            "required": true,
+            "schema": {
+              "title": "Tailored Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiffOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Diff",
+        "tags": [
+          "review"
+        ]
+      }
+    },
     "/tailored/{tailored_id}/match": {
       "get": {
         "operationId": "tailored_match_tailored__tailored_id__match_get",
@@ -3543,7 +3944,7 @@
     },
     "/tailored/{tailored_id}/pdf": {
       "get": {
-        "description": "Render a stored tailored resume to PDF (FR-7).\n\nRendered from :func:`app.verify.policy.export_view`: a flagged bullet or summary is shown\nwith its original text unless the user accepted it (NFR Accuracy).",
+        "description": "Render a stored tailored resume to PDF (FR-7).\n\nRendered from :func:`app.verify.policy.export_view`: a flagged bullet or summary is shown\nwith its original text unless the user accepted it (NFR Accuracy); rejected changes show the\noriginal text (FR-9).",
         "operationId": "export_tailored_pdf_tailored__tailored_id__pdf_get",
         "parameters": [
           {

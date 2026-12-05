@@ -1,0 +1,196 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+
+import type { DiffOut } from "../api/types";
+import { axe, mockFetch, renderApp } from "../test-utils";
+
+type Item = DiffOut["sections"][number]["entries"][number]["bullets"][number];
+
+const safe: Item = {
+  bullet_id: "b1",
+  source_bullet_id: "b1",
+  original_text: "Built the API with Flask",
+  tailored_text: "Designed the API with Flask",
+  ops: [
+    { op: "delete", text: "Built" },
+    { op: "insert", text: "Designed" },
+    { op: "equal", text: " the API with Flask" },
+  ],
+  status: "rephrased",
+  flags: [],
+  decision: null,
+  effective_text: "Designed the API with Flask",
+};
+const flagged: Item = {
+  bullet_id: "b2",
+  source_bullet_id: "b2",
+  original_text: "Shipped the second thing",
+  tailored_text: "Shipped the second thing with Docker",
+  ops: [
+    { op: "equal", text: "Shipped the second thing" },
+    { op: "insert", text: " with Docker" },
+  ],
+  status: "flagged",
+  flags: ["skills: Docker not in source"],
+  decision: null,
+  effective_text: "Shipped the second thing",
+};
+const same: Item = {
+  bullet_id: "b3",
+  source_bullet_id: "b3",
+  original_text: "Kept the third thing",
+  tailored_text: "Kept the third thing",
+  ops: [{ op: "equal", text: "Kept the third thing" }],
+  status: "unchanged",
+  flags: [],
+  decision: null,
+  effective_text: "Kept the third thing",
+};
+
+function diff(items: Item[]): DiffOut {
+  const count = (s: string) => items.filter((i) => i.status === s).length;
+  const changed = items.filter((i) => i.status === "rephrased" || i.status === "flagged");
+  return {
+    tailored_id: "t1",
+    summary: null,
+    sections: [
+      {
+        kind: "experience",
+        title: "Experience",
+        entries: [{ source_entry_id: "e1", title: "Acme", subtitle: "Engineer", bullets: items }],
+      },
+    ],
+    counts: {
+      bullets: items.length,
+      unchanged: count("unchanged"),
+      rephrased: count("rephrased"),
+      flagged: count("flagged"),
+      reverted: count("reverted"),
+      accepted: changed.filter((i) => i.decision === "accept").length,
+      rejected: changed.filter((i) => i.decision === "reject").length,
+      undecided: changed.filter((i) => i.decision === null).length,
+    },
+  };
+}
+
+const initial = diff([safe, flagged, same]);
+
+function decisionBody(call: { body: BodyInit | null | undefined } | undefined) {
+  return JSON.parse(String(call?.body)) as { decisions: { target_id: string; decision: string }[] };
+}
+
+describe("TailorReview", () => {
+  it("renders removed and added words with labels, source ids, badges and flagged messaging", async () => {
+    mockFetch([{ path: "/tailored/t1/diff", body: initial }]);
+    const { container } = renderApp("/tailored/t1/review");
+    expect(await screen.findByRole("heading", { level: 1, name: "Review tailored changes" })).toBeInTheDocument();
+    await screen.findByText("Source: b1");
+
+    const first = screen.getByText("Source: b1").closest("li")!;
+    const del = first.querySelector("del")!;
+    const ins = first.querySelector("ins")!;
+    expect(del).toHaveTextContent("removed: Built");
+    expect(ins).toHaveTextContent("added: Designed");
+    expect(within(first).getByText("Rephrased")).toBeInTheDocument();
+    expect(within(first).getByText("The export will use the tailored text.")).toBeInTheDocument();
+
+    const second = screen.getByText("Source: b2").closest("li")!;
+    expect(second).toHaveTextContent("Flagged: skills: Docker not in source");
+    expect(within(second).getByText("Flagged for review")).toBeInTheDocument();
+    expect(within(second).getByText("The export will use your original text.")).toBeInTheDocument();
+
+    const third = screen.getByText("Source: b3").closest("li")!;
+    expect(within(third).queryByRole("button")).toBeNull();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("toggle buttons post a decision, expose aria-pressed and keep focus", async () => {
+    const after = diff([{ ...safe, decision: "reject", effective_text: safe.original_text }, flagged, same]);
+    const { calls } = mockFetch([
+      { path: "/tailored/t1/diff", body: initial },
+      { method: "POST", path: "/tailored/t1/decisions", body: after },
+    ]);
+    renderApp("/tailored/t1/review");
+    const reject = await screen.findByRole("button", { name: "Reject change for b1" });
+    const accept = screen.getByRole("button", { name: "Accept change for b1" });
+    expect(reject).toHaveAttribute("aria-pressed", "false");
+    expect(accept).toHaveAttribute("aria-pressed", "false");
+
+    reject.focus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(reject).toHaveAttribute("aria-pressed", "true"));
+    expect(accept).toHaveAttribute("aria-pressed", "false");
+    expect(reject).toHaveFocus();
+    expect(decisionBody(calls.find((c) => c.method === "POST"))).toEqual({
+      decisions: [{ target_id: "b1", decision: "reject" }],
+    });
+    expect(screen.getByRole("status")).toHaveTextContent("Saved: rejected b1.");
+    const li = screen.getByText("Source: b1").closest("li")!;
+    expect(within(li).getByText("The export will use your original text.")).toBeInTheDocument();
+  });
+
+  it("accepting a flagged bullet uses a distinct label and posts accept", async () => {
+    const after = diff([safe, { ...flagged, decision: "accept", effective_text: flagged.tailored_text }, same]);
+    const { calls } = mockFetch([
+      { path: "/tailored/t1/diff", body: initial },
+      { method: "POST", path: "/tailored/t1/decisions", body: after },
+    ]);
+    renderApp("/tailored/t1/review");
+    await userEvent.click(await screen.findByRole("button", { name: "Accept flagged text for b2" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Accept flagged text for b2" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      ),
+    );
+    expect(decisionBody(calls.find((c) => c.method === "POST")).decisions).toEqual([
+      { target_id: "b2", decision: "accept" },
+    ]);
+    const li = screen.getByText("Source: b2").closest("li")!;
+    expect(within(li).getByText("The export will use the tailored text.")).toBeInTheDocument();
+  });
+
+  it("Accept all safe changes skips flagged bullets", async () => {
+    const accepted = diff([{ ...safe, decision: "accept" }, flagged, same]);
+    const { calls } = mockFetch([
+      { path: "/tailored/t1/diff", body: initial },
+      { method: "POST", path: "/tailored/t1/decisions", body: accepted },
+    ]);
+    renderApp("/tailored/t1/review");
+    await userEvent.click(await screen.findByRole("button", { name: "Accept all safe changes" }));
+    await waitFor(() => expect(calls.filter((c) => c.method === "POST")).toHaveLength(1));
+    expect(decisionBody(calls.find((c) => c.method === "POST")).decisions).toEqual([
+      { target_id: "b1", decision: "accept" },
+    ]);
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Saved: accepted b1."));
+  });
+
+  it("Reject all posts reject for every changed bullet", async () => {
+    const { calls } = mockFetch([
+      { path: "/tailored/t1/diff", body: initial },
+      { method: "POST", path: "/tailored/t1/decisions", body: initial },
+    ]);
+    renderApp("/tailored/t1/review");
+    await userEvent.click(await screen.findByRole("button", { name: "Reject all" }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Saved 2 decisions."));
+    expect(decisionBody(calls.find((c) => c.method === "POST")).decisions).toEqual([
+      { target_id: "b1", decision: "reject" },
+      { target_id: "b2", decision: "reject" },
+    ]);
+  });
+
+  it("shows an alert when saving fails and continues to export", async () => {
+    mockFetch([
+      { path: "/tailored/t1/diff", body: initial },
+      { method: "POST", path: "/tailored/t1/decisions", status: 422, body: { detail: "Unknown decision target(s): b1." } },
+      { path: "/tailored/t1", body: { id: "t1", job_id: "j1", profile_version_id: "v", created_at: "2026-01-01T00:00:00Z", resume: { schema_version: 1, basics: { name: "Ada", links: [] }, sections: [] } } },
+      { path: "/tailored/t1/pdf", status: 503, body: { detail: "no typst" } },
+    ]);
+    renderApp("/tailored/t1/review");
+    await userEvent.click(await screen.findByRole("button", { name: "Accept change for b1" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Could not save: Unknown decision/);
+    await userEvent.click(screen.getByRole("button", { name: "Continue to export" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Tailored resume" })).toBeInTheDocument();
+  });
+});

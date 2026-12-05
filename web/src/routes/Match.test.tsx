@@ -128,6 +128,15 @@ describe("Match report", () => {
         },
       },
       {
+        path: "/tailored/t1/diff",
+        body: {
+          tailored_id: "t1",
+          summary: null,
+          sections: [],
+          counts: { bullets: 0, unchanged: 0, rephrased: 0, flagged: 0, reverted: 0, accepted: 0, rejected: 0, undecided: 0 },
+        },
+      },
+      {
         path: "/tailored/t1",
         body: {
           id: "t1",
@@ -142,7 +151,7 @@ describe("Match report", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Continue to tailor" }));
     expect(await screen.findByText(/Tailoring your resume/)).toBeInTheDocument();
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Tailored resume" }),
+      await screen.findByRole("heading", { level: 1, name: "Review tailored changes" }),
     ).toBeInTheDocument();
     const post = calls.find((c) => c.method === "POST" && c.url === "/tailor");
     expect(JSON.parse(String(post?.body))).toEqual({

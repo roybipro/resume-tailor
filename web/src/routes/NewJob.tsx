@@ -64,7 +64,7 @@ function TailorPanel({ analysis }: { analysis: AnalyzeResponse }) {
         job_id: analysis.job_id,
         max_pages: maxPages,
       });
-      navigate(`/tailored/${result.tailored_id}`, { state: { report: result.report } });
+      navigate(`/tailored/${result.tailored_id}/review`, { state: { report: result.report } });
     } catch (err) {
       setError(errorText(err));
       setRunning(false);

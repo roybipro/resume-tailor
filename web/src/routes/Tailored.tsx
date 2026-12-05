@@ -171,6 +171,20 @@ function TailoredView({ id }: { id: string }) {
       <p>
         <Link to="/">Back to dashboard</Link>
       </p>
+      {data && (
+        <section aria-labelledby="review-cta-heading" className="card">
+          <h2 id="review-cta-heading">Review the changes</h2>
+          <p>
+            See what was rephrased, compare each bullet with your original, and accept or reject
+            changes. Your choices decide what the PDF below contains.
+          </p>
+          <p>
+            <Link className="button" to={`/tailored/${encodeURIComponent(id)}/review`}>
+              Review changes
+            </Link>
+          </p>
+        </section>
+      )}
       <div role="status" className="live-status">
         {loading ? "Loading tailored resume…" : ""}
       </div>
