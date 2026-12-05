@@ -14,6 +14,7 @@ from app.db.models import LOCAL_USER_ID, TailoredDecision
 from app.db.models import TailoredResume as TailoredResumeRow
 from app.db.session import engine
 from app.llm.fake import FakeProvider
+from app.parsing.extract import extract_text
 from app.render.ats import extract_pdf_text, normalise
 from app.render.typst import typst_available
 from app.schemas.tailored import TailoredResume
@@ -257,3 +258,31 @@ def test_migration_0004_up_and_down(migrated_db: None) -> None:
     with engine.connect() as connection:
         version = connection.execute(text("SELECT version_num FROM alembic_version")).scalar()
     assert version == "0004_bullet_decisions"
+
+
+def _docx_text(api: TestClient, tid: str) -> str:
+    response = api.get(f"/tailored/{tid}/docx")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith(
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    )
+    return normalise(extract_text(response.content, "r.docx", None).text)
+
+
+def test_docx_uses_exportable_view(api: TestClient, stored: Stored) -> None:
+    marker = normalise("quantum blockchain")
+    shown = _docx_text(api, stored.id)
+    assert normalise(SAFE_TEXT) in shown  # undecided rephrase is exported
+    assert marker not in shown  # flagged text never leaks
+    assert normalise(stored.flag_orig) in shown
+    _decide(api, stored.id, (stored.safe_id, "reject"))
+    shown = _docx_text(api, stored.id)
+    assert normalise(SAFE_TEXT) not in shown
+    assert normalise(stored.safe_orig) in shown
+    _decide(api, stored.id, (stored.flagged_id, "accept"))
+    assert marker in _docx_text(api, stored.id)
+
+
+def test_docx_unknown_id_and_bad_paper(api: TestClient, stored: Stored) -> None:
+    assert api.get("/tailored/nope/docx").status_code == 404
+    assert api.get(f"/tailored/{stored.id}/docx?paper=legal").status_code == 422
