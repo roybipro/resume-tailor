@@ -13,13 +13,17 @@ Trimming removes the least relevant content first, one unit at a time:
 * a bullet, unless it is its entry's last bullet (education bullets may always go);
 * a whole experience/project/publication entry once it has at most one bullet left - but the
   last experience entry is never dropped, and education and skills entries are always kept;
-* as a last resort, the summary.
+* then the summary (protected units below go after it).
 
-Ties drop the unit that appears later in the resume first.
+Ties drop the unit that appears later in the resume first. ``protected`` IDs (bullets and
+entries reserved as the only shown evidence for a JD requirement, see
+:mod:`app.tailor.selection`) are dropped only after every unprotected unit, still least
+relevant first; such drops are flagged on the :class:`DropStep` (``protected=True``).
 """
 
 import math
 from collections.abc import Callable, Mapping
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -104,6 +108,8 @@ class DropStep:
     id: str
     """Bullet ID, entry ID, or ``"summary"``."""
     section: str = ""
+    protected: bool = False
+    """The unit was protected (coverage-reserved): dropped only as a last resort."""
 
 
 @dataclass(frozen=True)
@@ -119,8 +125,13 @@ class FitResult:
 _DROPPABLE_ENTRY_KINDS = frozenset({"experience", "projects", "publications"})
 
 
-def _drop_sequence(resume: TailoredResume, relevance: Mapping[str, float]) -> list[DropStep]:
-    """The greedy order in which content would be removed, least relevant first."""
+def _drop_sequence(
+    resume: TailoredResume,
+    relevance: Mapping[str, float],
+    protected: AbstractSet[str] = frozenset(),
+) -> list[DropStep]:
+    """The greedy order in which content would be removed: unprotected units first, then
+    protected ones; least relevant first within each group."""
     # Working model: section kind -> list of (entry id, [bullet ids]).
     sections: list[tuple[str, list[tuple[str, list[str]]]]] = [
         (s.kind, [(e.source_entry_id, [b.source_bullet_id for b in e.bullets]) for e in s.entries])
@@ -128,7 +139,7 @@ def _drop_sequence(resume: TailoredResume, relevance: Mapping[str, float]) -> li
     ]
     steps: list[DropStep] = []
     while True:
-        best: tuple[float, int, DropStep] | None = None
+        best: tuple[bool, float, int, DropStep] | None = None
         position = 0
         for kind, entries in sections:
             n_entries = len(entries)
@@ -140,26 +151,30 @@ def _drop_sequence(resume: TailoredResume, relevance: Mapping[str, float]) -> li
                     and not (kind == "experience" and n_entries <= 1)
                 )
                 if entry_droppable:
+                    guarded = entry_id in protected
                     cand = (
+                        guarded,
                         relevance.get(entry_id, 0.0),
                         -position,
-                        DropStep("entry", entry_id, kind),
+                        DropStep("entry", entry_id, kind, guarded),
                     )
-                    if best is None or cand[:2] < best[:2]:
+                    if best is None or cand[:3] < best[:3]:
                         best = cand
                 for bullet_id in bullets:
                     position += 1
                     if len(bullets) > 1 or kind == "education":
+                        guarded = bullet_id in protected
                         cand = (
+                            guarded,
                             relevance.get(bullet_id, 0.0),
                             -position,
-                            DropStep("bullet", bullet_id, kind),
+                            DropStep("bullet", bullet_id, kind, guarded),
                         )
-                        if best is None or cand[:2] < best[:2]:
+                        if best is None or cand[:3] < best[:3]:
                             best = cand
         if best is None:
             break
-        step = best[2]
+        step = best[3]
         steps.append(step)
         for kind, entries in sections:
             if kind != step.section:
@@ -170,8 +185,9 @@ def _drop_sequence(resume: TailoredResume, relevance: Mapping[str, float]) -> li
                 for _, bullets in entries:
                     if step.id in bullets:
                         bullets.remove(step.id)
-    if resume.summary is not None:
-        steps.append(DropStep("summary", "summary"))
+    if resume.summary is not None:  # the summary goes before any protected unit
+        first_protected = next((i for i, s in enumerate(steps) if s.protected), len(steps))
+        steps.insert(first_protected, DropStep("summary", "summary"))
     return steps
 
 
@@ -220,6 +236,7 @@ class PageBudget:
         *,
         relevance: Mapping[str, float] | None = None,
         slack: float = 1.0,
+        protected: AbstractSet[str] = frozenset(),
     ) -> FitResult:
         """Drop the least relevant content until ``resume`` fits.
 
@@ -228,9 +245,10 @@ class PageBudget:
         Without it the line estimate decides, scaled by ``slack`` (``1.2`` = allow 20% over,
         used to hand the LLM a few spare candidates). ``relevance`` maps bullet and entry IDs
         to scores; unknown IDs count as 0, so without it content is dropped bottom-up.
+        ``protected`` bullet/entry IDs are dropped only after all other content.
         """
         relevance = relevance or {}
-        steps = _drop_sequence(resume, relevance)
+        steps = _drop_sequence(resume, relevance, protected)
 
         if page_counter is None:
             applied: list[DropStep] = []
