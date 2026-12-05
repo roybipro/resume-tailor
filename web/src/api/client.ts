@@ -3,6 +3,8 @@ import type {
   ApplicationDetail,
   ApplicationOut,
   ApplicationStatus,
+  CoverLetterOut,
+  CoverLetterResponse,
   DecisionValue,
   DiffOut,
   JobSummary,
@@ -225,4 +227,22 @@ export const updateApplication = (
 ) => json<ApplicationDetail>(`/applications/${encodeURIComponent(id)}`, jsonBody("PATCH", body));
 export async function deleteApplication(id: string): Promise<void> {
   await send(`/applications/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export function createCoverLetter(tailoredId: string): Promise<CoverLetterResponse> {
+  return json<CoverLetterResponse>(
+    `/tailored/${encodeURIComponent(tailoredId)}/cover-letter`,
+    { method: "POST" },
+  );
+}
+
+export const getCoverLetter = (id: string) =>
+  json<CoverLetterOut>(`/cover-letters/${encodeURIComponent(id)}`);
+
+export function coverPdfUrl(id: string, paper: Paper): string {
+  return `${API_BASE}/cover-letters/${encodeURIComponent(id)}/pdf?paper=${paper}`;
+}
+
+export function coverTxtUrl(id: string): string {
+  return `${API_BASE}/cover-letters/${encodeURIComponent(id)}/txt`;
 }

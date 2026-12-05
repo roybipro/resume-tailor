@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 
 import pytest
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from sqlalchemy import inspect, text
@@ -286,4 +287,4 @@ def test_migration_0003_up_and_down(migrated_db: None) -> None:
     assert _report_column_exists()
     with engine.connect() as connection:
         version = connection.execute(text("SELECT version_num FROM alembic_version")).scalar()
-    assert version == "0004_bullet_decisions"
+    assert version == ScriptDirectory.from_config(cfg).get_current_head()
