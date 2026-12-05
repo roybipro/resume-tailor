@@ -446,6 +446,16 @@ def score_profile(
     )
 
 
+def score_source(
+    source: CoverageSource,
+    analysis: JDAnalysis,
+    vocab: SkillVocab,
+    report_source: MatchSource = "tailored",
+) -> MatchReport:
+    """Coverage of an arbitrary :class:`CoverageSource` (used by the evaluation harness)."""
+    return _build_report(source, analysis, vocab, report_source)
+
+
 def tailored_vocab(source: CoverageSource) -> SkillVocab:
     """The vocabulary a tailored resume is scored with: built-in plus the skills it lists."""
     return SkillVocab.default().extend(name for name, _ in source.listed_skills)
@@ -470,6 +480,7 @@ __all__ = [
     "tailored_vocab",
     "SourceBullet",
     "score_profile",
+    "score_source",
     "score_tailored",
     "source_from_profile",
     "source_from_tailored",
