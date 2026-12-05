@@ -390,6 +390,240 @@
         "title": "CheckResult",
         "type": "object"
       },
+      "CoverLetter": {
+        "additionalProperties": false,
+        "properties": {
+          "closing": {
+            "maxLength": 100,
+            "title": "Closing",
+            "type": "string"
+          },
+          "company": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Company",
+            "type": "string"
+          },
+          "greeting": {
+            "maxLength": 300,
+            "title": "Greeting",
+            "type": "string"
+          },
+          "job_title": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Job Title",
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "paragraphs": {
+            "items": {
+              "$ref": "#/components/schemas/CoverParagraph"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Paragraphs",
+            "type": "array"
+          },
+          "signature": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Signature",
+            "type": "string"
+          }
+        },
+        "required": [
+          "greeting",
+          "paragraphs",
+          "closing"
+        ],
+        "title": "CoverLetter",
+        "type": "object"
+      },
+      "CoverLetterOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "letter": {
+            "$ref": "#/components/schemas/CoverLetter"
+          },
+          "report": {
+            "$ref": "#/components/schemas/CoverReport"
+          },
+          "tailored_resume_id": {
+            "title": "Tailored Resume Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tailored_resume_id",
+          "created_at",
+          "letter",
+          "report"
+        ],
+        "title": "CoverLetterOut",
+        "type": "object"
+      },
+      "CoverLetterResponse": {
+        "properties": {
+          "cover_letter_id": {
+            "title": "Cover Letter Id",
+            "type": "string"
+          },
+          "letter": {
+            "$ref": "#/components/schemas/CoverLetter"
+          },
+          "report": {
+            "$ref": "#/components/schemas/CoverReport"
+          }
+        },
+        "required": [
+          "cover_letter_id",
+          "letter",
+          "report"
+        ],
+        "title": "CoverLetterResponse",
+        "type": "object"
+      },
+      "CoverLetterSummaryOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "tailored_resume_id": {
+            "title": "Tailored Resume Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tailored_resume_id",
+          "created_at"
+        ],
+        "title": "CoverLetterSummaryOut",
+        "type": "object"
+      },
+      "CoverParagraph": {
+        "additionalProperties": false,
+        "properties": {
+          "sentences": {
+            "items": {
+              "$ref": "#/components/schemas/CoverSentence"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Sentences",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sentences"
+        ],
+        "title": "CoverParagraph",
+        "type": "object"
+      },
+      "CoverReport": {
+        "properties": {
+          "dropped": {
+            "items": {
+              "$ref": "#/components/schemas/DroppedSentence"
+            },
+            "title": "Dropped",
+            "type": "array"
+          },
+          "fallback_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Reason"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "proposed": {
+            "default": 0,
+            "title": "Proposed",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "fallback"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "verified": {
+            "default": 0,
+            "title": "Verified",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status",
+          "method"
+        ],
+        "title": "CoverReport",
+        "type": "object"
+      },
+      "CoverSentence": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "template",
+              "factual"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "source_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Source Ids",
+            "type": "array"
+          },
+          "text": {
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text"
+        ],
+        "title": "CoverSentence",
+        "type": "object"
+      },
       "DecisionIn": {
         "additionalProperties": false,
         "properties": {
@@ -768,6 +1002,40 @@
           "reason"
         ],
         "title": "DroppedOut",
+        "type": "object"
+      },
+      "DroppedSentence": {
+        "properties": {
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "source_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Ids",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "text",
+          "source_ids",
+          "reasons"
+        ],
+        "title": "DroppedSentence",
         "type": "object"
       },
       "EducationEntry": {
@@ -2943,6 +3211,138 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/cover-letters/{cover_id}": {
+      "get": {
+        "operationId": "get_cover_letter_cover_letters__cover_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cover_id",
+            "required": true,
+            "schema": {
+              "title": "Cover Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverLetterOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Cover Letter",
+        "tags": [
+          "cover"
+        ]
+      }
+    },
+    "/cover-letters/{cover_id}/pdf": {
+      "get": {
+        "operationId": "export_cover_letter_pdf_cover_letters__cover_id__pdf_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cover_id",
+            "required": true,
+            "schema": {
+              "title": "Cover Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "paper",
+            "required": false,
+            "schema": {
+              "default": "us-letter",
+              "enum": [
+                "us-letter",
+                "a4"
+              ],
+              "title": "Paper",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Cover Letter Pdf",
+        "tags": [
+          "cover"
+        ]
+      }
+    },
+    "/cover-letters/{cover_id}/txt": {
+      "get": {
+        "operationId": "export_cover_letter_txt_cover_letters__cover_id__txt_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cover_id",
+            "required": true,
+            "schema": {
+              "title": "Cover Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Cover Letter Txt",
+        "tags": [
+          "cover"
+        ]
+      }
+    },
     "/health": {
       "get": {
         "operationId": "health_health_get",
@@ -3802,6 +4202,94 @@
         "summary": "Get Tailored",
         "tags": [
           "tailor"
+        ]
+      }
+    },
+    "/tailored/{tailored_id}/cover-letter": {
+      "post": {
+        "operationId": "create_cover_letter_tailored__tailored_id__cover_letter_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tailored_id",
+            "required": true,
+            "schema": {
+              "title": "Tailored Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverLetterResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Cover Letter",
+        "tags": [
+          "cover"
+        ]
+      }
+    },
+    "/tailored/{tailored_id}/cover-letters": {
+      "get": {
+        "operationId": "list_cover_letters_tailored__tailored_id__cover_letters_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tailored_id",
+            "required": true,
+            "schema": {
+              "title": "Tailored Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CoverLetterSummaryOut"
+                  },
+                  "title": "Response List Cover Letters Tailored  Tailored Id  Cover Letters Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Cover Letters",
+        "tags": [
+          "cover"
         ]
       }
     },

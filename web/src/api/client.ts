@@ -1,5 +1,7 @@
 import type {
   AnalyzeResponse,
+  CoverLetterOut,
+  CoverLetterResponse,
   DecisionValue,
   DiffOut,
   JobSummary,
@@ -174,4 +176,22 @@ export function postDecisions(
     `/tailored/${encodeURIComponent(id)}/decisions`,
     jsonBody("POST", { decisions }),
   );
+}
+
+export function createCoverLetter(tailoredId: string): Promise<CoverLetterResponse> {
+  return json<CoverLetterResponse>(
+    `/tailored/${encodeURIComponent(tailoredId)}/cover-letter`,
+    { method: "POST" },
+  );
+}
+
+export const getCoverLetter = (id: string) =>
+  json<CoverLetterOut>(`/cover-letters/${encodeURIComponent(id)}`);
+
+export function coverPdfUrl(id: string, paper: Paper): string {
+  return `${API_BASE}/cover-letters/${encodeURIComponent(id)}/pdf?paper=${paper}`;
+}
+
+export function coverTxtUrl(id: string): string {
+  return `${API_BASE}/cover-letters/${encodeURIComponent(id)}/txt`;
 }

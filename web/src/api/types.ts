@@ -39,3 +39,10 @@ export type DiffSection = S["DiffSection"];
 export type DiffCounts = S["DiffCounts"];
 export type DiffOp = S["DiffOp"];
 export type DecisionValue = "accept" | "reject";
+
+export type CoverLetter = S["CoverLetter"];
+export type CoverSentence = S["CoverSentence"];
+export type CoverReport = S["CoverReport"];
+export type DroppedSentence = S["DroppedSentence"];
+export type CoverLetterResponse = S["CoverLetterResponse"];
+export type CoverLetterOut = S["CoverLetterOut"];
