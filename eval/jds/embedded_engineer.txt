@@ -1,0 +1,26 @@
+Embedded Software Engineer
+
+Company: Carrowmore Instruments
+
+About the role
+Carrowmore Instruments designs precision sensors and control units for industrial equipment. We are hiring an embedded software engineer to write firmware for our next generation of microcontroller-based devices. You will work close to the hardware, owning drivers, real-time scheduling, and communication stacks that must run reliably for years in the field.
+
+Responsibilities
+- Write firmware in C and C++ for ARM Cortex-M microcontrollers
+- Design and maintain tasks and scheduling on a real-time operating system
+- Develop drivers for sensors, displays, and communication interfaces such as SPI, I2C, and UART
+- Debug hardware and software issues using oscilloscopes, logic analyzers, and debuggers
+- Write unit tests for firmware modules and run them in simulation
+- Collaborate with hardware engineers on board bring-up and validation
+
+Qualifications
+- 3+ years of experience writing embedded software for production devices
+- Strong proficiency in C, and working knowledge of C++ for embedded systems
+- Hands-on experience with an RTOS such as FreeRTOS or Zephyr
+- Understanding of microcontroller peripherals, interrupts, and memory constraints
+- Familiarity with version control and code review practices
+
+Preferred
+- Experience with CAN bus or industrial protocols such as Modbus
+- Knowledge of functional safety standards such as IEC 61508
+- Experience with low-power design

@@ -15,7 +15,10 @@ The LLM only returns :class:`LLMTailorOutput` (IDs, order, bullet text). The eng
   ``status="flagged"`` for review and is never exported unless accepted
   (:func:`app.verify.policy.export_view`);
 * section order and skills are deterministic (see :mod:`app.tailor.selection`); education and
-  at least one experience entry are always kept.
+  at least one experience entry are always kept, and so are coverage-reserved bullets (the
+  only shown evidence for a JD requirement): if the model leaves one out it is restored with
+  its original text;
+* the page budget drops coverage-reserved content only as a last resort, reported as such.
 
 After the page budget is applied, :func:`check_citations` must return no problem - this is an
 invariant, so a violation raises :class:`TailorInvariantError` instead of returning a resume.
@@ -54,6 +57,7 @@ from app.tailor.prompts import (
 from app.tailor.retrieval import DenseReranker, Ranking, rank_profile
 from app.tailor.selection import (
     SECTION_TITLES,
+    SelectedEntry,
     Selection,
     build_entry,
     build_resume,
@@ -69,6 +73,8 @@ from app.verify.policy import (
 from app.verify.verifier import Verifier
 
 TAILOR_MAX_TOKENS = 4000
+RESERVED_DROP = "page budget: coverage-reserved evidence dropped as a last resort"
+RESERVED_UNSELECTED = "not selected: coverage-reserved evidence did not fit the page budget"
 _MAX_ENTRY_BULLETS = 20
 _MAX_SUMMARY_FLAGS = 20
 
@@ -235,6 +241,9 @@ def assemble(
     used_bullets: set[str] = set()
     dropped: list[DroppedItem] = []
 
+    def reserved_of(chosen: SelectedEntry) -> tuple[str, ...]:
+        return tuple(b for b in chosen.bullet_ids if b in selection.reserved)
+
     def restore(entry_id: str, bullet_ids: tuple[str, ...]) -> list[TailoredBullet]:
         fresh = [bid for bid in bullet_ids if bid not in used_bullets]
         used_bullets.update(fresh)
@@ -289,17 +298,20 @@ def assemble(
                         kept.append(candidate_bullet(bullet_choice.text, bullets[bid]))
                 if not kept and found[1].bullet_ids:
                     kept = restore(eid, found[1].bullet_ids)  # never show a bare entry
+                kept += restore(eid, reserved_of(found[1]))  # coverage evidence stays
                 out.append(build_entry(entries[eid][1], found[1].skills, kept))
-            # Structural floor: education is always kept; keep one experience entry.
+            # Structural floor: education is always kept; keep one experience entry. Entries
+            # holding coverage-reserved bullets are kept too (with those bullets).
             missing = [e for e in selected.entries if e.entry_id not in used_entries]
-            restored = missing if kind == "education" else missing[:1]
-            if kind == "education" or (kind == "experience" and not out):
-                for e in restored:
-                    used_entries.add(e.entry_id)
-                    source = entries[e.entry_id][1]
-                    out.append(build_entry(source, e.skills, restore(e.entry_id, e.bullet_ids)))
-            else:
-                restored = []
+            floor = missing if kind == "education" else missing[:1]
+            if not (kind == "education" or (kind == "experience" and not out)):
+                floor = []
+            restored = floor + [e for e in missing if e not in floor and reserved_of(e)]
+            for e in restored:
+                used_entries.add(e.entry_id)
+                source = entries[e.entry_id][1]
+                wanted = e.bullet_ids if e in floor else reserved_of(e)
+                out.append(build_entry(source, e.skills, restore(e.entry_id, wanted)))
             dropped.extend(
                 DroppedItem(e.entry_id, "entry", "not selected by the model")
                 for e in missing
@@ -356,19 +368,27 @@ def _call_llm(
 
 
 def _unselected(profile: MasterProfile, selection: Selection) -> list[DroppedItem]:
-    """Entries and bullets the relevance/page-budget selection left out, for the report."""
+    """Entries and bullets the relevance/page-budget selection left out, for the report.
+
+    Coverage-reserved content the page budget still had to drop is reported as such.
+    """
     out: list[DroppedItem] = []
     reason = "not selected: lower relevance within the page budget"
+    forced = set(selection.reserved_dropped)
     selected = {e.entry_id: e for s in selection.sections for e in s.entries}
+
+    def why(item_id: str) -> str:
+        return RESERVED_UNSELECTED if item_id in forced else reason
+
     for _, entry in profile.iter_entries():
         chosen = selected.get(entry.id)
         if chosen is None:
-            out.append(DroppedItem(entry.id, "entry", reason))
+            out.append(DroppedItem(entry.id, "entry", why(entry.id)))
             continue
         kept = set(chosen.bullet_ids)
         for bullet in getattr(entry, "bullets", ()):
             if bullet.id not in kept:
-                out.append(DroppedItem(bullet.id, "bullet", reason))
+                out.append(DroppedItem(bullet.id, "bullet", why(bullet.id)))
     return out
 
 
@@ -439,9 +459,14 @@ def tailor_resume(
             summary_flags += [f"summary flagged: {p}" for p in item.problems]
 
     dropped = _unselected(profile, selection) + dropped
-    fit = budget.fit(draft, page_counter, relevance=ranking.relevance())
+    fit = budget.fit(
+        draft, page_counter, relevance=ranking.relevance(), protected=selection.reserved
+    )
     resume = fit.resume
-    dropped += [DroppedItem(step.id, step.kind, "page budget") for step in fit.dropped]
+    dropped += [
+        DroppedItem(step.id, step.kind, RESERVED_DROP if step.protected else "page budget")
+        for step in fit.dropped
+    ]
     if resume.summary is None and summary_source != "none":
         summary_source = "none"
     report = _report(

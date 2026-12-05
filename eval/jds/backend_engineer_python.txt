@@ -1,0 +1,26 @@
+Backend Engineer, Python
+
+Company: Sablewick Commerce
+
+About the role
+Sablewick Commerce runs an online marketplace connecting independent makers with buyers across Europe. Our backend team builds the services behind listings, checkout, and seller payouts. You will design and ship APIs in Python, work on data models that must stay correct under heavy load, and help keep our services fast and dependable.
+
+Responsibilities
+- Build and maintain REST services with FastAPI
+- Design PostgreSQL schemas, write migrations, and tune slow queries
+- Use Redis for caching, rate limiting, and background job coordination
+- Write automated tests and keep the service coverage high
+- Package services with Docker and support deployments through our CI pipeline
+- Review pull requests and mentor junior engineers
+
+Qualifications
+- 3+ years of professional backend development experience
+- Strong proficiency in Python, including type hints and async programming
+- Experience designing and operating PostgreSQL databases
+- Familiarity with Redis data structures and caching patterns
+- Comfortable with Docker and Git-based workflows
+
+Preferred
+- Experience with message queues such as RabbitMQ or SQS
+- Knowledge of payment systems or e-commerce domains
+- Familiarity with observability tools like OpenTelemetry

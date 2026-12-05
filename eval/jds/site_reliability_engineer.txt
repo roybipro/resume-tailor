@@ -1,0 +1,26 @@
+Site Reliability Engineer
+
+Company: Tallgrass Cloud Systems
+
+About the role
+Tallgrass Cloud Systems runs a multi-region platform that serves thousands of enterprise customers. Our SRE team keeps the platform fast, observable, and recoverable. You will partner with product engineers to define service level objectives, reduce toil, and respond to incidents calmly and methodically.
+
+Responsibilities
+- Administer Linux servers and fleet configuration at scale
+- Build and maintain Prometheus alerting rules and Grafana dashboards
+- Manage AWS infrastructure using Terraform modules and code review
+- Define and track SLOs, error budgets, and reliability reports
+- Lead blameless postmortems and follow up on action items
+- Automate recurring operational tasks with scripts and internal tools
+
+Qualifications
+- 3+ years of experience operating production systems
+- Strong Linux troubleshooting skills, including networking and process analysis
+- Hands-on experience with Prometheus and Grafana
+- Working knowledge of Terraform and AWS core services such as EC2, S3, and IAM
+- Comfortable with an on-call rotation
+
+Preferred
+- Experience with Kubernetes in production
+- Familiarity with distributed tracing tools such as OpenTelemetry
+- Scripting experience in Python or Go

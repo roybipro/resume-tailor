@@ -196,6 +196,108 @@ def _score_requirements(
     return results, claimed, bullet_terms
 
 
+@dataclass(frozen=True)
+class Evidence:
+    """What one piece of content (a bullet, or a list of skills) shows for one requirement."""
+
+    direct: frozenset[str] = frozenset()
+    """Requirement skills it shows directly."""
+    implied: frozenset[str] = frozenset()
+    """Requirement skills it only implies (via a more specific skill it shows)."""
+    similarity: float = 0.0
+    """Normalized BM25 similarity to the requirement text (bullets only)."""
+
+
+def _skill_evidence(
+    skills: Sequence[str], shown: Sequence[str], similarity: float = 0.0
+) -> Evidence:
+    """Evidence of content showing the canonical skills ``shown`` for requirement ``skills``."""
+    direct_keys = {s.casefold() for s in shown}
+    implied_keys = {s.casefold() for s in implied_skills(list(shown))}
+    direct = frozenset(s for s in skills if s.casefold() in direct_keys)
+    implied = frozenset(s for s in skills if s not in direct and s.casefold() in implied_keys)
+    return Evidence(direct, implied, similarity)
+
+
+def skill_list_evidence(
+    req_skills: Sequence[str], names: Iterable[str], vocab: SkillVocab
+) -> Evidence:
+    """Evidence of a listed-skills block (skills section, project technologies)."""
+    shown = list(dict.fromkeys(_canon(n, vocab) for n in names))
+    return _skill_evidence(req_skills, shown)
+
+
+def shown_skills(
+    skills: Sequence[str], evidence: Iterable[Evidence]
+) -> tuple[list[str], list[str]]:
+    """``(matched, implied_only)``: requirement skills shown directly / only implied."""
+    items = list(evidence)
+    direct = set().union(*(e.direct for e in items))
+    implied = set().union(*(e.implied for e in items)) - direct
+    return [s for s in skills if s in direct], [s for s in skills if s in implied]
+
+
+def evidence_status(skills: Sequence[str], evidence: Iterable[Evidence]) -> CoverageStatus:
+    """Status of a requirement given every piece of content shown (see module doc)."""
+    items = list(evidence)
+    matched, implied_only = shown_skills(skills, items)
+    best = max((e.similarity for e in items), default=0.0)
+    return _status(skills, matched, implied_only, best)
+
+
+@dataclass(frozen=True)
+class RequirementEvidence:
+    """Per-content evidence for one requirement: the decomposed form of its coverage status.
+
+    ``status(bullets, extra)`` is the requirement's status when only the bullets at indexes
+    ``bullets`` of the source are shown, plus ``extra`` evidence (e.g. listed skills).
+    """
+
+    requirement_id: str
+    priority: Priority
+    skills: tuple[str, ...]
+    listed: Evidence
+    bullets: tuple[Evidence, ...]
+
+    def status(
+        self, bullets: Iterable[int] | None = None, extra: Iterable[Evidence] = ()
+    ) -> CoverageStatus:
+        chosen = range(len(self.bullets)) if bullets is None else bullets
+        return evidence_status(self.skills, [*extra, *(self.bullets[i] for i in chosen)])
+
+
+def requirement_evidence(
+    source: CoverageSource, analysis: JDAnalysis, vocab: SkillVocab
+) -> list[RequirementEvidence]:
+    """Per-bullet and listed-skill evidence for every requirement, scored as the source shows
+    it (bullet similarities use BM25 statistics of the whole ``source``)."""
+    bullet_skills = [canonical_skills(b.skills, b.text, vocab) for b in source.bullets]
+    bullet_terms = [set(tokenize(" ".join([b.text, *b.skills]))) for b in source.bullets]
+    bm25 = BM25([tokenize(" ".join([b.text, *b.skills])) for b in source.bullets])
+    listed_names = [name for name, _ in source.listed_skills]
+    out: list[RequirementEvidence] = []
+    for priority, req in analysis.requirements():
+        skills = _requirement_skills(req, vocab)
+        terms = sorted(set(tokenize(req.text)))
+        out.append(
+            RequirementEvidence(
+                requirement_id=req.id,
+                priority=priority,
+                skills=tuple(skills),
+                listed=skill_list_evidence(skills, listed_names, vocab),
+                bullets=tuple(
+                    _skill_evidence(
+                        skills,
+                        bullet_skills[i],
+                        _similarity(bm25, i, terms, bullet_terms[i]) if terms else 0.0,
+                    )
+                    for i in range(len(source.bullets))
+                ),
+            )
+        )
+    return out
+
+
 def _cover(
     req: Requirement,
     priority: Priority,
@@ -209,43 +311,33 @@ def _cover(
 ) -> RequirementCoverage:
     skills = _requirement_skills(req, vocab)
     terms = sorted(set(tokenize(req.text)))
-
-    matched: list[str] = []
-    implied_only: list[str] = []
-    sources: list[str] = []
-    # Per bullet: (rank, skill, reason); direct mentions (rank 0) beat implied ones (rank 1).
-    hits: dict[int, list[tuple[int, str, str]]] = {}
-    direct_keys = [{d.casefold() for d in direct} for direct in bullet_skills]
-    implied_by_bullet = [implied_skills(s) for s in bullet_skills]
-    listed_implied = {s.casefold() for s in implied_skills(list(listed_names.values()))}
-    for skill in skills:
-        key = skill.casefold()
-        is_direct = key in listed
-        is_implied = False
-        if is_direct:
-            sources.append(listed[key])
-        elif key in listed_implied:
-            is_implied = True
-            sources.append(f"Skills list implies {skill}")
-        for i, direct in enumerate(bullet_skills):
-            if key in direct_keys[i]:
-                hits.setdefault(i, []).append((0, skill, f"skill: {skill}"))
-                is_direct = True
-            elif key in {x.casefold() for x in implied_by_bullet[i]}:
-                via = next(d for d in direct if key in {x.casefold() for x in implied_skills([d])})
-                hits.setdefault(i, []).append((1, skill, f"skill: {skill} (implied by {via})"))
-                is_implied = True
-        if is_direct:
-            matched.append(skill)
-        elif is_implied:
-            implied_only.append(skill)
-
     sims = [
         _similarity(bm25, i, terms, bullet_terms[i]) if terms else 0.0
         for i in range(len(source.bullets))
     ]
+    listed_ev = _skill_evidence(skills, list(listed_names.values()))
+    bullet_evs = [_skill_evidence(skills, bullet_skills[i], sims[i]) for i in range(len(sims))]
+
+    sources: list[str] = []
+    # Per bullet: (rank, skill, reason); direct mentions (rank 0) beat implied ones (rank 1).
+    hits: dict[int, list[tuple[int, str, str]]] = {}
+    for skill in skills:
+        key = skill.casefold()
+        if skill in listed_ev.direct:
+            sources.append(listed[key])
+        elif skill in listed_ev.implied:
+            sources.append(f"Skills list implies {skill}")
+        for i, ev in enumerate(bullet_evs):
+            if skill in ev.direct:
+                hits.setdefault(i, []).append((0, skill, f"skill: {skill}"))
+            elif skill in ev.implied:
+                direct = bullet_skills[i]
+                via = next(d for d in direct if key in {x.casefold() for x in implied_skills([d])})
+                hits.setdefault(i, []).append((1, skill, f"skill: {skill} (implied by {via})"))
+    evidence = [listed_ev, *bullet_evs]
+    matched, implied_only = shown_skills(skills, evidence)
     best_similarity = max(sims, default=0.0)
-    status = _status(skills, matched, implied_only, best_similarity)
+    status = evidence_status(skills, evidence)
 
     ranked: list[tuple[int, int, float, int, str]] = []
     for i in range(len(source.bullets)):
@@ -354,17 +446,28 @@ def score_profile(
     )
 
 
+def tailored_vocab(source: CoverageSource) -> SkillVocab:
+    """The vocabulary a tailored resume is scored with: built-in plus the skills it lists."""
+    return SkillVocab.default().extend(name for name, _ in source.listed_skills)
+
+
 def score_tailored(
     resume: TailoredResume, analysis: JDAnalysis, *, vocab: SkillVocab | None = None
 ) -> MatchReport:
     """Coverage of a tailored resume (the bullets and skills it actually shows)."""
     source = source_from_tailored(resume)
-    base = vocab or SkillVocab.default().extend(name for name, _ in source.listed_skills)
+    base = vocab or tailored_vocab(source)
     return _build_report(source, analysis, base, "tailored")
 
 
 __all__ = [
     "CoverageSource",
+    "Evidence",
+    "RequirementEvidence",
+    "evidence_status",
+    "requirement_evidence",
+    "skill_list_evidence",
+    "tailored_vocab",
     "SourceBullet",
     "score_profile",
     "score_tailored",
