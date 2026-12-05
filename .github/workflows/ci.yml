@@ -83,3 +83,52 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  extension-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: resume
+          POSTGRES_PASSWORD: resume
+          POSTGRES_DB: resume_tailor
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -U resume -d resume_tailor"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      E2E_DATABASE_URL: postgresql+psycopg://resume:resume@localhost:5434/resume_tailor
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            extension/package-lock.json
+            web/package-lock.json
+      - run: uv sync --frozen
+        working-directory: backend
+      - run: npm ci
+        working-directory: web
+      - run: npm ci
+        working-directory: extension
+      - run: npm run build
+        working-directory: extension
+      - run: npx playwright install --with-deps chromium
+        working-directory: extension
+      # Playwright starts the backend (after alembic upgrade head) and the web dev server itself.
+      - run: npm run test:e2e
+        working-directory: extension
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: extension-e2e-results
+          path: extension/test-results
+          if-no-files-found: ignore
