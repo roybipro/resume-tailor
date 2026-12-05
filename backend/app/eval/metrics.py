@@ -19,9 +19,13 @@ from sqlalchemy.orm import Session
 
 from app.api import jobs
 from app.eval import acceptance as acc
+from app.eval.unchanged import resume_from_profile
+from app.grounding.ids import assign_missing_ids
 from app.grounding.skills_vocab import SkillVocab
+from app.match.coverage import score_tailored
 from app.render.ats import AtsReport, ats_check, docx_ats_check
 from app.render.typst import count_pages
+from app.schemas.jd import JDAnalysis
 from app.schemas.profile import MasterProfile
 from app.schemas.tailored import check_citations
 
@@ -129,31 +133,36 @@ def tie_reason(original: float | None, tailored: float | None, ceiling: float | 
             "must-haves are not evidenced anywhere in the profile"
         )
     return (
-        "below the master-profile ceiling: the remaining evidence exists only as bullet "
-        "skill tags, which grounding rules do not let a tailored resume list"
+        "below the master-profile ceiling: the one-page tailored resume omits evidence "
+        "that the full master profile contains"
     )
 
 
 def precision_recall(expected: Iterable[str], got: Iterable[str]) -> tuple[float, float]:
-    """Precision and recall of ``got`` against ``expected`` (both canonical skill names)."""
+    """Precision and recall of ``got`` against ``expected`` (both canonical skill names).
+
+    An empty golden set is a corpus error, not a perfect recall: it raises ``ValueError``.
+    """
     want, have = set(expected), set(got)
+    if not want:
+        raise ValueError("golden skill set is empty: every corpus entry needs a golden label")
     hits = want & have
-    recall = len(hits) / len(want) if want else 1.0
+    recall = len(hits) / len(want)
     precision = len(hits) / len(have) if have else 0.0
     return precision, recall
 
 
 def rate_pass(outcomes: Sequence[Outcome], fraction: float, *, minimum: int | None = None) -> bool:
-    """True when ``higher`` covers at least ``fraction`` of the scorable outcomes.
+    """True when ``higher`` covers at least ``fraction`` of *all* the JDs.
 
-    ``minimum`` overrides the count needed (``ceil(fraction * n)`` by default). No scorable
-    outcome means no evidence, so the rule fails.
+    The denominator is every outcome: ``n/a`` (nothing to score) counts as not higher, so it
+    cannot be dropped to inflate the rate. ``minimum`` overrides the count needed
+    (``ceil(fraction * n)`` by default). No outcomes means no evidence, so the rule fails.
     """
-    scorable = [o for o in outcomes if o != "n/a"]
-    if not scorable:
+    if not outcomes:
         return False
-    needed = math.ceil(round(fraction * len(scorable), 9)) if minimum is None else minimum
-    return sum(o == "higher" for o in scorable) >= needed
+    needed = math.ceil(round(fraction * len(outcomes), 9)) if minimum is None else minimum
+    return sum(o == "higher" for o in outcomes) >= needed
 
 
 def time_pass(max_seconds: float, limit: float, n: int) -> bool:
@@ -184,6 +193,8 @@ class JDResult:
     original_coverage: float | None
     tailored_coverage: float | None
     ceiling_coverage: float | None
+    original_tag_coverage: float | None
+    ceiling_tag_coverage: float | None
     precision: float
     recall: float
     missing_skills: list[str]
@@ -244,6 +255,12 @@ def _must_have_coverage(client: TestClient, url: str) -> float | None:
     return None if value is None else float(value)
 
 
+def _unchanged_coverage(profile: dict[str, Any], analysis: JDAnalysis) -> float | None:
+    """Must-have coverage of a stored profile shown as an unchanged resume (``score_tailored``)."""
+    master = assign_missing_ids(MasterProfile.model_validate(profile["current_version"]["data"]))
+    return score_tailored(resume_from_profile(master), analysis).must_have_coverage
+
+
 def evaluate_jd(
     client: TestClient,
     entry: CorpusEntry,
@@ -256,11 +273,17 @@ def evaluate_jd(
     unsupported = acc.bullet_problems(run.resume, master)
     citations = check_citations(run.resume, master)
 
-    original = _must_have_coverage(
+    # Same scorer for all three: the original and the master profile are shown as unchanged
+    # resumes and scored like the tailored one (bullet text plus listed skills).
+    analysis = JDAnalysis.model_validate(run.analysis)
+    original = _unchanged_coverage(original_profile, analysis)
+    ceiling = _unchanged_coverage(master_profile, analysis)
+    tailored = _must_have_coverage(client, f"/tailored/{run.tailored_id}/match")
+    # Informational: the app's profile scorer, which also counts bullet skill tags.
+    original_tags = _must_have_coverage(
         client, f"/jobs/{run.job_id}/match?profile_id={original_profile['id']}"
     )
-    tailored = _must_have_coverage(client, f"/tailored/{run.tailored_id}/match")
-    ceiling = _must_have_coverage(
+    ceiling_tags = _must_have_coverage(
         client, f"/jobs/{run.job_id}/match?profile_id={master_profile['id']}"
     )
 
@@ -281,6 +304,8 @@ def evaluate_jd(
         original_coverage=original,
         tailored_coverage=tailored,
         ceiling_coverage=ceiling,
+        original_tag_coverage=original_tags,
+        ceiling_tag_coverage=ceiling_tags,
         precision=precision,
         recall=recall,
         missing_skills=sorted(expected - got),
@@ -367,13 +392,17 @@ def summarize(
     unsupported_ok = n > 0 and unsupported == 0
 
     outcomes = [r.outcome for r in results]
-    fixtures = [r.outcome for r in results if r.entry.source == "fixture"] or outcomes
+    fixtures = [r.outcome for r in results if r.entry.source == "fixture"]
     counts = coverage_counts(results)
-    scorable = n - counts["n/a"]
     fixture_higher = sum(o == "higher" for o in fixtures)
     coverage_result = (
-        f"higher on {counts['higher']}/{scorable} ({counts['tie']} ties, {counts['lower']} lower); "
-        f"original-10 fixtures: {fixture_higher}/{len([o for o in fixtures if o != 'n/a'])}"
+        f"higher on {counts['higher']}/{n} ({counts['tie']} ties, {counts['lower']} lower, "
+        f"{counts['n/a']} n/a); original-10 fixtures: "
+        + (
+            f"{fixture_higher}/{len(fixtures)}"
+            if fixtures
+            else "none in this run (MVP row cannot pass)"
+        )
     )
 
     formats = [f for r in results for f in r.ats.values()]
@@ -411,7 +440,7 @@ def summarize(
             "higher on 8 of 10 test JDs",
             "higher on 90% of eval set",
             coverage_result,
-            _status(rate_pass(fixtures, MVP_COVERAGE_FRACTION)),
+            _status(bool(fixtures) and rate_pass(fixtures, MVP_COVERAGE_FRACTION)),
             _status(rate_pass(outcomes, V12_COVERAGE_FRACTION)),
         ),
         MetricRow(
@@ -513,7 +542,8 @@ LIMITATIONS = [
     "`eval/jds/`), and both resumes are one fictional person: the original is "
     "`profile_sample.json` (one page), the tailored resume is selected from `profile_large.json` "
     "(the larger master profile). The coverage comparison therefore measures how well selection "
-    "from a richer profile beats a fixed one-page resume, not how real users' resumes behave.",
+    "from a richer profile beats a fixed one-page resume, not how real users' resumes behave. "
+    "Rows where the JD yields no scorable must-have are `n/a` and count as not higher.",
     "**Fake provider.** With `--provider fake`, JD analysis is heuristic and tailoring is "
     "extractive, with no network latency and no rephrasing, so timings exclude LLM latency and "
     "the unsupported-claims count says nothing about a live model's rewording. Run with "
@@ -521,14 +551,27 @@ LIMITATIONS = [
     "**Agent-written labels.** Golden must-have skills (`backend/tests/fixtures/jds/expected.json` "
     "and `eval/corpus.json`) were labelled by an agent reading each JD, not by a person, and only "
     "cover skills in the built-in vocabulary (see `vocab_gaps` in `eval/corpus.json`).",
-    "**Coverage is a proxy.** `must_have_coverage` is the app's own scorer (skill tags plus BM25 "
-    "text similarity), applied to both resumes, so it can disagree with a recruiter or a real "
-    "ATS keyword filter.",
+    "**Coverage is a proxy.** `must_have_coverage` is the app's own scorer "
+    "(`score_tailored`: skills listed in the resume plus BM25 text similarity to bullet text). "
+    "The original resume and the master profile are scored the same way as the tailored one, "
+    "each shown as an unchanged resume (all its bullets, entries and listed skills), so the three "
+    "columns are comparable. The scorer can still disagree with a recruiter or a real ATS "
+    "keyword filter. The extra `tags` columns use the app's profile scorer, which also counts "
+    "bullet skill tags; they are informational and do not decide any target.",
+    "**Unsupported-claims scope.** The count sums two checks. Bullets: every number and every "
+    "known tool/skill in a tailored bullet must appear in its source bullet "
+    "(`acceptance.bullet_problems`). Summary and citations: `check_citations` verifies each "
+    "bullet's and the summary's source IDs, that a summary other than the profile's own is "
+    "grounded (numbers and skills) and extractive (each sentence a closed-allowlist rephrase of "
+    "a cited source sentence), and the structural invariants of the resume. Claims that use "
+    "neither numbers nor vocabulary skills (for example a changed verb or scope) are not "
+    "detectable by either check.",
     "**Metrics not measurable offline.** User edits per tailored resume and interview callback "
     "rate need real usage; the figures shown come from whatever the configured database holds "
     "(this harness rolls back its own writes).",
     "**PRD wording.** The MVP coverage target (8 of 10 test JDs) is applied to the 10 original "
-    "fixture JDs; the v1.2 target (90%) to the whole corpus. The timing and unsupported-claims "
+    "fixture JDs (it fails if the run has none); the v1.2 target (90%) to the whole corpus. In "
+    "both, `n/a` outcomes stay in the denominator. The timing and unsupported-claims "
     "rows are judged on the worst JD (max), the strictest reading.",
 ]
 
@@ -554,10 +597,10 @@ def coverage_analysis(results: Sequence[JDResult]) -> list[str]:
     ]
     lines = ["Coverage analysis:", ""]
     lines.append(
-        f"- {len(at_ceiling)} of {len(scorable)} JDs were not improved because the original resume "
-        "already reaches the master profile's coverage: tailoring cannot add must-have evidence "
-        "the profile does not contain (typically requirements such as years of experience, "
-        "degrees, statistics or domain knowledge, which no skill bullet backs)."
+        f"- {len(at_ceiling)} of {len(scorable)} scorable JDs were not improved because the "
+        "original resume already reaches the master profile's coverage: tailoring cannot add "
+        "must-have evidence the profile does not contain (typically requirements such as years "
+        "of experience, degrees, statistics or domain knowledge, which no skill bullet backs)."
     )
     if gap:
         names = ", ".join(
@@ -566,12 +609,8 @@ def coverage_analysis(results: Sequence[JDResult]) -> list[str]:
         )
         lines.append(
             f"- {len(gap)} JDs, not improved, fall short of the master-profile ceiling: {names}. "
-            "The page budget is not the cause: coverage-aware selection keeps every evidence "
-            "bullet. The missing must-haves are backed only by skill tags on bullets whose text "
-            "does not name the skill; the master-profile ceiling counts those tags, but grounding "
-            "rules do not allow a tailored resume to list a skill outside its own skills section "
-            "or project technologies. Closing this needs a product decision (count tags in the "
-            "tailored score, or allow tag-backed skills in the skills section)."
+            "The master-profile column is the whole profile shown unchanged, so the one-page "
+            "budget (or the selection) left out evidence it contains."
         )
     return lines
 
@@ -607,7 +646,8 @@ def render_report(
         f"- Corpus: {len(res)} job descriptions ({fixtures} from `backend/tests/fixtures/jds/`, "
         f"{len(res) - fixtures} from `eval/jds/`), listed in `eval/corpus.json`",
         "- Original resume: `profile_sample.json` as-is; tailored resume: `profile_large.json`, "
-        "max_pages=1",
+        "max_pages=1. Original and master-profile coverage are scored like the tailored resume "
+        "(`score_tailored` on the profile shown unchanged)",
         "",
         "## Summary",
         "",
@@ -635,8 +675,14 @@ def render_report(
     )
 
     lines += ["", "## Unsupported claims (before user review)", ""]
+    lines += [
+        "Checked: bullets (numbers and known tools/skills must come from the source bullet) and "
+        "summary plus citations (`check_citations`: source IDs, grounded and extractive summary, "
+        "resume invariants). Other rewordings are not detected.",
+        "",
+    ]
     lines += _table(
-        ["JD", "Numbers/skills not in source bullet", "check_citations problems"],
+        ["JD", "Bullet numbers/tools not in source bullet", "check_citations problems"],
         [[r.entry.id, len(r.unsupported), len(r.citation_problems)] for r in res],
     )
     for r in res:
@@ -654,6 +700,8 @@ def render_report(
             "Tailored %",
             "Master profile %",
             "Tailored > original",
+            "Original % (tags)",
+            "Master % (tags)",
         ],
         [
             [
@@ -664,6 +712,8 @@ def render_report(
                 _fmt(r.tailored_coverage),
                 _fmt(r.ceiling_coverage),
                 {"higher": "yes", "tie": "tie", "lower": "no", "n/a": "n/a"}[r.outcome],
+                _fmt(r.original_tag_coverage),
+                _fmt(r.ceiling_tag_coverage),
             ]
             for r in res
         ],
@@ -671,7 +721,8 @@ def render_report(
     lines += [
         "",
         f"Higher: {counts['higher']}, ties: {counts['tie']}, lower: {counts['lower']}, "
-        f"not scorable: {counts['n/a']}.",
+        f"not scorable (counted as not higher): {counts['n/a']}. The `(tags)` columns are the "
+        "app's profile scorer, which also counts bullet skill tags (informational).",
     ]
     ties = [r for r in res if r.outcome == "tie"]
     if ties:
