@@ -8,7 +8,7 @@ import pytest
 from pydantic import BaseModel
 
 from app.core.config import Settings
-from app.llm.anthropic_provider import AnthropicProvider
+from app.llm.anthropic_provider import THINKING_HEADROOM_TOKENS, AnthropicProvider
 from app.llm.base import LLMUnavailableError, Message
 from app.llm.fake import FakeProvider
 from app.llm.ollama_provider import OllamaProvider
@@ -47,10 +47,37 @@ def test_anthropic_builds_request_with_stub_client() -> None:
     assert result.parsed.answer == "42"
     assert (result.usage.input_tokens, result.usage.output_tokens) == (11, 7)
     req = stub.requests[0]
-    assert req["model"] == "claude-test" and req["max_tokens"] == 50 and req["temperature"] == 0
+    assert req["model"] == "claude-test" and req["max_tokens"] == 50 + THINKING_HEADROOM_TOKENS
+    assert "temperature" not in req
+    assert req["output_config"] == {"effort": "low"}
     assert req["system"][0]["text"].startswith("be brief")
     assert req["system"][0]["cache_control"] == {"type": "ephemeral"}
     assert req["messages"] == [{"role": "user", "content": "q"}]
+
+
+def test_anthropic_legacy_model_gets_no_effort_or_headroom() -> None:
+    stub = _StubMessages()
+    provider = AnthropicProvider("claude-haiku-4-5", client=SimpleNamespace(messages=stub))
+    provider.complete_json(system="s", messages=[Message("user", "q")], schema=Out, max_tokens=50)
+    req = stub.requests[0]
+    assert req["max_tokens"] == 50 and "output_config" not in req and "temperature" not in req
+
+
+def test_anthropic_refusal_raises_unavailable() -> None:
+    class Refuses:
+        def create(self, **_: Any) -> Any:
+            return SimpleNamespace(
+                content=[],
+                usage=SimpleNamespace(input_tokens=1, output_tokens=0),
+                model="m",
+                stop_reason="refusal",
+            )
+
+    provider = AnthropicProvider("m", client=SimpleNamespace(messages=Refuses()))
+    with pytest.raises(LLMUnavailableError, match="refusal"):
+        provider.complete_json(
+            system="s", messages=[Message("user", "q")], schema=Out, max_tokens=5
+        )
 
 
 def test_anthropic_wraps_sdk_errors_without_leaking_message() -> None:
