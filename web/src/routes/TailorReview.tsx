@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { ApiError, getDiff, postDecisions } from "../api/client";
@@ -60,10 +60,14 @@ function exportNote(item: DiffItem): string {
 function ReviewItem({
   item,
   label,
+  actionName,
+  busy,
   onDecide,
 }: {
   item: DiffItem;
   label: string;
+  actionName: string;
+  busy: boolean;
   onDecide: (id: string, decision: DecisionValue) => void;
 }) {
   const changed = isChanged(item);
@@ -111,7 +115,8 @@ function ReviewItem({
               type="button"
               className="secondary"
               aria-pressed={item.decision === "accept"}
-              aria-label={`${flagged ? "Accept flagged text" : "Accept change"} for ${item.bullet_id}`}
+              aria-disabled={busy}
+              aria-label={`${flagged ? "Accept flagged text" : "Accept change"}: ${actionName}`}
               onClick={() => onDecide(item.bullet_id, "accept")}
             >
               Accept
@@ -120,7 +125,8 @@ function ReviewItem({
               type="button"
               className="secondary"
               aria-pressed={item.decision === "reject"}
-              aria-label={`Reject change for ${item.bullet_id}`}
+              aria-disabled={busy}
+              aria-label={`Reject change: ${actionName}`}
               onClick={() => onDecide(item.bullet_id, "reject")}
             >
               Reject
@@ -144,23 +150,54 @@ function allItems(diff: DiffOut): DiffItem[] {
   return items;
 }
 
+/** Short, unique accessible snippets (first ~6 words) for each changed bullet. */
+function actionNames(diff: DiffOut): Map<string, string> {
+  const changed = allItems(diff).filter(isChanged);
+  const snippets = changed.map((i) => {
+    const words = i.original_text.trim().split(/\s+/).filter(Boolean);
+    const head = words.slice(0, 6).join(" ");
+    return words.length > 6 ? `${head}…` : head || i.bullet_id;
+  });
+  const counts = new Map<string, number>();
+  for (const sn of snippets) counts.set(sn, (counts.get(sn) ?? 0) + 1);
+  const names = new Map<string, string>();
+  changed.forEach((i, idx) => {
+    const sn = snippets[idx]!;
+    names.set(i.bullet_id, (counts.get(sn) ?? 0) > 1 ? `${sn} (item ${idx + 1})` : sn);
+  });
+  return names;
+}
+
 function ReviewView({ id }: { id: string }) {
   const navigate = useNavigate();
   const { data, error, loading } = useLoad(() => getDiff(id));
   const [latest, setLatest] = useState<DiffOut | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [status, setStatus] = useState("");
+  const [saving, setSaving] = useState(false);
   const diff = latest ?? data;
+  const diffRef = useRef<DiffOut | null | undefined>(null);
+  const savingRef = useRef(false);
+  const seqRef = useRef(0);
+  useEffect(() => {
+    diffRef.current = diff;
+  }, [diff]);
 
   async function save(targets: { target_id: string; decision: DecisionValue }[]) {
+    if (savingRef.current) return;
     if (targets.length === 0) {
       setStatus("Nothing to change.");
       return;
     }
+    savingRef.current = true;
+    setSaving(true);
     setSaveError(null);
+    const seq = ++seqRef.current;
     const only = targets.length === 1 ? targets[0] : undefined;
     try {
       const updated = await postDecisions(id, targets);
+      if (seq !== seqRef.current) return;
+      diffRef.current = updated;
       setLatest(updated);
       setStatus(
         only
@@ -168,26 +205,37 @@ function ReviewView({ id }: { id: string }) {
           : `Saved ${targets.length} decisions.`,
       );
     } catch (err) {
+      if (seq !== seqRef.current) return;
       setSaveError(
         err instanceof ApiError ? `Could not save: ${err.message}` : "Could not save your decision.",
       );
       setStatus("");
+    } finally {
+      if (seq === seqRef.current) {
+        savingRef.current = false;
+        setSaving(false);
+      }
     }
   }
 
   function decideOne(targetId: string, decision: DecisionValue) {
-    const current = diff && allItems(diff).find((i) => i.bullet_id === targetId);
+    if (savingRef.current) return;
+    const cur = diffRef.current;
+    const current = cur && allItems(cur).find((i) => i.bullet_id === targetId);
     if (current?.decision === decision) return;
     void save([{ target_id: targetId, decision }]);
   }
 
   function decideMany(decision: DecisionValue, pick: (i: DiffItem) => boolean) {
-    if (!diff) return;
-    const targets = allItems(diff)
+    const cur = diffRef.current;
+    if (savingRef.current || !cur) return;
+    const targets = allItems(cur)
       .filter((i) => pick(i) && i.decision !== decision)
       .map((i) => ({ target_id: i.bullet_id, decision }));
     void save(targets);
   }
+
+  const names = diff ? actionNames(diff) : new Map<string, string>();
 
   return (
     <div>
@@ -217,6 +265,7 @@ function ReviewView({ id }: { id: string }) {
               <button
                 type="button"
                 className="secondary"
+                aria-disabled={saving}
                 onClick={() => decideMany("accept", (i) => i.status === "rephrased")}
               >
                 Accept all safe changes
@@ -224,6 +273,7 @@ function ReviewView({ id }: { id: string }) {
               <button
                 type="button"
                 className="secondary"
+                aria-disabled={saving}
                 onClick={() => decideMany("reject", isChanged)}
               >
                 Reject all
@@ -238,14 +288,17 @@ function ReviewView({ id }: { id: string }) {
             <section aria-labelledby="review-summary-item">
               <h2 id="review-summary-item">Summary</h2>
               <ul className="review-list">
-                <ReviewItem item={diff.summary} label="Summary" onDecide={decideOne} />
+                <ReviewItem item={diff.summary} label="Summary"
+                  actionName={names.get(diff.summary.bullet_id) ?? ""}
+                  busy={saving}
+                  onDecide={decideOne} />
               </ul>
             </section>
           )}
 
-          {diff.sections.map((section) => (
-            <section key={section.kind} aria-labelledby={`review-${section.kind}`}>
-              <h2 id={`review-${section.kind}`}>{section.title}</h2>
+          {diff.sections.map((section, si) => (
+            <section key={`${si}-${section.kind}`} aria-labelledby={`review-section-${si}`}>
+              <h2 id={`review-section-${si}`}>{section.title}</h2>
               {section.entries
                 .filter((e) => e.bullets.length > 0)
                 .map((entry) => (
@@ -260,6 +313,8 @@ function ReviewView({ id }: { id: string }) {
                           key={b.bullet_id}
                           item={b}
                           label={`Bullet ${b.bullet_id}`}
+                          actionName={names.get(b.bullet_id) ?? ""}
+                          busy={saving}
                           onDecide={decideOne}
                         />
                       ))}

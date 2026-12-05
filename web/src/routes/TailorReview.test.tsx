@@ -112,8 +112,8 @@ describe("TailorReview", () => {
       { method: "POST", path: "/tailored/t1/decisions", body: after },
     ]);
     renderApp("/tailored/t1/review");
-    const reject = await screen.findByRole("button", { name: "Reject change for b1" });
-    const accept = screen.getByRole("button", { name: "Accept change for b1" });
+    const reject = await screen.findByRole("button", { name: "Reject change: Built the API with Flask" });
+    const accept = screen.getByRole("button", { name: "Accept change: Built the API with Flask" });
     expect(reject).toHaveAttribute("aria-pressed", "false");
     expect(accept).toHaveAttribute("aria-pressed", "false");
 
@@ -137,9 +137,9 @@ describe("TailorReview", () => {
       { method: "POST", path: "/tailored/t1/decisions", body: after },
     ]);
     renderApp("/tailored/t1/review");
-    await userEvent.click(await screen.findByRole("button", { name: "Accept flagged text for b2" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Accept flagged text: Shipped the second thing" }));
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Accept flagged text for b2" })).toHaveAttribute(
+      expect(screen.getByRole("button", { name: "Accept flagged text: Shipped the second thing" })).toHaveAttribute(
         "aria-pressed",
         "true",
       ),
@@ -188,9 +188,42 @@ describe("TailorReview", () => {
       { path: "/tailored/t1/pdf", status: 503, body: { detail: "no typst" } },
     ]);
     renderApp("/tailored/t1/review");
-    await userEvent.click(await screen.findByRole("button", { name: "Accept change for b1" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Accept change: Built the API with Flask" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/Could not save: Unknown decision/);
     await userEvent.click(screen.getByRole("button", { name: "Continue to export" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Tailored resume" })).toBeInTheDocument();
+  });
+
+  it("serializes rapid toggles: one request in flight, buttons aria-disabled, UI matches applied response", async () => {
+    const after = diff([{ ...safe, decision: "reject", effective_text: safe.original_text }, flagged, same]);
+    const { calls } = mockFetch([
+      { path: "/tailored/t1/diff", body: initial },
+      { method: "POST", path: "/tailored/t1/decisions", body: after, delay: 80 },
+    ]);
+    renderApp("/tailored/t1/review");
+    const reject = await screen.findByRole("button", { name: "Reject change: Built the API with Flask" });
+    const accept = screen.getByRole("button", { name: "Accept change: Built the API with Flask" });
+    reject.focus();
+    await userEvent.click(reject);
+    await userEvent.click(accept);
+    expect(reject).toHaveAttribute("aria-disabled", "true");
+    expect(reject).not.toBeDisabled();
+    expect(screen.getByRole("button", { name: "Reject all" })).toHaveAttribute("aria-disabled", "true");
+    await waitFor(() => expect(reject).toHaveAttribute("aria-pressed", "true"));
+    await waitFor(() => expect(reject).toHaveAttribute("aria-disabled", "false"));
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
+    expect(accept).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("keeps accessible names unique when snippets collide", async () => {
+    const twin = { ...safe, bullet_id: "b4", source_bullet_id: "b4" };
+    mockFetch([{ path: "/tailored/t1/diff", body: diff([safe, twin]) }]);
+    renderApp("/tailored/t1/review");
+    expect(
+      await screen.findByRole("button", { name: "Accept change: Built the API with Flask (item 1)" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Accept change: Built the API with Flask (item 2)" }),
+    ).toBeInTheDocument();
   });
 });
