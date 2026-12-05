@@ -2417,6 +2417,16 @@
             "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
             "title": "Profile Id",
             "type": "string"
+          },
+          "template": {
+            "default": "classic",
+            "enum": [
+              "classic",
+              "modern",
+              "compact"
+            ],
+            "title": "Template",
+            "type": "string"
           }
         },
         "required": [
@@ -2864,6 +2874,29 @@
           "created_at"
         ],
         "title": "TailoredSummaryOut",
+        "type": "object"
+      },
+      "TemplateOut": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "name": {
+            "enum": [
+              "classic",
+              "modern",
+              "compact"
+            ],
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "description"
+        ],
+        "title": "TemplateOut",
         "type": "object"
       },
       "UpdateBulletOp": {
@@ -4058,8 +4091,12 @@
             "name": "template",
             "required": false,
             "schema": {
-              "const": "classic",
               "default": "classic",
+              "enum": [
+                "classic",
+                "modern",
+                "compact"
+              ],
               "title": "Template",
               "type": "string"
             }
@@ -4126,8 +4163,12 @@
             "name": "template",
             "required": false,
             "schema": {
-              "const": "classic",
               "default": "classic",
+              "enum": [
+                "classic",
+                "modern",
+                "compact"
+              ],
               "title": "Template",
               "type": "string"
             }
@@ -4176,6 +4217,31 @@
           }
         },
         "summary": "Render Pdf Endpoint",
+        "tags": [
+          "render"
+        ]
+      }
+    },
+    "/render/templates": {
+      "get": {
+        "operationId": "list_templates_render_templates_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TemplateOut"
+                  },
+                  "title": "Response List Templates Render Templates Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Templates",
         "tags": [
           "render"
         ]
@@ -4413,6 +4479,59 @@
         ]
       }
     },
+    "/tailored/{tailored_id}/docx": {
+      "get": {
+        "description": "Export a stored tailored resume as an ATS-friendly DOCX (FR-12), from the same\nexportable view as the PDF so flagged or rejected text never leaks.",
+        "operationId": "export_tailored_docx_tailored__tailored_id__docx_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tailored_id",
+            "required": true,
+            "schema": {
+              "title": "Tailored Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "paper",
+            "required": false,
+            "schema": {
+              "default": "us-letter",
+              "enum": [
+                "us-letter",
+                "a4"
+              ],
+              "title": "Paper",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Tailored Docx",
+        "tags": [
+          "tailor"
+        ]
+      }
+    },
     "/tailored/{tailored_id}/match": {
       "get": {
         "operationId": "tailored_match_tailored__tailored_id__match_get",
@@ -4474,8 +4593,12 @@
             "name": "template",
             "required": false,
             "schema": {
-              "const": "classic",
               "default": "classic",
+              "enum": [
+                "classic",
+                "modern",
+                "compact"
+              ],
               "title": "Template",
               "type": "string"
             }

@@ -14,6 +14,7 @@ import unicodedata
 from pydantic import BaseModel
 from pypdf import PdfReader
 
+from app.parsing.extract import extract_text
 from app.schemas.tailored import TailoredResume
 
 _TRANSLATE = str.maketrans(
@@ -101,15 +102,15 @@ def _expected_items(resume: TailoredResume) -> list[tuple[str, str]]:
     return items
 
 
-def ats_check(pdf: bytes, resume: TailoredResume) -> AtsReport:
-    """Verify headings, entry titles, skills and bullets are recoverable, in order, from ``pdf``."""
-    raw, pages = extract_pdf_text(pdf)
+def _match_items(
+    raw: str, expected: list[tuple[str, str]]
+) -> tuple[str, list[AtsItem], list[AtsItem]]:
+    """Sequentially match ``expected`` in ``raw``; return (normalised text, missing, misordered)."""
     haystack = normalise(raw)
     masked = haystack  # same text with already-matched spans blanked out
     cursor = 0
     missing: list[AtsItem] = []
     misordered: list[AtsItem] = []
-    expected = _expected_items(resume)
     for kind, text in expected:
         needle = normalise(text)
         if not needle:
@@ -125,9 +126,42 @@ def ats_check(pdf: bytes, resume: TailoredResume) -> AtsReport:
             misordered.append(AtsItem(kind=kind, text=text, found=True, in_order=False))
         else:
             missing.append(AtsItem(kind=kind, text=text, found=False))
+    return haystack, missing, misordered
+
+
+def ats_check(pdf: bytes, resume: TailoredResume) -> AtsReport:
+    """Verify headings, entry titles, skills and bullets are recoverable, in order, from ``pdf``."""
+    raw, pages = extract_pdf_text(pdf)
+    expected = _expected_items(resume)
+    haystack, missing, misordered = _match_items(raw, expected)
     return AtsReport(
         ok=not missing and not misordered and pages >= 1 and bool(haystack),
         page_count=pages,
+        checked=len(expected),
+        missing=missing,
+        out_of_order=misordered,
+    )
+
+
+def docx_ats_check(data: bytes, resume: TailoredResume) -> AtsReport:
+    """Re-extract a DOCX with the upload parser and verify every item is recovered in order.
+
+    Also requires the name and section headings to carry a real ``Heading`` style and bullets
+    to be list paragraphs, since that is what makes a DOCX machine-readable.
+    """
+    doc = extract_text(data, "resume.docx", None)
+    expected = _expected_items(resume)
+    haystack, missing, misordered = _match_items(doc.text, expected)
+    headings = {normalise(x.text) for x in doc.lines if (x.style or "").startswith("Heading")}
+    listed = {normalise(x.text) for x in doc.lines if x.is_list}
+    for kind, text in expected:
+        if kind in ("name", "heading") and normalise(text) not in headings:
+            missing.append(AtsItem(kind=f"{kind}_style", text=text, found=False))
+        elif kind == "bullet" and normalise(text) not in listed:
+            missing.append(AtsItem(kind="bullet_style", text=text, found=False))
+    return AtsReport(
+        ok=not missing and not misordered and bool(haystack),
+        page_count=doc.page_count,
         checked=len(expected),
         missing=missing,
         out_of_order=misordered,
