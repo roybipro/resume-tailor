@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.db.models import (
     LOCAL_USER_ID,
     Application,
+    CoverLetter,
     Job,
     LlmRun,
     Profile,
@@ -256,7 +257,16 @@ def delete_all_user_data(db: Session, user_id: str = LOCAL_USER_ID) -> None:
     Stored upload files are not touched here: the caller must call ``storage.delete_all()``
     only after the transaction commits, so a failed commit never loses files.
     """
-    for model in (Application, TailoredDecision, TailoredResume, LlmRun, Job, Profile, Upload):
+    for model in (
+        Application,
+        CoverLetter,
+        TailoredDecision,
+        TailoredResume,
+        LlmRun,
+        Job,
+        Profile,
+        Upload,
+    ):
         db.execute(delete(model).where(model.user_id == user_id))
     db.flush()
     db.expire_all()
