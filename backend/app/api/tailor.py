@@ -18,12 +18,13 @@ from app.llm.base import LLMProvider
 from app.render.typst import make_page_counter, typst_available
 from app.schemas.common import RequiredId, StrictModel
 from app.schemas.tailored import TailoredResume
+from app.services import decisions as decisions_service
 from app.services import tailoring as service
 from app.services.profiles import ProfileNotFoundError, VersionNotFoundError
 from app.tailor.budget import PageCounter
 from app.tailor.engine import DropKind, TailorInvariantError, TailorReport
 from app.tailor.retrieval import DenseReranker, get_dense_reranker
-from app.verify.policy import VerificationReport, export_view
+from app.verify.policy import VerificationReport
 from app.verify.verifier import Verifier
 
 logger = logging.getLogger(__name__)
@@ -205,12 +206,13 @@ def export_tailored_pdf(
     """Render a stored tailored resume to PDF (FR-7).
 
     Rendered from :func:`app.verify.policy.export_view`: a flagged bullet or summary is shown
-    with its original text unless the user accepted it (NFR Accuracy)."""
+    with its original text unless the user accepted it (NFR Accuracy); rejected changes show the
+    original text (FR-9)."""
     try:
         row = service.get_tailored(db, tailored_id)
     except service.TailoredNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Tailored resume not found.") from exc
-    pdf = render_or_http_error(export_view(service.stored_resume(row)), template, paper)
+    pdf = render_or_http_error(decisions_service.exportable_resume(db, row), template, paper)
     return Response(
         pdf,
         media_type="application/pdf",

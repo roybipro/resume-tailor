@@ -31,3 +31,11 @@ export type SupportingBullet = S["SupportingBullet"];
 export type Gap = S["Gap"];
 
 export type Paper = "us-letter" | "a4";
+
+export type DiffOut = S["DiffOut"];
+export type DiffItem = S["DiffItem"];
+export type DiffEntry = S["DiffEntry"];
+export type DiffSection = S["DiffSection"];
+export type DiffCounts = S["DiffCounts"];
+export type DiffOp = S["DiffOp"];
+export type DecisionValue = "accept" | "reject";

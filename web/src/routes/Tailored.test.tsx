@@ -63,6 +63,10 @@ describe("Tailored", () => {
     ]);
     const { container } = renderApp("/tailored/abcdef123456");
     expect(await screen.findByText("Built the first thing")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Review changes" })).toHaveAttribute(
+      "href",
+      "/tailored/abcdef123456/review",
+    );
     expect(screen.getByText("Source: b1")).toBeInTheDocument();
     expect(screen.getByText("Source: b2")).toBeInTheDocument();
     expect(screen.getByText(/Reverted to original/)).toBeInTheDocument();

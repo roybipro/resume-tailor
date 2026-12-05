@@ -1,5 +1,7 @@
 import type {
   AnalyzeResponse,
+  DecisionValue,
+  DiffOut,
   JobSummary,
   MatchReport,
   MasterProfile,
@@ -160,4 +162,16 @@ export function pdfUrl(id: string, paper: Paper): string {
 export async function fetchPdf(id: string, paper: Paper): Promise<Blob> {
   const res = await send(`/tailored/${encodeURIComponent(id)}/pdf?paper=${paper}`);
   return res.blob();
+}
+
+export const getDiff = (id: string) => json<DiffOut>(`/tailored/${encodeURIComponent(id)}/diff`);
+
+export function postDecisions(
+  id: string,
+  decisions: { target_id: string; decision: DecisionValue }[],
+): Promise<DiffOut> {
+  return json<DiffOut>(
+    `/tailored/${encodeURIComponent(id)}/decisions`,
+    jsonBody("POST", { decisions }),
+  );
 }

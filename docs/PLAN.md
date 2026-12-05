@@ -6,9 +6,10 @@ Source of truth for *what* to build: [PRD.md](PRD.md). This file covers *how*: a
 
 *Updated by the lead after each milestone so a successor can resume from the repo alone.*
 
-- **Current milestone:** M7 (`feat/grounding-verifier`, issue #8). Done: M0 (#16), M1 (#18), M2 (#19), M3 (#20), M5 (#21), M4 (#22), M6 (#23), MVP acceptance suite (#24, see [ACCEPTANCE.md](ACCEPTANCE.md)). Released: `v0.1.0`.
+- **Current milestone:** M10 (`feat/docx-and-templates`, issue #11). Done: M0 (#16), M1 (#18), M2 (#19), M3 (#20), M5 (#21), M4 (#22), M6 (#23), MVP acceptance (#24), M7 (#25), M8 (#26), M9 (#28). Released: `v0.1.0` (MVP), `v1.1.0` (M7-M9).
 - **Open PR not from the lead:** #17 (`copilot/chorescaffold`) duplicates M0; left open for the owner to decide.
-- **Known follow-ups:** rephrase checker allows reordering numbers within a bullet (e.g. swapping from/to values) — to address in the M7 verifier; tailoring report is not persisted (needed for M9 diff review); CJK/emoji glyphs dropped by the bundled font.
+- **Known follow-ups:** real NLI model and real-LLM runs are unverified (no model downloads / API key in the build environment); no free-text editing of tailored bullets; CJK/emoji glyphs dropped by the bundled font.
+- **Local test DBs:** parallel worktrees should set `RT_TEST_DATABASE_URL` to their own database (e.g. `resume_tailor_test_m9`) because branches can carry different migration heads.
 - **Issues:** milestone Mn is GitHub issue #(n+1). GitHub milestones: MVP, v1.1, v1.2, v2.
 - **Local ports:** Postgres+pgvector on 5434 (`docker compose up -d db`), backend on 8010, web on 5174 (`/api` proxied to backend).
 - **Delegation mechanism:** the lead uses the Agent tool (synchronous) with a `model` parameter; workers edit files and run tests but never commit; the lead reviews, re-runs checks and commits. Parallel milestones run in git worktrees under `~/Developer/rt-worktrees/`.

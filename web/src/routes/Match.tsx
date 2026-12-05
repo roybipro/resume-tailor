@@ -161,7 +161,7 @@ function ContinuePanel({ jobId, profileId }: { jobId: string; profileId: string 
     setRunning(true);
     try {
       const result = await tailor({ profile_id: profileId, job_id: jobId, max_pages: 1 });
-      navigate(`/tailored/${result.tailored_id}`, { state: { report: result.report } });
+      navigate(`/tailored/${result.tailored_id}/review`, { state: { report: result.report } });
     } catch (err) {
       setError(errorText(err));
       setRunning(false);

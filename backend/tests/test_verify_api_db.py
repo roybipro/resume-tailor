@@ -286,4 +286,4 @@ def test_migration_0003_up_and_down(migrated_db: None) -> None:
     assert _report_column_exists()
     with engine.connect() as connection:
         version = connection.execute(text("SELECT version_num FROM alembic_version")).scalar()
-    assert version == "0003_tailored_report"
+    assert version == "0004_bullet_decisions"

@@ -7,6 +7,7 @@ import NewJob from "./routes/NewJob";
 import Onboarding from "./routes/Onboarding";
 import ProfileEditor from "./routes/ProfileEditor";
 import Tailored from "./routes/Tailored";
+import TailorReview from "./routes/TailorReview";
 
 function NotFound() {
   return (
@@ -73,6 +74,7 @@ export default function App() {
           <Route path="/jobs/new" element={<NewJob />} />
           <Route path="/jobs/:jobId/match" element={<Match />} />
           <Route path="/tailored/:id" element={<Tailored />} />
+          <Route path="/tailored/:id/review" element={<TailorReview />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>

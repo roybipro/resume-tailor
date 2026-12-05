@@ -65,6 +65,15 @@ describe("NewJob", () => {
         },
       },
       {
+        path: "/tailored/t1/diff",
+        body: {
+          tailored_id: "t1",
+          summary: null,
+          sections: [],
+          counts: { bullets: 0, unchanged: 0, rephrased: 0, flagged: 0, reverted: 0, accepted: 0, rejected: 0, undecided: 0 },
+        },
+      },
+      {
         path: "/tailored/t1",
         body: {
           id: "t1",
@@ -97,11 +106,13 @@ describe("NewJob", () => {
     await userEvent.click(screen.getByRole("button", { name: "Tailor now" }));
     expect(await screen.findByText(/Tailoring your resume… 0 s elapsed/)).toBeInTheDocument();
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Tailored resume" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Review tailored changes" }),
+    ).toBeInTheDocument();
     const tailorBody = JSON.parse(String(calls.find((c) => c.url === "/tailor")?.body)) as unknown;
     expect(tailorBody).toEqual({ profile_id: "p1", job_id: "j1", max_pages: 2 });
-    // report counts passed through navigation state
-    expect(await screen.findByText(/Unchanged bullets: 1/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Continue to export" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Tailored resume" })).toBeInTheDocument();
   });
 
   it("shows an API error when analysis fails", async () => {

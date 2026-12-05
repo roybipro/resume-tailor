@@ -10,6 +10,7 @@ from typing import Any
 
 from sqlalchemy import (
     BigInteger,
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Integer,
@@ -175,4 +176,27 @@ class Application(Base):
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="saved")
     applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_at: Mapped[datetime] = _created_at()
+
+
+class TailoredDecision(Base):
+    """One accept/reject decision on a tailored bullet (or the summary). Append-only: the latest
+    decision per ``(tailored_resume_id, target_id)`` wins (migration ``0004_bullet_decisions``)."""
+
+    __tablename__ = "tailored_decisions"
+    __table_args__ = (
+        CheckConstraint("decision IN ('accept', 'reject')", name="ck_tailored_decisions_value"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = _user_fk()
+    tailored_resume_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("tailored_resumes.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    target_id: Mapped[str] = mapped_column(String(100), nullable=False)
+    """A bullet ID (the profile bullet it cites) or ``"summary"``."""
+    decision: Mapped[str] = mapped_column(String(10), nullable=False)
     created_at: Mapped[datetime] = _created_at()

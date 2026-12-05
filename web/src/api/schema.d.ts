@@ -305,6 +305,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tailored/{tailored_id}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Decisions
+         * @description Append accept/reject decisions (latest per target wins) and return the updated diff.
+         */
+        post: operations["post_decisions_tailored__tailored_id__decisions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tailored/{tailored_id}/diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Diff */
+        get: operations["get_diff_tailored__tailored_id__diff_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tailored/{tailored_id}/match": {
         parameters: {
             query?: never;
@@ -334,7 +371,8 @@ export interface paths {
          * @description Render a stored tailored resume to PDF (FR-7).
          *
          *     Rendered from :func:`app.verify.policy.export_view`: a flagged bullet or summary is shown
-         *     with its original text unless the user accepted it (NFR Accuracy).
+         *     with its original text unless the user accepted it (NFR Accuracy); rejected changes show the
+         *     original text (FR-9).
          */
         get: operations["export_tailored_pdf_tailored__tailored_id__pdf_get"];
         put?: never;
@@ -512,6 +550,21 @@ export interface components {
             /** Problems */
             problems?: string[];
         };
+        /** DecisionIn */
+        DecisionIn: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "accept" | "reject";
+            /** Target Id */
+            target_id: string;
+        };
+        /** DecisionsIn */
+        DecisionsIn: {
+            /** Decisions */
+            decisions: components["schemas"]["DecisionIn"][];
+        };
         /** DeleteBulletOp */
         DeleteBulletOp: {
             /** Bullet Id */
@@ -531,6 +584,97 @@ export interface components {
              * @enum {string}
              */
             op: "delete_entry";
+        };
+        /** DiffCounts */
+        DiffCounts: {
+            /** Accepted */
+            accepted: number;
+            /** Bullets */
+            bullets: number;
+            /** Flagged */
+            flagged: number;
+            /** Rejected */
+            rejected: number;
+            /** Rephrased */
+            rephrased: number;
+            /** Reverted */
+            reverted: number;
+            /** Unchanged */
+            unchanged: number;
+            /** Undecided */
+            undecided: number;
+        };
+        /** DiffEntry */
+        DiffEntry: {
+            /** Bullets */
+            bullets: components["schemas"]["DiffItem"][];
+            /** Source Entry Id */
+            source_entry_id: string;
+            /** Subtitle */
+            subtitle: string | null;
+            /** Title */
+            title: string;
+        };
+        /**
+         * DiffItem
+         * @description One bullet (or the summary) with the original-vs-tailored diff and the user's decision.
+         *
+         *     ``effective_text`` is what a downloaded PDF shows right now (decisions applied, flagged
+         *     text hidden unless accepted); ``None`` only for a summary that would be left out.
+         */
+        DiffItem: {
+            /** Bullet Id */
+            bullet_id: string;
+            /** Decision */
+            decision: ("accept" | "reject") | null;
+            /** Effective Text */
+            effective_text: string | null;
+            /** Flags */
+            flags: string[];
+            /** Ops */
+            ops: components["schemas"]["DiffOp"][];
+            /** Original Text */
+            original_text: string;
+            /** Source Bullet Id */
+            source_bullet_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "unchanged" | "rephrased" | "reverted" | "flagged";
+            /** Tailored Text */
+            tailored_text: string;
+        };
+        /** DiffOp */
+        DiffOp: {
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "equal" | "insert" | "delete";
+            /** Text */
+            text: string;
+        };
+        /** DiffOut */
+        DiffOut: {
+            counts: components["schemas"]["DiffCounts"];
+            /** Sections */
+            sections: components["schemas"]["DiffSection"][];
+            summary: components["schemas"]["DiffItem"] | null;
+            /** Tailored Id */
+            tailored_id: string;
+        };
+        /** DiffSection */
+        DiffSection: {
+            /** Entries */
+            entries: components["schemas"]["DiffEntry"][];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "experience" | "projects" | "skills" | "education" | "publications";
+            /** Title */
+            title: string;
         };
         /** DroppedOut */
         DroppedOut: {
@@ -1945,6 +2089,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TailoredOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_decisions_tailored__tailored_id__decisions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tailored_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiffOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_diff_tailored__tailored_id__diff_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tailored_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiffOut"];
                 };
             };
             /** @description Validation Error */
