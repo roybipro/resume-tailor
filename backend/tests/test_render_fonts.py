@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -20,8 +21,10 @@ from app.render.typst import TEMPLATES, count_pages, font_path_args, render_pdf
 from app.schemas.tailored import TailoredResume
 from tests.render_support import sample_resume
 
+_REQUIRE = os.environ.get("RT_REQUIRE_CJK_FONTS") == "1"
+# With RT_REQUIRE_CJK_FONTS=1 a missing typst must fail, not skip.
 pytestmark = pytest.mark.skipif(
-    shutil.which("typst") is None, reason="the typst CLI is not on PATH"
+    shutil.which("typst") is None and not _REQUIRE, reason="the typst CLI is not on PATH"
 )
 
 _CJK_FAMILY = re.compile(
@@ -29,15 +32,20 @@ _CJK_FAMILY = re.compile(
     re.IGNORECASE,
 )
 _EMOJI_FAMILY = re.compile(r"Color Emoji|Segoe UI Emoji", re.IGNORECASE)
-_REQUIRE = os.environ.get("RT_REQUIRE_CJK_FONTS") == "1"
 
 
 def _installed_families() -> str:
     binary = shutil.which("typst")
-    assert binary is not None
-    proc = subprocess.run(  # noqa: S603 - fixed argv
-        [binary, "fonts", *font_path_args()], capture_output=True, text=True, check=True
-    )
+    assert binary is not None, "the typst CLI is not on PATH"
+    with tempfile.TemporaryDirectory() as home:  # same minimal env as the renderer
+        proc = subprocess.run(  # noqa: S603 - fixed argv
+            [binary, "fonts", *font_path_args()],
+            capture_output=True,
+            text=True,
+            check=True,
+            cwd=home,
+            env={"PATH": "/usr/bin:/bin", "HOME": home, "SOURCE_DATE_EPOCH": "0"},
+        )
     return proc.stdout
 
 
@@ -90,8 +98,8 @@ def test_cjk_cover_letter_renders() -> None:
 
 
 def test_emoji_renders_without_breaking_neighbours() -> None:
-    """Emoji extraction from PDFs is font-dependent, so only assert a clean one-page render
-    in which the surrounding text is intact and the emoji font was actually used."""
+    """Emoji are drawn as images or paths (not embedded text fonts) and their extraction is
+    font-dependent, so only assert a clean one-page render with intact surrounding text."""
     _require(_EMOJI_FAMILY, "color emoji")
     resume = sample_resume().model_copy(deep=True)
     bullet = resume.sections[0].entries[0].bullets[0]
@@ -117,5 +125,8 @@ def test_font_path_args_from_settings(monkeypatch: pytest.MonkeyPatch, tmp_path:
         "--font-path",
         str(tmp_path / "x"),
     ]
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(get_settings(), "font_paths", "rel/fonts")
+    assert font_path_args() == ["--font-path", str((tmp_path / "rel/fonts").resolve())]
     monkeypatch.setattr(get_settings(), "font_paths", "")
     assert font_path_args() == []

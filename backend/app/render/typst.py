@@ -77,12 +77,10 @@ def font_path_args() -> list[str]:
     System fonts stay enabled (``--ignore-system-fonts`` is not passed), so fonts installed by the
     OS packages (e.g. ``fonts-noto-cjk``) are found too; these paths add to them.
     """
-    raw = get_settings().font_paths
+    # typst runs with cwd=<temp root>, so relative entries must be made absolute here.
+    parts = [x.strip() for x in get_settings().font_paths.split(os.pathsep) if x.strip()]
     return [
-        arg
-        for part in raw.split(os.pathsep)
-        if part.strip()
-        for arg in ("--font-path", part.strip())
+        arg for part in parts for arg in ("--font-path", str(Path(part).expanduser().resolve()))
     ]
 
 
