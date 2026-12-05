@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react";
 import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
 
+import ApplicationDetail from "./routes/ApplicationDetail";
+import Applications from "./routes/Applications";
 import CoverLetter from "./routes/CoverLetter";
 import Dashboard from "./routes/Dashboard";
 import Match from "./routes/Match";
@@ -63,6 +65,9 @@ export default function App() {
             <li>
               <NavLink to="/jobs/new">New job</NavLink>
             </li>
+            <li>
+              <NavLink to="/applications">Applications</NavLink>
+            </li>
           </ul>
         </nav>
       </header>
@@ -76,6 +81,8 @@ export default function App() {
           <Route path="/jobs/:jobId/match" element={<Match />} />
           <Route path="/tailored/:id" element={<Tailored />} />
           <Route path="/tailored/:id/review" element={<TailorReview />} />
+          <Route path="/applications" element={<Applications />} />
+          <Route path="/applications/:id" element={<ApplicationDetail />} />
           <Route path="/cover-letters/:id" element={<CoverLetter />} />
           <Route path="*" element={<NotFound />} />
         </Routes>

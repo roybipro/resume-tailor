@@ -18,6 +18,7 @@ import type {
   TemplateInfo,
   TemplateName,
 } from "../api/types";
+import LogApplication from "../components/ApplicationForm";
 import { ErrorAlert } from "../components/common";
 import { useLoad } from "../components/useLoad";
 
@@ -399,6 +400,7 @@ function TailoredView({ id }: { id: string }) {
               </section>
             ))}
           </section>
+          <LogApplication tailoredId={id} />
           <CoverLetterPanel id={id} />
           <PdfPanel id={id} />
         </>

@@ -1,0 +1,102 @@
+"""Application tracker (FR-14): log which tailored resume version was sent for which job.
+
+The linked tailored resume is immutable, so an application always resolves to the exact resume
+that was sent, however the profile is edited afterwards. Functions flush but never commit.
+"""
+
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.db.models import LOCAL_USER_ID, Application, Job, ProfileVersion, TailoredResume
+from app.services.tailoring import get_tailored
+
+
+class ApplicationNotFoundError(Exception):
+    """No application with that ID."""
+
+
+@dataclass
+class ApplicationView:
+    application: Application
+    job: Job
+    resume: TailoredResume | None
+    profile_version_number: int | None
+
+
+def create_application(
+    db: Session,
+    *,
+    tailored_resume_id: str,
+    status: str,
+    applied_at: datetime | None,
+    notes: str,
+) -> ApplicationView:
+    """Raises :class:`TailoredNotFoundError`; ``job_id`` comes from the tailored resume."""
+    resume = get_tailored(db, tailored_resume_id)
+    if applied_at is None and status == "applied":
+        applied_at = datetime.now(UTC)
+    row = Application(
+        user_id=LOCAL_USER_ID,
+        job_id=resume.job_id,
+        tailored_resume_id=resume.id,
+        status=status,
+        applied_at=applied_at,
+        notes=notes,
+        created_at=datetime.now(UTC),
+    )
+    db.add(row)
+    db.flush()
+    return get_application(db, row.id)
+
+
+def _views(db: Session, stmt: Any) -> list[ApplicationView]:
+    rows = db.execute(stmt).all()
+    return [ApplicationView(app, job, resume, number) for app, job, resume, number in rows]
+
+
+def _base_select() -> Any:
+    return (
+        select(Application, Job, TailoredResume, ProfileVersion.version_number)
+        .join(Job, Job.id == Application.job_id)
+        .outerjoin(TailoredResume, TailoredResume.id == Application.tailored_resume_id)
+        .outerjoin(ProfileVersion, ProfileVersion.id == TailoredResume.profile_version_id)
+        .where(Application.user_id == LOCAL_USER_ID)
+    )
+
+
+def list_applications(db: Session, status: str | None = None) -> list[ApplicationView]:
+    stmt = _base_select()
+    if status is not None:
+        stmt = stmt.where(Application.status == status)
+    return _views(db, stmt.order_by(Application.created_at.desc(), Application.id.desc()))
+
+
+def get_application(db: Session, application_id: str) -> ApplicationView:
+    views = _views(db, _base_select().where(Application.id == application_id))
+    if not views:
+        raise ApplicationNotFoundError(application_id)
+    return views[0]
+
+
+def update_application(
+    db: Session, application_id: str, changes: dict[str, Any]
+) -> ApplicationView:
+    """Apply ``changes`` (any of ``status``, ``applied_at``, ``notes``) to an application."""
+    view = get_application(db, application_id)
+    row = view.application
+    for key, value in changes.items():
+        setattr(row, key, value)
+    if "applied_at" not in changes and row.status == "applied" and row.applied_at is None:
+        row.applied_at = datetime.now(UTC)
+    db.flush()
+    return view
+
+
+def delete_application(db: Session, application_id: str) -> None:
+    row = get_application(db, application_id).application
+    db.delete(row)
+    db.flush()
