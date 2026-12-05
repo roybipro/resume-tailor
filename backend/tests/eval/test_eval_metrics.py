@@ -134,6 +134,9 @@ def test_smoke_report_on_two_jds(db_client: TestClient, tmp_path: Path) -> None:
         assert r.original_coverage is not None and r.original_coverage <= r.ceiling_coverage
         assert r.previous_original is not None and r.previous_tailored is not None
         assert r.untagged_original is not None and r.untagged_tailored is not None
+        assert r.bullets_only_original is not None
+        assert r.bullets_only_original <= r.original_coverage
+        assert r.unresolved_sources == []
 
     rows = m.summarize(result.results)
     by_name = {row.name.split(" (")[0]: row for row in rows}
@@ -156,6 +159,7 @@ def test_smoke_report_on_two_jds(db_client: TestClient, tmp_path: Path) -> None:
     assert "| Metric | MVP target | v1.2 target | Result | MVP | v1.2 |" in text
     assert "Previous method" in text and "generic one-page subset" in text
     assert "Tag counting (measurement only)" in text
+    assert "citing a source ID not in the master profile (no tags counted): 0." in text
 
 
 def test_exit_code_depends_only_on_prd_mvp_failures() -> None:

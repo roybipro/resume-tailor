@@ -64,10 +64,12 @@ def generic_one_page(master: MasterProfile) -> MasterProfile:
 
 def describe(original: MasterProfile) -> str:
     """One line naming what the original contains (for the report header)."""
-    parts = [
-        f"{e.title} at {e.company}" + f" ({len(e.bullets)} bullets)" for e in original.experience
-    ]
-    parts += [f"project {p.name} ({len(p.bullets)} bullets)" for p in original.projects]
+    parts = [f"{e.title} at {e.company} ({_count(len(e.bullets))})" for e in original.experience]
+    parts += [f"project {p.name} ({_count(len(p.bullets))})" for p in original.projects]
     bullets = sum(1 for _ in original.iter_bullets())
     skills = sum(len(g.items) for g in original.skills)
-    return f"{'; '.join(parts)}; {bullets} bullets in total, {skills} listed skills"
+    return f"{'; '.join(parts)}; {_count(bullets)} in total, {skills} listed skills"
+
+
+def _count(n: int) -> str:
+    return f"{n} bullet" if n == 1 else f"{n} bullets"

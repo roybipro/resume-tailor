@@ -36,6 +36,25 @@ def tagged_source(resume: TailoredResume, profile: MasterProfile) -> CoverageSou
     return CoverageSource(bullets, list(base.listed_skills))
 
 
+def bullets_only(resume: TailoredResume) -> TailoredResume:
+    """``resume`` without listed skills: no skills section and no project technologies."""
+    sections = [
+        s.model_copy(update={"entries": [e.model_copy(update={"skills": []}) for e in s.entries]})
+        for s in resume.sections
+        if s.kind != "skills"
+    ]
+    return resume.model_copy(update={"sections": sections})
+
+
+def unresolved_sources(resume: TailoredResume, master: MasterProfile) -> list[str]:
+    """``source_bullet_id`` values of ``resume`` that name no bullet of ``master`` (their tags
+    cannot be looked up)."""
+    known = master.bullet_index()
+    return [
+        b.source_bullet_id for _, _, b in resume.iter_bullets() if b.source_bullet_id not in known
+    ]
+
+
 def measurement_vocab(master: MasterProfile) -> SkillVocab:
     """The vocabulary every resume of one evaluation is scored with."""
     return SkillVocab.from_profile(master)

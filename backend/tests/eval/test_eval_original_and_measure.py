@@ -166,3 +166,38 @@ def test_same_scorer_orders_original_below_master(master: MasterProfile) -> None
     assert measure.uncovered_must_haves(report) == [
         r.text for r in report.requirements if r.priority == "must" and r.status != "covered"
     ]
+
+
+def test_describe_uses_singular_for_one_bullet(master: MasterProfile) -> None:
+    text = describe(generic_one_page(master))
+    assert "(1 bullets)" not in text
+    one = generic_one_page(master)
+    one = one.model_copy(
+        update={
+            "projects": [
+                one.projects[0].model_copy(update={"bullets": one.projects[0].bullets[:1]})
+            ]
+        }
+    )
+    assert f"project {one.projects[0].name} (1 bullet)" in describe(one)
+
+
+def test_bullets_only_drops_listed_skills_and_unresolved_ids_are_reported(
+    master: MasterProfile,
+) -> None:
+    resume = resume_from_profile(generic_one_page(master))
+    stripped = measure.bullets_only(resume)
+    assert all(s.kind != "skills" for s in stripped.sections)
+    assert all(not e.skills for s in stripped.sections for e in s.entries)
+    assert [b.source_bullet_id for _, _, b in stripped.iter_bullets()] == [
+        b.source_bullet_id for _, _, b in resume.iter_bullets()
+    ]
+    assert measure.unresolved_sources(resume, master) == []
+    entry = resume.sections[0].entries[0]
+    ghost = TailoredBullet(
+        source_bullet_id="b_ghost", text="Did things", original_text="Did things"
+    )
+    entry = entry.model_copy(update={"bullets": [*entry.bullets, ghost]})
+    section = resume.sections[0].model_copy(update={"entries": [entry]})
+    resume = resume.model_copy(update={"sections": [section]})
+    assert measure.unresolved_sources(resume, master) == ["b_ghost"]

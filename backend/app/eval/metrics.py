@@ -212,6 +212,10 @@ class JDResult:
     bullets: int
     ceiling_gaps: list[str] = field(default_factory=list)
     """Must-haves the whole master profile does not fully cover (no selection can)."""
+    bullets_only_original: float | None = None
+    """The original without listed skills (no skills section, no project technologies)."""
+    unresolved_sources: list[str] = field(default_factory=list)
+    """Tailored ``source_bullet_id`` values not in the master profile (no tags counted)."""
 
     @property
     def outcome(self) -> Outcome:
@@ -306,6 +310,9 @@ def evaluate_jd(
     ceiling_report = measure.measure_report(resume_from_profile(full), analysis, full)
     ceiling = ceiling_report.must_have_coverage
     untagged_original = measure.must_have_coverage(original_resume, analysis, full, tags=False)
+    bullets_only_original = measure.must_have_coverage(
+        measure.bullets_only(original_resume), analysis, full
+    )
     untagged_tailored = measure.must_have_coverage(run.resume, analysis, full, tags=False)
     # Previous method, kept for comparison: profile_sample.json vs the app's tailored score.
     previous_original = _unchanged_coverage(sample_profile, analysis)
@@ -340,6 +347,8 @@ def evaluate_jd(
         pages=count_pages(run.pdf),
         bullets=sum(1 for _ in run.resume.iter_bullets()),
         ceiling_gaps=measure.uncovered_must_haves(ceiling_report),
+        bullets_only_original=bullets_only_original,
+        unresolved_sources=measure.unresolved_sources(run.resume, full),
     )
 
 
@@ -640,9 +649,11 @@ LIMITATIONS = [
     "(`acceptance.bullet_problems`). Summary and citations: `check_citations` verifies each "
     "bullet's and the summary's source IDs, that a summary other than the profile's own is "
     "grounded (numbers and skills) and extractive (each sentence a closed-allowlist rephrase of "
-    "a cited source sentence), and the structural invariants of the resume. Claims that use "
-    "neither numbers nor vocabulary skills (for example a changed verb or scope) are not "
-    "detectable by either check.",
+    "a cited source sentence), and the structural invariants of the resume. This count does not "
+    "re-check other wording of a rephrased bullet (for example a changed verb or scope): the "
+    "verifier's closed-vocabulary rephrase check (`app/grounding/rephrase.py`) handles that "
+    "during tailoring, and meaning changes through words that check treats as interchangeable "
+    "are not detected. With the fake provider no bullet is rephrased.",
     "**Metrics not measurable offline.** User edits per tailored resume and interview callback "
     "rate need real usage; the figures shown come from whatever the configured database holds "
     "(this harness rolls back its own writes).",
@@ -678,12 +689,28 @@ def coverage_analysis(results: Sequence[JDResult]) -> list[str]:
         "original resume already reaches the master profile's coverage: tailoring cannot add "
         "must-have evidence the profile does not contain (typically requirements such as years "
         "of experience, degrees, statistics or domain knowledge, which no skill bullet backs; "
-        "listed per tie above). For these JDs the profile's evidence is already on the generic "
-        "one-page original (its bullets alone reach the ceiling on most of them; the skills "
-        "section, listed in full on both resumes, closes the rest), so the extra master-profile "
-        "content has nothing left to add. Breaking such ties needs a broader master profile "
-        "or JDs closer to it, not a different measurement."
+        "listed per tie above)."
     )
+    if at_ceiling:
+        by_bullets = [
+            r
+            for r in at_ceiling
+            if r.bullets_only_original is not None
+            and r.ceiling_coverage is not None
+            and r.bullets_only_original >= r.ceiling_coverage
+        ]
+        needs_skills = [r for r in at_ceiling if r not in by_bullets]
+        lines.append(
+            f"- Of those {len(at_ceiling)}, the original's bullets alone (no skills section, no "
+            f"project technologies) reach the ceiling on {len(by_bullets)}; on "
+            f"{len(needs_skills)} the listed skills, shown in full on both resumes, are needed"
+            + (": " + ", ".join(r.entry.id for r in needs_skills) + "." if needs_skills else ".")
+        )
+        lines.append(
+            "- Interpretation (not measured): on these JDs the master profile holds no evidence "
+            "beyond the generic one-page original, so a broader master profile or JDs closer to "
+            "it, rather than a different measurement, would be needed to break the ties."
+        )
     methods = (
         ("scoring without tags", "untagged_outcome"),
         ("previous method", "previous_outcome"),
@@ -835,6 +862,14 @@ def render_report(
         f"- Without tags (same original and tailored resumes): {_counts_text(untagged, len(res))}.",
         f"- Previous method (`profile_sample.json` as the original, no tags): "
         f"{_counts_text(previous, len(res))}.",
+        f"- Tailored bullets citing a source ID not in the master profile (no tags counted): "
+        f"{sum(len(r.unresolved_sources) for r in res)}"
+        + "".join(
+            f"; {r.entry.id}: {', '.join(r.unresolved_sources)}"
+            for r in res
+            if r.unresolved_sources
+        )
+        + ".",
     ]
     ties = [r for r in res if r.outcome == "tie"]
     if ties:
