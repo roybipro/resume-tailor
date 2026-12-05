@@ -48,3 +48,6 @@ Every delegated task is recorded here: who did it, on which model, on which bran
 | 2026-12-05 | M10-M12 | Implementation (parallel worktrees) | Implementers | Sonnet (M10, M12), Opus (M11) (Agent tool) | `feat/docx-and-templates`, `feat/cover-letter`, `feat/application-tracker` | #29, #30, #31 | Done |
 | 2026-12-05 | M10-M12 | Reviews | Reviewers (ecc:code-reviewer x2, ecc:security-reviewer) | Sonnet (Agent tool) | — | #29-#31 | 1 blocker in #30 (JD title/company carried first-person claims into the letter), should-fixes in #29, #31 |
 | 2026-12-05 | M10-M12 | Review fixes | Architect + Implementer | Opus (M11), Sonnet (M10, M12) (Agent tool) | `fix/v1.2-review-findings` | #34 | PRs #29-#31 were merged during a usage-limit pause before these fixes landed; fixes carried over in #34 |
+| 2026-12-05 | M13 | 10 more synthetic eval JDs | Light worker | Haiku (Agent tool) | `chore/eval-harness` | #35 | Done |
+| 2026-12-05 | M13 | Eval corpus, labels, metrics harness, EVAL.md | Implementer | Sonnet (Agent tool, worktree) | `chore/eval-harness` | #35 | Done; coverage metric missed targets (honestly reported) |
+| 2026-12-05 | M13 | Coverage-aware selection (set-cover reservation) | Architect | Opus (Agent tool) | `chore/eval-harness` | #35 | Ceiling reached on 15/20 JDs; 0 lower than original; remaining 5 need a product decision |

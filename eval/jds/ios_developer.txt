@@ -1,0 +1,26 @@
+iOS Developer
+
+Company: Ember Trail Mobile
+
+About the role
+Ember Trail Mobile builds a fitness and recovery app used by over two million people. We are hiring an iOS developer to build and polish features across our SwiftUI application. You will collaborate with designers and backend engineers to ship smooth, accessible experiences on every supported iPhone and iPad.
+
+Responsibilities
+- Build new screens and components in Swift and SwiftUI
+- Integrate REST APIs for authentication, workouts, and sync
+- Write unit and UI tests to keep the app stable across releases
+- Profile and fix performance issues such as slow scrolling or memory spikes
+- Work with designers to implement accessibility features like Dynamic Type and VoiceOver
+- Participate in code reviews and App Store release processes
+
+Qualifications
+- 3+ years of professional iOS development experience
+- Strong proficiency in Swift and modern language features
+- Hands-on experience with SwiftUI and Combine or async/await
+- Experience consuming REST APIs with JSON encoding and decoding
+- Familiarity with Xcode, Git, and TestFlight
+
+Preferred
+- Experience with HealthKit or other device sensor frameworks
+- Knowledge of Swift Package Manager
+- Background in mobile app analytics

@@ -1,0 +1,26 @@
+Security Engineer
+
+Company: Ironbell Assurance
+
+About the role
+Ironbell Assurance helps financial institutions protect customer data and meet regulatory requirements. We are seeking a security engineer to strengthen our product and cloud environments. You will combine threat modeling, secure code review, and hands-on engineering to find and fix risks before attackers do.
+
+Responsibilities
+- Lead threat modeling sessions for new features and architecture changes
+- Write Python tools to scan code, configurations, and cloud resources
+- Review application code for OWASP Top 10 vulnerabilities and remediate issues
+- Harden AWS accounts using IAM policies, logging, and network controls
+- Triage vulnerability reports and coordinate fixes with product teams
+- Develop security guidance and training for engineers
+
+Qualifications
+- 3+ years of experience in application security, cloud security, or related roles
+- Working knowledge of threat modeling frameworks such as STRIDE
+- Strong Python skills for scripting and tooling
+- Solid understanding of AWS security services and IAM design
+- Familiarity with the OWASP Top 10 and common web attack techniques
+
+Preferred
+- Certifications such as OSCP, CISSP, or AWS Security Specialty
+- Experience with penetration testing or bug bounty programs
+- Background in regulated industries such as banking or insurance
