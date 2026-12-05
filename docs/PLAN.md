@@ -6,7 +6,7 @@ Source of truth for *what* to build: [PRD.md](PRD.md). This file covers *how*: a
 
 *Updated by the lead after each milestone so a successor can resume from the repo alone.*
 
-- **Current milestone:** M14 (`feat/browser-extension`, issue #15). Done: M0-M13 (PRs #16, #18-#31, #34, #35). Released: `v0.1.0` (MVP), `v1.1.0` (M7-M9), `v1.2.0` (M10-M13).
+- **Current milestone:** none — M0-M14 complete (PRs #16, #18-#31, #34-#36). Released: `v0.1.0` (MVP), `v1.1.0` (M7-M9), `v1.2.0` (M10-M13), `v2.0.0-alpha` (M14). Next (PRD v2, not planned here): auth, hosting, research write-up, real-LLM evaluation.
 - **Open decision for the owner:** PRD metric "must-have coverage vs original resume" misses its targets on the synthetic eval (higher on 10/20, 10 ties, 0 lower, scored with the same function for original and tailored; see [EVAL.md](EVAL.md)). Ties come mostly from the original resume already matching the master profile on that JD (the master profile has no further evidence). Options: broaden the eval profiles, count bullet skill tags as evidence (tag-counting numbers are shown as informational columns), or allow tag-backed skills in the tailored skills section (a grounding-policy change).
 - **Open PR not from the lead:** #17 (`copilot/chorescaffold`) duplicates M0; left open for the owner to decide.
 - **Known follow-ups:** real NLI model and real-LLM runs are unverified (no model downloads / API key in the build environment); no free-text editing of tailored bullets; CJK/emoji glyphs dropped by the bundled font.
