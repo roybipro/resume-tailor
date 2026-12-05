@@ -1,0 +1,118 @@
+"""Eval harness: metric functions on small inputs, plus a two-JD smoke run of the report."""
+
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.eval import metrics as m
+
+pytestmark = pytest.mark.db
+
+
+def test_percentile_interpolates_and_handles_edges() -> None:
+    assert m.percentile([], 95) == 0.0
+    assert m.percentile([4.0], 95) == 4.0
+    assert m.percentile([1, 2, 3, 4], 50) == 2.5
+    assert m.percentile([4, 1, 3, 2], 100) == 4
+    assert m.percentile(list(range(1, 101)), 95) == pytest.approx(95.05)
+    stats = m.timing_summary([1.0, 2.0, 9.0])
+    assert stats == {"n": 3.0, "p50": 2.0, "p95": 8.3, "max": 9.0}
+
+
+def test_coverage_outcome_and_tie_reasons() -> None:
+    assert m.coverage_outcome(40.0, 60.0) == "higher"
+    assert m.coverage_outcome(60.0, 60.0) == "tie"
+    assert m.coverage_outcome(70.0, 60.0) == "lower"
+    assert m.coverage_outcome(None, 60.0) == "n/a"
+    assert m.coverage_outcome(60.0, None) == "n/a"
+    assert "every must-have" in m.tie_reason(100.0, 100.0)
+    assert "lacks the skills" in m.tie_reason(0.0, 0.0)
+    assert "ceiling" in m.tie_reason(50.0, 50.0, 50.0)
+    assert "below the master-profile ceiling" in m.tie_reason(50.0, 50.0, 80.0)
+    assert m.tie_reason(40.0, 60.0) == ""
+
+
+def test_precision_recall() -> None:
+    assert m.precision_recall(["A", "B"], ["A", "B"]) == (1.0, 1.0)
+    assert m.precision_recall(["A", "B"], ["A", "C"]) == (0.5, 0.5)
+    assert m.precision_recall(["A"], []) == (0.0, 0.0)
+
+
+def test_rate_pass_rules() -> None:
+    higher: list[m.Outcome] = ["higher"] * 8 + ["tie", "lower"]
+    assert m.rate_pass(higher, m.MVP_COVERAGE_FRACTION)  # 8 of 10
+    assert not m.rate_pass(["higher"] * 7 + ["tie"] * 3, m.MVP_COVERAGE_FRACTION)
+    assert not m.rate_pass(higher, m.V12_COVERAGE_FRACTION)  # 80% < 90%
+    assert m.rate_pass(["higher"] * 18 + ["tie"] * 2, m.V12_COVERAGE_FRACTION)
+    # Unscorable entries do not count; nothing scorable means no evidence.
+    assert m.rate_pass(["higher", "n/a"], 1.0)
+    assert not m.rate_pass(["n/a"], 0.5)
+    assert not m.rate_pass([], 0.5)
+
+
+def test_time_rule_uses_strict_limit() -> None:
+    assert m.time_pass(59.9, m.MVP_SECONDS, 3)
+    assert not m.time_pass(60.0, m.MVP_SECONDS, 3)
+    assert m.time_pass(29.9, m.V12_SECONDS, 1)
+    assert not m.time_pass(0.0, m.MVP_SECONDS, 0)
+
+
+def test_unknown_provider_is_rejected(db_client: TestClient) -> None:
+    with pytest.raises(ValueError, match="unknown provider"):
+        m.configure_provider(db_client, "gpt")
+
+
+def test_corpus_manifest_lists_twenty_jds_with_golden_labels() -> None:
+    entries = m.load_corpus()
+    assert len(entries) == 20
+    assert sum(e.source == "fixture" for e in entries) == 10
+    assert all(e.golden and e.category for e in entries)
+    assert len({e.id for e in entries}) == 20
+
+
+def test_smoke_report_on_two_jds(db_client: TestClient, tmp_path: Path) -> None:
+    entries = m.load_corpus(only=["devops_engineer", "site_reliability_engineer"])
+    assert len(entries) == 2
+    result = m.run_eval(db_client, entries, "fake")
+    assert [r.entry.id for r in result.results] == [e.id for e in entries]
+    for r in result.results:
+        assert r.unsupported_total == 0
+        assert set(r.ats) == {"pdf:classic", "pdf:modern", "pdf:compact", "docx"}
+        assert all(a.ok for a in r.ats.values())
+        assert r.tailored_coverage is not None and r.ceiling_coverage is not None
+
+    rows = m.summarize(result.results)
+    by_name = {row.name.split(" (")[0]: row for row in rows}
+    assert by_name["Time from pasted JD to downloadable PDF"].mvp == "PASS"
+    assert by_name["User edits per tailored resume"].mvp == "N/A"
+    assert by_name["Interview callback rate"].v12 == "N/A"
+
+    report = m.render_report(result, rows, date="2026-01-01 00:00 UTC", commit="abc1234")
+    out = tmp_path / "EVAL.md"
+    out.write_text(report, encoding="utf-8")
+    text = out.read_text("utf-8")
+    for heading in (
+        "## Summary",
+        "## Must-have coverage",
+        "## ATS re-extraction",
+        "## Limitations",
+    ):
+        assert heading in text
+    assert "devops_engineer" in text and "`abc1234`" in text
+    assert "| Metric | MVP target | v1.2 target | Result | MVP | v1.2 |" in text
+
+
+def test_exit_code_depends_only_on_prd_mvp_failures() -> None:
+    def row(mvp: m.Status, prd: bool = True) -> m.MetricRow:
+        return m.MetricRow("x", "a", "b", "r", mvp, "N/A", prd=prd)
+
+    assert m.exit_code([row("PASS"), row("N/A")]) == 0
+    assert m.exit_code([row("PASS"), row("FAIL")]) == 1
+    assert m.exit_code([row("FAIL", prd=False)]) == 0
+
+
+def test_tracked_in_app_counts_empty_database(db_session) -> None:  # type: ignore[no-untyped-def]
+    tracked = m.tracked_in_app(db_session)
+    assert tracked["rejects_per_resume"] == 0.0
+    assert isinstance(tracked["applications"], dict)
