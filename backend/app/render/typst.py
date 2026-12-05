@@ -23,10 +23,15 @@ from pypdf import PdfReader
 from app.core.config import get_settings
 from app.schemas.tailored import TailoredResume
 
-Template = Literal["classic"]
+Template = Literal["classic", "modern", "compact"]
 Paper = Literal["us-letter", "a4"]
 
-TEMPLATES: tuple[str, ...] = ("classic",)
+TEMPLATE_INFO: dict[str, str] = {
+    "classic": "Serif, single column, ruled section headings. The safe default.",
+    "modern": "Sans-serif with a subtle accent rule under headings; still single column.",
+    "compact": "Tighter spacing, smaller margins and type for dense one-page resumes.",
+}
+TEMPLATES: tuple[str, ...] = tuple(TEMPLATE_INFO)
 PAPERS: tuple[str, ...] = ("us-letter", "a4")
 RENDER_TIMEOUT_SECONDS = 20.0
 RENDER_QUEUE_TIMEOUT_SECONDS = 10.0
