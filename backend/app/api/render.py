@@ -4,15 +4,22 @@ import logging
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Response
+from pydantic import BaseModel
 
 from app.render.ats import AtsReport, ats_check
-from app.render.typst import RenderBusyError, RenderError, render_pdf, typst_available
+from app.render.typst import (
+    TEMPLATE_INFO,
+    RenderBusyError,
+    RenderError,
+    render_pdf,
+    typst_available,
+)
 from app.schemas.tailored import TailoredResume
 
 logger = logging.getLogger("app.api.render")
 router = APIRouter(prefix="/render", tags=["render"])
 
-TemplateQuery = Annotated[Literal["classic"], Query()]
+TemplateQuery = Annotated[Literal["classic", "modern", "compact"], Query()]
 PaperQuery = Annotated[Literal["us-letter", "a4"], Query()]
 
 
@@ -25,6 +32,16 @@ def render_or_http_error(resume: TailoredResume, template: str, paper: str) -> b
         raise HTTPException(503, str(exc)) from exc
     except RenderError as exc:
         raise HTTPException(422, f"Could not render the resume: {exc}") from exc
+
+
+class TemplateOut(BaseModel):
+    name: Literal["classic", "modern", "compact"]
+    description: str
+
+
+@router.get("/templates")
+def list_templates() -> list[TemplateOut]:
+    return [TemplateOut(name=n, description=d) for n, d in TEMPLATE_INFO.items()]
 
 
 @router.post("/pdf", response_class=Response, responses={200: {"content": {"application/pdf": {}}}})
