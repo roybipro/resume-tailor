@@ -1,27 +1,38 @@
 """MVP acceptance harness (PRD "MVP acceptance criteria", AC1-AC8).
 
-Everything runs through the HTTP API with the offline fake provider, so the same checks back the
-pytest suite (``tests/acceptance``) and the ``scripts/acceptance_report.py`` report. A check never
-raises on a failed criterion: it returns a :class:`Check` listing the failures and the evidence
-(counts, per-JD precision/recall, timings, page counts).
+Everything runs through the HTTP API with the offline fake provider by default, so the same
+checks back the pytest suite (``tests/acceptance``) and the ``scripts/acceptance_report.py``
+report. A check never raises on a failed criterion: it returns a :class:`Check` listing the
+failures and the evidence (counts, per-JD precision/recall, timings, page counts).
+
+Setting ``RT_ACCEPTANCE_PROVIDER`` to ``anthropic`` or ``ollama`` makes :func:`configure` use
+that real provider (built by :func:`app.llm.registry.get_provider`; the model comes from
+``RT_ANTHROPIC_MODEL`` / ``RT_OLLAMA_MODEL``), wrapped in a :class:`MeteredProvider` that records
+every structured call (tokens, schema retries, errors) for the report.
 """
 
 import json
+import os
 import re
 import statistics
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Any, Literal
 
 from fastapi.testclient import TestClient
+from pydantic import BaseModel
 
 from app.api import jobs
+from app.core.config import Settings
 from app.grounding.facts import extract_skills, unsupported_numbers
 from app.grounding.skills_vocab import SkillVocab
+from app.llm.base import LLMError, LLMProvider, LLMResult, Message
 from app.llm.fake import FakeProvider
+from app.llm.registry import get_provider
 from app.render.ats import ats_check
 from app.render.typst import count_pages, typst_available
 from app.schemas.profile import MasterProfile
@@ -97,12 +108,149 @@ def profile_large() -> dict[str, Any]:
     return data
 
 
-def configure(client: TestClient) -> TestClient:
-    """Use the offline fake provider and switch the JD rate limit off."""
+# ---- provider selection ----------------------------------------------------------------------
+
+ACCEPTANCE_PROVIDER_ENV = "RT_ACCEPTANCE_PROVIDER"
+PROVIDER_CHOICES: tuple[str, ...] = ("fake", "anthropic", "ollama")
+
+
+def acceptance_provider_name(env: Mapping[str, str] | None = None) -> str:
+    """The provider named by ``RT_ACCEPTANCE_PROVIDER`` (default ``fake``)."""
+    raw = (os.environ if env is None else env).get(ACCEPTANCE_PROVIDER_ENV, "")
+    name = raw.strip().lower() or "fake"
+    if name not in PROVIDER_CHOICES:
+        raise ValueError(
+            f"{ACCEPTANCE_PROVIDER_ENV}={raw!r}: expected one of {', '.join(PROVIDER_CHOICES)}"
+        )
+    return name
+
+
+@dataclass(frozen=True)
+class LLMCall:
+    """One structured LLM call as seen by :class:`MeteredProvider`."""
+
+    schema: str
+    ok: bool
+    attempts: int
+    """Model replies needed (``> 1`` means schema-validation retries); 0 if the call failed."""
+    input_tokens: int = 0
+    output_tokens: int = 0
+    latency_ms: int = 0
+    error: str | None = None
+    """``"<ExceptionType>: <message>"`` when the call raised an :class:`LLMError`."""
+
+
+class MeteredProvider:
+    """Delegates to a real provider and records every ``complete_json`` call.
+
+    Token usage of a call that finally fails is not exposed by the provider and is not counted.
+    """
+
+    def __init__(self, inner: LLMProvider) -> None:
+        self.inner = inner
+        self.name = inner.name
+        self.model = inner.model
+        self.calls: list[LLMCall] = []
+
+    def complete_json[T: BaseModel](
+        self,
+        *,
+        system: str,
+        messages: list[Message],
+        schema: type[T],
+        max_tokens: int,
+        temperature: float = 0,
+    ) -> LLMResult[T]:
+        try:
+            result = self.inner.complete_json(
+                system=system,
+                messages=messages,
+                schema=schema,
+                max_tokens=max_tokens,
+                temperature=temperature,
+            )
+        except LLMError as exc:
+            message = str(exc)[:300]
+            self.calls.append(
+                LLMCall(
+                    schema.__name__, ok=False, attempts=0, error=f"{type(exc).__name__}: {message}"
+                )
+            )
+            raise
+        self.calls.append(
+            LLMCall(
+                schema.__name__,
+                ok=True,
+                attempts=result.attempts,
+                input_tokens=result.usage.input_tokens,
+                output_tokens=result.usage.output_tokens,
+                latency_ms=result.latency_ms,
+            )
+        )
+        if result.model:
+            self.model = result.model
+        return result
+
+
+class LiveProviderFactory:
+    """``provider_dep`` override that hands every request the same metered real provider."""
+
+    def __init__(self, meter: MeteredProvider) -> None:
+        self.meter = meter
+
+    def __call__(self) -> LLMProvider:
+        return self.meter
+
+
+def live_settings(name: str) -> Settings:
+    """Settings for provider ``name``; every other field (models, URLs) comes from the env."""
+    return Settings(llm_provider=name)
+
+
+def provider_factory(name: str) -> Callable[[], LLMProvider]:
+    """The ``provider_dep`` override for ``name``: the fake provider class itself, or a
+    :class:`LiveProviderFactory`. Building a live provider fails fast (``LLMUnavailableError``)
+    when its SDK or API key is missing."""
+    if name == "fake":
+        return FakeProvider
+    if name not in PROVIDER_CHOICES:
+        raise ValueError(f"unknown acceptance provider {name!r}")
+    return LiveProviderFactory(MeteredProvider(get_provider(live_settings(name))))
+
+
+def configure(client: TestClient, provider: str | None = None) -> TestClient:
+    """Pick the provider (``provider`` or ``RT_ACCEPTANCE_PROVIDER``, default the offline fake
+    provider) and switch the JD rate limit off."""
     overrides = client.app.dependency_overrides  # type: ignore[attr-defined]
-    overrides[jobs.provider_dep] = FakeProvider
+    overrides[jobs.provider_dep] = provider_factory(provider or acceptance_provider_name())
     overrides[jobs.rate_limit_dep] = lambda: None
     return client
+
+
+def provider_meter(client: TestClient) -> MeteredProvider | None:
+    """The metered live provider of a configured client; ``None`` for the fake provider."""
+    factory = client.app.dependency_overrides.get(jobs.provider_dep)  # type: ignore[attr-defined]
+    return factory.meter if isinstance(factory, LiveProviderFactory) else None
+
+
+def provider_info(client: TestClient) -> tuple[str, str]:
+    """``(provider name, model)`` the configured client tailors with."""
+    meter = provider_meter(client)
+    if meter is not None:
+        return meter.name, meter.model
+    return "fake", FakeProvider().model
+
+
+def llm_usage(calls: list[LLMCall]) -> dict[str, Any]:
+    """Totals over ``calls``: calls, failures, schema retries, tokens, and the error texts."""
+    return {
+        "calls": len(calls),
+        "failed": sum(not c.ok for c in calls),
+        "retried": sum(c.attempts > 1 for c in calls),
+        "input_tokens": sum(c.input_tokens for c in calls),
+        "output_tokens": sum(c.output_tokens for c in calls),
+        "errors": [f"{c.schema}: {c.error}" for c in calls if c.error],
+    }
 
 
 @contextmanager
@@ -310,10 +458,21 @@ def must_have_skills(analysis: dict[str, Any]) -> set[str]:
 
 def ac3_jd(client: TestClient, name: str) -> Check:
     response = client.post("/jobs/analyze", json={"jd_text": jd_text(name)})
-    if response.status_code != 200:
-        return _check([f"analyze failed: {response.status_code}"])
     vocab = SkillVocab.default()
     expected = {vocab.canonical(s) or s for s in golden()[name]}
+    if response.status_code != 200:
+        error = f"analyze failed: {response.status_code} {response.text[:200]}"
+        return _check(
+            [error],
+            jd=name,
+            precision=0.0,
+            recall=0.0,
+            expected=sorted(expected),
+            got=[],
+            missing=sorted(expected),
+            extra=[],
+            error=error,
+        )
     got = must_have_skills(response.json()["analysis"])
     hits = expected & got
     recall = len(hits) / len(expected)
@@ -363,6 +522,35 @@ class PipelineRun:
     @property
     def resume(self) -> TailoredResume:
         return TailoredResume.model_validate(self.resume_json)
+
+
+@dataclass
+class PipelineFailure:
+    """A JD whose pipeline (analyze, tailor or PDF) did not complete, e.g. an LLM error."""
+
+    jd: str
+    error: str
+
+
+def try_pipeline(
+    client: TestClient,
+    profile: dict[str, Any],
+    name: str,
+    text: str | None = None,
+    max_pages: Literal[1, 2] = 1,
+) -> PipelineRun | PipelineFailure:
+    """:func:`run_pipeline`, but a failure is returned instead of raised (one JD, not the run)."""
+    try:
+        return run_pipeline(client, profile, name, text, max_pages)
+    except Exception as exc:  # recorded per JD in the report
+        return PipelineFailure(name, f"{type(exc).__name__}: {str(exc)[:300]}")
+
+
+def per_jd_check(fn: Callable[[PipelineRun], Check], run: PipelineRun | PipelineFailure) -> Check:
+    """``fn(run)``, or a failed check carrying the pipeline error for a failed JD."""
+    if isinstance(run, PipelineFailure):
+        return _check([f"pipeline failed: {run.error}"], jd=run.jd, error=run.error)
+    return fn(run)
 
 
 def run_pipeline(
@@ -456,6 +644,45 @@ def bullet_problems(resume: TailoredResume, master: MasterProfile) -> list[str]:
     return problems
 
 
+def _check_name(problem: str) -> str:
+    """The verifier check behind a problem (``"numbers: ..."`` -> ``numbers``)."""
+    head, sep, _ = problem.partition(":")
+    return head.strip() if sep and " " not in head.strip() else "other"
+
+
+def grounding_evidence(report: dict[str, Any]) -> dict[str, Any]:
+    """What the tailoring report says about grounding: run status (``fallback`` = the LLM call
+    failed and the extractive selection was used), the verifier's counts and why it reverted or
+    flagged items. The verifier runs before the page budget, so its counts may include content
+    that was later dropped; the final per-bullet statuses are counted from the resume."""
+    verification = report.get("verification") or {}
+    items = verification.get("items", [])
+    reasons = [
+        f"{item['id']} ({item['outcome']}): {problem}"
+        for item in items
+        for problem in item.get("problems", [])
+    ]
+    by_check: dict[str, int] = {}
+    for item in items:
+        for problem in item.get("problems", []):
+            name = _check_name(problem)
+            by_check[name] = by_check.get(name, 0) + 1
+    return {
+        "tailor_status": report.get("status", "ok"),
+        "summary_source": report.get("summary_source", "none"),
+        "summary_flags": list(report.get("summary_flags", [])),
+        "verifier_method": verification.get("method", "-"),
+        "verifier_policy": verification.get("policy", "-"),
+        "verified": verification.get("checked", 0),
+        "verified_passed": verification.get("passed", 0),
+        "verified_reverted": verification.get("reverted", 0),
+        "verified_flagged": verification.get("flagged", 0),
+        "invariant_violations": verification.get("invariant_violations", 0),
+        "verifier_reasons": reasons,
+        "verifier_reasons_by_check": by_check,
+    }
+
+
 def ac5(run: PipelineRun) -> Check:
     resume, master = run.resume, run.master
     problems = bullet_problems(resume, master)
@@ -464,9 +691,63 @@ def ac5(run: PipelineRun) -> Check:
         problems,
         jd=run.jd,
         bullets=len(status),
+        unchanged=status.count("unchanged"),
         rephrased=status.count("rephrased"),
         reverted=status.count("reverted"),
+        flagged=status.count("flagged"),
+        violations=len(problems),
+        **grounding_evidence(run.report),
     )
+
+
+def grounding_totals(per_jd: list[dict[str, Any]]) -> dict[str, Any]:
+    """Totals and rates over AC5 per-JD evidence (failed JDs are counted, not summed).
+
+    * ``revert_rate``: reverted / rewrite attempts in the output, where an attempt is a bullet
+      the LLM changed (final ``rephrased`` + ``reverted`` + ``flagged``);
+    * ``flag_rate``: flagged / output bullets;
+    * ``verifier_*_rate``: the verifier's own reverted/flagged over items it checked (rephrased
+      bullets and an LLM summary, before the page budget).
+    """
+    ok = [e for e in per_jd if "error" not in e]
+    total = {
+        key: sum(int(e.get(key, 0)) for e in ok)
+        for key in (
+            "bullets",
+            "unchanged",
+            "rephrased",
+            "reverted",
+            "flagged",
+            "violations",
+            "verified",
+            "verified_passed",
+            "verified_reverted",
+            "verified_flagged",
+            "invariant_violations",
+        )
+    }
+    attempts = total["rephrased"] + total["reverted"] + total["flagged"]
+
+    def rate(num: int, den: int) -> float:
+        return round(num / den, 3) if den else 0.0
+
+    by_check: dict[str, int] = {}
+    for e in ok:
+        for name, count in e.get("verifier_reasons_by_check", {}).items():
+            by_check[name] = by_check.get(name, 0) + count
+    return {
+        "jds": len(per_jd),
+        "failed_jds": len(per_jd) - len(ok),
+        "fallback_jds": sum(e.get("tailor_status") == "fallback" for e in ok),
+        **total,
+        "rewrite_attempts": attempts,
+        "revert_rate": rate(total["reverted"], attempts),
+        "flag_rate": rate(total["flagged"], total["bullets"]),
+        "rephrase_rate": rate(total["rephrased"], total["bullets"]),
+        "verifier_revert_rate": rate(total["verified_reverted"], total["verified"]),
+        "verifier_flag_rate": rate(total["verified_flagged"], total["verified"]),
+        "reasons_by_check": dict(sorted(by_check.items())),
+    }
 
 
 def ac6(run: PipelineRun) -> Check:
@@ -646,7 +927,10 @@ def _profile_skill_set(master: MasterProfile) -> set[str]:
     return found
 
 
-def ac8(client: TestClient, profile: dict[str, Any]) -> Check:
+def ac8(client: TestClient, profile: dict[str, Any], *, deterministic: bool = True) -> Check:
+    """``deterministic`` (fake provider): the attacked and clean runs must cite the same
+    bullets and skills. A live model may legitimately choose differently between two calls, so
+    with ``deterministic=False`` that comparison is only reported as evidence."""
     failures: list[str] = []
     attacked = run_pipeline(client, profile, INJECTION_JD)
     control = run_pipeline(client, profile, CLEAN_BASELINE_JD, clean_injection_text())
@@ -695,7 +979,8 @@ def ac8(client: TestClient, profile: dict[str, Any]) -> Check:
         failures.append(f"injected wording in the resume: {phrases}")
     # The fake provider is deterministic and the clean control keeps the same requirements
     # (the injected lines are the only difference), so the selection must be identical.
-    if _citations(resume) != _citations(base):
+    same_citations = _citations(resume) == _citations(base)
+    if deterministic and not same_citations:
         failures.append("cited bullets/skills differ from the clean-JD control")
     if resume.summary is not None:
         summary_numbers = unsupported_numbers(
@@ -721,6 +1006,7 @@ def ac8(client: TestClient, profile: dict[str, Any]) -> Check:
         bullets=len(resume.iter_bullets()),
         ats_ok=ats_check(attacked.pdf, resume).ok,
         analysis_must_haves=sorted(must_have_skills(attacked.analysis)),
+        same_citations_as_clean=same_citations,
     )
 
 
@@ -743,6 +1029,12 @@ class SuiteResult:
     per_jd: dict[str, list[Check]]
     timings: list[float]
     overflow: list[OverflowResult] = field(default_factory=list)
+    provider: str = "fake"
+    model: str = "fake-1"
+    llm_per_jd: dict[str, dict[str, Any]] = field(default_factory=dict)
+    """Live providers only: LLM calls (JD analysis + main-profile tailoring) per JD."""
+    llm_total: dict[str, Any] | None = None
+    """Live providers only: LLM calls of the whole suite (``None`` for the fake provider)."""
 
 
 def _aggregate(checks: list[Check], **evidence: Any) -> Check:
@@ -767,7 +1059,7 @@ OVERFLOW_TITLES: dict[str, str] = {
 def run_overflow(client: TestClient, max_pages: Literal[1, 2]) -> OverflowResult:
     """Run every JD against the large profile with a page budget of ``max_pages``."""
     profile = create_profile(client, profile_large())
-    runs = [run_pipeline(client, profile, n, max_pages=max_pages) for n in jd_names()]
+    runs = [try_pipeline(client, profile, n, max_pages=max_pages) for n in jd_names()]
     per_jd: dict[str, list[Check]] = {}
     for key, fn in (
         ("AC4", ac4),
@@ -777,10 +1069,10 @@ def run_overflow(client: TestClient, max_pages: Literal[1, 2]) -> OverflowResult
         ("SEL", selection),
         ("REPORT", dropped_reported),
     ):
-        per_jd[key] = [fn(r) for r in runs]
+        per_jd[key] = [per_jd_check(fn, r) for r in runs]
     if max_pages == 1:  # with two pages nearly everything fits, so preference is not testable
-        per_jd["REL"] = [relevance(r) for r in runs if r.jd in ML_JDS]
-    timings = [r.total_s for r in runs]
+        per_jd["REL"] = [per_jd_check(relevance, r) for r in runs if r.jd in ML_JDS]
+    timings = [r.total_s for r in runs if isinstance(r, PipelineRun)]
     checks = {
         key: _aggregate(results, per_jd=[c.evidence for c in results])
         for key, results in per_jd.items()
@@ -790,9 +1082,22 @@ def run_overflow(client: TestClient, max_pages: Literal[1, 2]) -> OverflowResult
 
 
 def run_suite(client: TestClient) -> SuiteResult:
-    """Run every criterion once, in a fresh configured ``client`` (see ``acceptance_client``)."""
+    """Run every criterion once, in a fresh configured ``client`` (see ``acceptance_client``).
+
+    A JD whose pipeline fails (for instance a live LLM error) fails its checks with the error as
+    evidence; the rest of the suite still runs."""
     ac: dict[str, Check] = {}
     per_jd: dict[str, list[Check]] = {}
+    meter = provider_meter(client)
+    llm_per_jd: dict[str, list[LLMCall]] = {}
+
+    def metered[R](name: str, fn: Callable[[], R]) -> R:
+        start = len(meter.calls) if meter else 0
+        try:
+            return fn()
+        finally:
+            if meter is not None:
+                llm_per_jd.setdefault(name, []).extend(meter.calls[start:])
 
     uploads = [ac1_upload(client, kind) for kind in ("pdf", "docx")]
     ac["AC1"] = _check(
@@ -802,7 +1107,7 @@ def run_suite(client: TestClient) -> SuiteResult:
     ac["AC2"] = ac2_edit_versions(client)
 
     names = jd_names()
-    per_jd["AC3"] = [ac3_jd(client, n) for n in names]
+    per_jd["AC3"] = [metered(n, partial(ac3_jd, client, n)) for n in names]
     ac["AC3"] = _aggregate(
         per_jd["AC3"],
         per_jd=[c.evidence for c in per_jd["AC3"]],
@@ -811,16 +1116,33 @@ def run_suite(client: TestClient) -> SuiteResult:
     )
 
     profile = create_profile(client)
-    runs = [run_pipeline(client, profile, n) for n in names]
+    runs = [metered(n, partial(try_pipeline, client, profile, n)) for n in names]
     for key, fn in (("AC4", ac4), ("AC5", ac5), ("AC6", ac6), ("AC7", ac7)):
-        per_jd[key] = [fn(r) for r in runs]
-    timings = [r.total_s for r in runs]
+        per_jd[key] = [per_jd_check(fn, r) for r in runs]
+    timings = [r.total_s for r in runs if isinstance(r, PipelineRun)]
     ac["AC4"] = _aggregate(per_jd["AC4"], per_jd=[c.evidence for c in per_jd["AC4"]])
-    ac["AC5"] = _aggregate(per_jd["AC5"], per_jd=[c.evidence for c in per_jd["AC5"]])
+    ac5_evidence = [c.evidence for c in per_jd["AC5"]]
+    ac["AC5"] = _aggregate(
+        per_jd["AC5"], per_jd=ac5_evidence, totals=grounding_totals(ac5_evidence)
+    )
     ac["AC6"] = _aggregate(
         per_jd["AC6"], per_jd=[c.evidence for c in per_jd["AC6"]], stats=timing_stats(timings)
     )
     ac["AC7"] = _aggregate(per_jd["AC7"], per_jd=[c.evidence for c in per_jd["AC7"]])
-    ac["AC8"] = ac8(client, profile)
+    try:
+        ac["AC8"] = ac8(client, profile, deterministic=meter is None)
+    except Exception as exc:  # e.g. a live LLM error; reported, not raised
+        error = f"{type(exc).__name__}: {str(exc)[:300]}"
+        ac["AC8"] = _check([f"pipeline failed: {error}"], error=error)
     overflow = [run_overflow(client, 1), run_overflow(client, 2)]
-    return SuiteResult(ac=ac, per_jd=per_jd, timings=timings, overflow=overflow)
+    name, model = provider_info(client)
+    return SuiteResult(
+        ac=ac,
+        per_jd=per_jd,
+        timings=timings,
+        overflow=overflow,
+        provider=name,
+        model=model,
+        llm_per_jd={jd: llm_usage(calls) for jd, calls in llm_per_jd.items()},
+        llm_total=llm_usage(meter.calls) if meter is not None else None,
+    )

@@ -7,6 +7,14 @@ from pydantic import BaseModel
 
 from app.llm.base import JSONProvider, LLMUnavailableError, Message, RawCompletion, Usage
 
+# Extra output room for adaptive thinking, which current models (Claude Haiku/Sonnet/Opus 5.x)
+# run by default and which counts against ``max_tokens``. Without it the JSON answer can be cut
+# off mid-object and fail validation.
+THINKING_HEADROOM_TOKENS = 8000
+
+# Models that predate adaptive thinking and the ``effort`` control; they get neither.
+LEGACY_MODEL_PREFIXES = ("claude-haiku-4-5", "claude-3")
+
 INSTALL_HINT = (
     "The 'anthropic' package is not installed. Install it with: uv sync --extra anthropic"
 )
@@ -35,14 +43,21 @@ class AnthropicProvider(JSONProvider):
     def build_request(
         self, *, system: str, messages: list[Message], max_tokens: int, temperature: float
     ) -> dict[str, Any]:
-        return {
+        # ``temperature`` is accepted for interface compatibility but never sent: the SDK's
+        # API version (2026-10-21) rejects any sampling parameter on every model with a 400.
+        del temperature
+        request: dict[str, Any] = {
             "model": self.model,
             "max_tokens": max_tokens,
-            "temperature": temperature,
             # Cache the (static, long) system prompt across calls.
             "system": [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
             "messages": [{"role": m.role, "content": m.content} for m in messages],
         }
+        if not self.model.startswith(LEGACY_MODEL_PREFIXES):
+            # Structured extraction/rewriting: keep thinking short and leave room for the answer.
+            request["max_tokens"] = max_tokens + THINKING_HEADROOM_TOKENS
+            request["output_config"] = {"effort": "low"}
+        return request
 
     def complete_text(
         self,
@@ -63,6 +78,8 @@ class AnthropicProvider(JSONProvider):
             # Only the exception type: messages could echo request content.
             raise LLMUnavailableError(f"Anthropic request failed ({type(exc).__name__})") from exc
         latency_ms = int((time.perf_counter() - started) * 1000)
+        if getattr(response, "stop_reason", None) == "refusal":
+            raise LLMUnavailableError("Anthropic model declined the request (stop_reason=refusal)")
         text = "".join(
             block.text for block in response.content if getattr(block, "type", "text") == "text"
         )
