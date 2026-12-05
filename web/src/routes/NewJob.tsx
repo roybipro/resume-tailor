@@ -138,6 +138,18 @@ function TailorPanel({ analysis }: { analysis: AnalyzeResponse }) {
   );
 }
 
+// Drafts are single-use on the server; remember the in-flight read so React StrictMode's
+// double-mounted effect does not consume the draft twice.
+const draftReads = new Map<string, ReturnType<typeof getDraft>>();
+function readDraftOnce(id: string): ReturnType<typeof getDraft> {
+  let p = draftReads.get(id);
+  if (!p) {
+    p = getDraft(id);
+    draftReads.set(id, p);
+  }
+  return p;
+}
+
 function sourceLabel(url: string | null | undefined): string {
   if (!url) return "the browser extension";
   try {
@@ -166,7 +178,7 @@ export default function NewJob() {
   useEffect(() => {
     if (!draftId) return;
     let cancelled = false;
-    getDraft(draftId)
+    readDraftOnce(draftId)
       .then((draft) => {
         if (cancelled) return;
         // The imported text is untrusted page content; it only fills the form and is analyzed
@@ -181,7 +193,7 @@ export default function NewJob() {
         if (!cancelled) {
           setImportError(
             err instanceof ApiError && err.status === 404
-              ? "That imported job has expired or was not found. Paste the job description instead."
+              ? "That imported job was already opened, has expired, or was not found (imports can be used once, so refreshing the page loses it). Paste the job description or send it again from the extension."
               : errorText(err),
           );
         }

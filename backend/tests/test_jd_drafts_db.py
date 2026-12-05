@@ -71,19 +71,51 @@ def test_delete_me_removes_drafts(client: TestClient, db_session: Session) -> No
     assert db_session.scalars(select(JdDraft)).all() == []
 
 
-def test_cors_allows_extension_origin_only(client: TestClient) -> None:
+def test_cors_grants_no_extension_or_foreign_origin(client: TestClient) -> None:
+    for origin in (EXT_ORIGIN, "https://evil.example", "chrome-extension://short"):
+        res = client.options(
+            "/jobs/drafts",
+            headers={"Origin": origin, "Access-Control-Request-Method": "POST"},
+        )
+        assert "access-control-allow-origin" not in res.headers
     ok = client.options(
         "/jobs/drafts",
-        headers={"Origin": EXT_ORIGIN, "Access-Control-Request-Method": "POST"},
+        headers={"Origin": "http://localhost:5174", "Access-Control-Request-Method": "POST"},
     )
-    assert ok.headers.get("access-control-allow-origin") == EXT_ORIGIN
-    bad = client.options(
-        "/jobs/drafts",
-        headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "POST"},
-    )
-    assert "access-control-allow-origin" not in bad.headers
-    bad_ext = client.options(
-        "/jobs/drafts",
-        headers={"Origin": "chrome-extension://short", "Access-Control-Request-Method": "POST"},
-    )
-    assert "access-control-allow-origin" not in bad_ext.headers
+    assert ok.headers.get("access-control-allow-origin") == "http://localhost:5174"
+    assert "access-control-allow-credentials" not in ok.headers
+
+
+def test_draft_is_deleted_after_first_read(client: TestClient, db_session: Session) -> None:
+    draft_id = client.post("/jobs/drafts", json={"jd_text": JD}).json()["draft_id"]
+    assert client.get(f"/jobs/drafts/{draft_id}").status_code == 200
+    assert client.get(f"/jobs/drafts/{draft_id}").status_code == 404
+    assert db_session.scalars(select(JdDraft)).all() == []
+
+
+def test_draft_count_is_capped_evicting_oldest(client: TestClient, db_session: Session) -> None:
+    ids = [
+        client.post("/jobs/drafts", json={"jd_text": JD}).json()["draft_id"]
+        for _ in range(jobs.MAX_STORED_DRAFTS + 3)
+    ]
+    rows = {r.id for r in db_session.scalars(select(JdDraft)).all()}
+    assert len(rows) == jobs.MAX_STORED_DRAFTS
+    assert ids[-1] in rows and ids[0] not in rows
+
+
+def test_oversized_raw_draft_rejected_before_sanitising(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def boom(_: str) -> object:
+        raise AssertionError("sanitize_jd must not run on oversized input")
+
+    monkeypatch.setattr(jobs, "sanitize_jd", boom)
+    res = client.post("/jobs/drafts", json={"jd_text": "a " * 100_001})
+    assert res.status_code == 422
+
+
+def test_get_draft_is_rate_limited(db_client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    limiter = jobs.TokenBucketLimiter(1)
+    monkeypatch.setattr(jobs, "_default_limiter", lambda: limiter)
+    assert db_client.get("/jobs/drafts/nope").status_code == 404
+    assert db_client.get("/jobs/drafts/nope").status_code == 429

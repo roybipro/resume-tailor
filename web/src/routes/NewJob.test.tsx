@@ -184,6 +184,6 @@ describe("NewJob", () => {
   it("explains an expired draft", async () => {
     mockFetch([{ path: "/jobs/drafts/old", status: 404, body: { detail: "Draft not found or expired." } }]);
     renderApp("/jobs/new?draft=old");
-    expect(await screen.findByRole("alert")).toHaveTextContent(/expired/i);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/already opened, has expired/i);
   });
 });
