@@ -200,3 +200,22 @@ class TailoredDecision(Base):
     """A bullet ID (the profile bullet it cites) or ``"summary"``."""
     decision: Mapped[str] = mapped_column(String(10), nullable=False)
     created_at: Mapped[datetime] = _created_at()
+
+
+class CoverLetter(Base):
+    """A generated cover letter (FR-13). Immutable like ``tailored_resumes`` (migration
+    ``0005_cover_letters``); deleted with its tailored resume."""
+
+    __tablename__ = "cover_letters"
+
+    id: Mapped[str] = _pk()
+    user_id: Mapped[str] = _user_fk()
+    tailored_resume_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("tailored_resumes.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    data: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    report: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = _created_at()
