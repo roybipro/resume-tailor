@@ -6,6 +6,7 @@ import type {
   CoverLetterOut,
   CoverLetterResponse,
   DecisionValue,
+  DraftOut,
   DiffOut,
   JobSummary,
   MatchReport,
@@ -139,6 +140,9 @@ export function replaceProfile(
 }
 
 export const listJobs = () => json<JobSummary[]>("/jobs");
+
+export const getDraft = (id: string) =>
+  json<DraftOut>(`/jobs/drafts/${encodeURIComponent(id)}`);
 
 export function analyzeJob(body: {
   jd_text: string;

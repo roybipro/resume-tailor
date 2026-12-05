@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
-import { ApiError, analyzeJob, listProfiles, tailor } from "../api/client";
+import { ApiError, analyzeJob, getDraft, listProfiles, tailor } from "../api/client";
 import type { AnalyzeResponse, ProfileSummary, Requirement } from "../api/types";
 import { ErrorAlert, wordCount } from "../components/common";
 import { useLoad } from "../components/useLoad";
@@ -138,7 +138,20 @@ function TailorPanel({ analysis }: { analysis: AnalyzeResponse }) {
   );
 }
 
+function sourceLabel(url: string | null | undefined): string {
+  if (!url) return "the browser extension";
+  try {
+    return new URL(url).hostname || "the browser extension";
+  } catch {
+    return "the browser extension";
+  }
+}
+
 export default function NewJob() {
+  const [params] = useSearchParams();
+  const draftId = params.get("draft");
+  const [imported, setImported] = useState<string | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [title, setTitle] = useState("");
   const [company, setCompany] = useState("");
@@ -149,6 +162,34 @@ export default function NewJob() {
   const words = wordCount(text);
   const jdRef = useRef<HTMLTextAreaElement>(null);
   const [jdError, setJdError] = useState(false);
+
+  useEffect(() => {
+    if (!draftId) return;
+    let cancelled = false;
+    getDraft(draftId)
+      .then((draft) => {
+        if (cancelled) return;
+        // The imported text is untrusted page content; it only fills the form and is analyzed
+        // (sanitised, treated as data) when the user presses "Analyze job".
+        setText(draft.jd_text);
+        setTitle(draft.title ?? "");
+        setCompany(draft.company ?? "");
+        setUrl(draft.url ?? "");
+        setImported(sourceLabel(draft.url));
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setImportError(
+            err instanceof ApiError && err.status === 404
+              ? "That imported job has expired or was not found. Paste the job description instead."
+              : errorText(err),
+          );
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [draftId]);
 
   async function onAnalyze(event: FormEvent) {
     event.preventDefault();
@@ -178,6 +219,12 @@ export default function NewJob() {
   return (
     <div>
       <h1>New job</h1>
+      {imported && (
+        <p role="status" className="muted">
+          Imported from {imported}. Review the text before analyzing.
+        </p>
+      )}
+      {importError && <ErrorAlert>{importError}</ErrorAlert>}
       <form onSubmit={onAnalyze} aria-label="Job details">
         <div className="field">
           <label htmlFor="jd">Job description</label>
