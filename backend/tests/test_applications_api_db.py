@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api import jobs
-from app.db.models import Application
+from app.db.models import LOCAL_USER_ID, Application
 from app.llm.fake import FakeProvider
 from tests.conftest import FIXTURES
 
@@ -158,3 +158,19 @@ def test_delete_me_removes_applications(
     assert db_session.scalar(select(func.count()).select_from(Application)) == 1
     assert client.delete("/me").status_code == 204
     assert db_session.scalar(select(func.count()).select_from(Application)) == 0
+
+
+def test_orm_default_status_is_listable(
+    client: TestClient, db_session: Session, tailored: dict[str, str]
+) -> None:
+    db_session.add(
+        Application(
+            user_id=LOCAL_USER_ID,
+            job_id=tailored["job_id"],
+            tailored_resume_id=tailored["tailored_id"],
+        )
+    )
+    db_session.flush()
+    listed = client.get("/applications")
+    assert listed.status_code == 200, listed.text
+    assert [a["status"] for a in listed.json()] == ["draft"]

@@ -45,3 +45,6 @@ Every delegated task is recorded here: who did it, on which model, on which bran
 | 2026-12-05 | M8 | Review fixes | Implementer | Sonnet (Agent tool) | `feat/match-report` | #26 | Done; merged (see #27) |
 | 2026-12-05 | — | Fix flaky web test timeouts after #26 merged with a failing web job (lead's merge script masked the exit code; script fixed) | Lead | Opus | `fix/web-test-timeouts` | #27 | Done; merged |
 | 2026-12-05 | M9 | Decisions table, diff API, export overrides, review screen | Implementer | Sonnet (Agent tool, worktree) | `feat/diff-review` | #28 | Done, 737 + 37 tests |
+| 2026-12-05 | M10-M12 | Implementation (parallel worktrees) | Implementers | Sonnet (M10, M12), Opus (M11) (Agent tool) | `feat/docx-and-templates`, `feat/cover-letter`, `feat/application-tracker` | #29, #30, #31 | Done |
+| 2026-12-05 | M10-M12 | Reviews | Reviewers (ecc:code-reviewer x2, ecc:security-reviewer) | Sonnet (Agent tool) | — | #29-#31 | 1 blocker in #30 (JD title/company carried first-person claims into the letter), should-fixes in #29, #31 |
+| 2026-12-05 | M10-M12 | Review fixes | Architect + Implementer | Opus (M11), Sonnet (M10, M12) (Agent tool) | `fix/v1.2-review-findings` | #34 | PRs #29-#31 were merged during a usage-limit pause before these fixes landed; fixes carried over in #34 |

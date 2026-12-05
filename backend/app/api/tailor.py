@@ -16,7 +16,7 @@ from app.db.models import TailoredResume as TailoredResumeRow
 from app.db.session import get_db
 from app.llm.base import LLMProvider
 from app.render.docx import DOCX_MEDIA_TYPE, render_docx
-from app.render.typst import make_page_counter, typst_available
+from app.render.typst import RenderError, make_page_counter, typst_available
 from app.schemas.common import RequiredId, StrictModel
 from app.schemas.tailored import TailoredResume
 from app.services import decisions as decisions_service
@@ -208,7 +208,10 @@ def export_tailored_docx(tailored_id: str, db: Db, paper: PaperQuery = "us-lette
         row = service.get_tailored(db, tailored_id)
     except service.TailoredNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Tailored resume not found.") from exc
-    data = render_docx(decisions_service.exportable_resume(db, row), paper=paper)
+    try:
+        data = render_docx(decisions_service.exportable_resume(db, row), paper=paper)
+    except RenderError as exc:
+        raise HTTPException(422, f"Could not render the resume: {exc}") from exc
     return Response(
         data,
         media_type=DOCX_MEDIA_TYPE,
