@@ -19,5 +19,7 @@ export default defineConfig({
     globals: false,
     setupFiles: ["./src/test-setup.ts"],
     css: false,
+    // CI runners are slower than dev machines; axe checks and multi-step flows need headroom.
+    testTimeout: 20000,
   },
 });
