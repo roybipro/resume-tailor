@@ -36,3 +36,12 @@ Every delegated task is recorded here: who did it, on which model, on which bran
 | 2026-12-04 | MVP | Fix unselected-content reporting, stricter report check | Lead | Opus | `chore/mvp-acceptance` | #24 | Done |
 | 2026-12-04 | MVP | Test-quality review | Reviewer (ecc:pr-test-analyzer) | Sonnet (Agent tool) | `chore/mvp-acceptance` | #24 | 3 should-fix (AC8 blind to Kubernetes, AC7 count, fake-provider scope) |
 | 2026-12-04 | MVP | Review fixes | Implementer | Sonnet (Agent tool) | `chore/mvp-acceptance` | #24 | Done; all AC pass |
+| 2026-12-04 | M7 | Verifier: numbers, skills, rephrase, relations, NLI/lexical entailment; revert/flag; persisted report; safe export | Architect | Opus (Agent tool, worktree) | `feat/grounding-verifier` | #25 | Done, 646 tests |
+| 2026-12-04 | M8 | Match coverage, score, gaps; API; match screen | Implementer | Sonnet (Agent tool, worktree, parallel with M7) | `feat/match-report` | #26 | Done |
+| 2026-12-04 | M7, M8 | Reviews | Reviewers (ecc:code-reviewer) | Sonnet (Agent tool) | — | #25, #26 | Both cut off by account usage limit; rerun after reset |
+| 2026-12-05 | M7 | Adversarial verifier review (~100 probe pairs) | Reviewer (ecc:code-reviewer) | Sonnet (Agent tool) | `feat/grounding-verifier` | #25 | 2 blockers (number-subject swaps, dropped limiting cues) + 2 should-fix |
+| 2026-12-05 | M8 | Code review | Reviewer (ecc:code-reviewer) | Sonnet (Agent tool) | `feat/match-report` | #26 | 2 should-fix (implied skills casing, misleading link) |
+| 2026-12-05 | M7 | Fixes: number-subject binding, limiting cues, contribution scope, qualifiers | Architect | Opus (Agent tool) | `feat/grounding-verifier` | #25 | Done, 694 tests; merged |
+| 2026-12-05 | M8 | Review fixes | Implementer | Sonnet (Agent tool) | `feat/match-report` | #26 | Done; merged (see #27) |
+| 2026-12-05 | — | Fix flaky web test timeouts after #26 merged with a failing web job (lead's merge script masked the exit code; script fixed) | Lead | Opus | `fix/web-test-timeouts` | #27 | Done; merged |
+| 2026-12-05 | M9 | Decisions table, diff API, export overrides, review screen | Implementer | Sonnet (Agent tool, worktree) | `feat/diff-review` | #28 | Done, 737 + 37 tests |
