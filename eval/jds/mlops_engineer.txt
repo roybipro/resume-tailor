@@ -1,0 +1,26 @@
+MLOps Engineer
+
+Company: Quillfeather Labs
+
+About the role
+Quillfeather Labs builds forecasting models for regional grocery chains. We are looking for an MLOps engineer to make our model training and deployment reliable, repeatable, and easy for data scientists to use. You will own the path from a notebook experiment to a production service.
+
+Responsibilities
+- Build and maintain CI/CD pipelines for training, testing, and deploying models
+- Package model services as Docker images and run them on Kubernetes
+- Track experiments, datasets, and model versions with MLflow
+- Automate retraining jobs and promotion rules between staging and production
+- Monitor model latency, drift, and data quality in production
+- Document standards so data scientists can ship without platform help
+
+Qualifications
+- 3+ years of software or infrastructure experience, with at least 1 year on ML systems
+- Strong Python skills and solid testing habits
+- Hands-on experience with Docker and Kubernetes
+- Experience with MLflow or a similar model registry
+- Working knowledge of CI/CD tools such as GitHub Actions or GitLab CI
+
+Preferred
+- Experience with feature stores or streaming data
+- Familiarity with cloud GPU scheduling
+- Background in forecasting or time-series models

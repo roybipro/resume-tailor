@@ -1,0 +1,26 @@
+Research Scientist, Large Language Models
+
+Company: Meridian Cognition Lab
+
+About the role
+Meridian Cognition Lab investigates how large language models can reason, follow instructions, and work safely with people. As a research scientist, you will design experiments, train models, and publish results that move the field forward. You will have significant freedom to choose research directions and to collaborate with our applied teams.
+
+Responsibilities
+- Design and run experiments on pretraining and fine-tuning of transformer models
+- Implement training code in PyTorch and scale it across multi-node GPU clusters
+- Develop NLP evaluation methods, benchmarks, and analysis tools
+- Write papers and present findings at academic conferences
+- Mentor interns and collaborate with engineers on research infrastructure
+- Review literature and identify promising new directions
+
+Qualifications
+- PhD in computer science, machine learning, or a related field, or equivalent research experience
+- Strong publication record in NLP or machine learning venues
+- Deep experience with PyTorch and the Hugging Face transformers library
+- Practical knowledge of distributed training, including data and model parallelism
+- Solid understanding of statistics and experimental design
+
+Preferred
+- Experience with reinforcement learning from human feedback
+- Contributions to open-source ML tools or datasets
+- Familiarity with large-scale data pipelines

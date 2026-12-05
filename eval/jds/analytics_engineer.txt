@@ -1,0 +1,26 @@
+Analytics Engineer
+
+Company: Pellucid Freight
+
+About the role
+Pellucid Freight moves goods for manufacturers across North America. Our analytics team turns operational data into trusted models that power dashboards and planning decisions. As an analytics engineer, you will build the transformation layer that sits between raw data and business users, applying software engineering practices to analytics code.
+
+Responsibilities
+- Build and maintain dbt models that transform raw shipment and billing data
+- Write efficient SQL for Snowflake, including incremental and clustered models
+- Orchestrate data pipelines with Airflow and monitor their reliability
+- Define tests, documentation, and data contracts for core business metrics
+- Partner with analysts to translate requirements into well-modeled tables
+- Improve warehouse cost and query performance
+
+Qualifications
+- 3+ years of experience in analytics engineering or data engineering
+- Advanced SQL skills and a strong understanding of dimensional modeling
+- Hands-on experience with dbt, including tests and macros
+- Working knowledge of Snowflake or a similar cloud data warehouse
+- Experience running workflows in Airflow or a comparable scheduler
+
+Preferred
+- Experience with Python for pipeline utilities
+- Familiarity with CI practices for data projects
+- Background in logistics or supply chain data

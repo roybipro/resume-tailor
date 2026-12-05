@@ -1,0 +1,26 @@
+Data Analyst
+
+Company: Calderwood Retail Insights
+
+About the role
+Calderwood Retail Insights helps mid-sized retailers understand customer behavior through data. As a data analyst, you will turn raw transactional data into clear answers for merchandising and marketing teams. You will work closely with stakeholders and shape the metrics they rely on every week.
+
+Responsibilities
+- Write SQL queries to extract and combine data from our warehouse
+- Analyze sales, promotion, and retention trends using Python and statistical methods
+- Design and maintain Tableau dashboards for weekly business reviews
+- Run A/B test analyses and report results with confidence intervals
+- Explain findings to non-technical stakeholders and recommend actions
+- Check data quality and flag issues to the data engineering team
+
+Qualifications
+- 2+ years of experience in an analytics or business intelligence role
+- Advanced SQL, including window functions and complex joins
+- Proficiency in Python for data wrangling and analysis with pandas
+- Strong grasp of statistics, including hypothesis testing and regression
+- Experience building dashboards in Tableau or a similar tool
+
+Preferred
+- Experience with retail or e-commerce datasets
+- Familiarity with dbt or version-controlled analytics code
+- Strong written communication skills
