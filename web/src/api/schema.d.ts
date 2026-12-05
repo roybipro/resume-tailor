@@ -291,6 +291,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/render/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Templates */
+        get: operations["list_templates_render_templates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tailor": {
         parameters: {
             query?: never;
@@ -371,6 +388,27 @@ export interface paths {
         };
         /** Get Diff */
         get: operations["get_diff_tailored__tailored_id__diff_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tailored/{tailored_id}/docx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Tailored Docx
+         * @description Export a stored tailored resume as an ATS-friendly DOCX (FR-12), from the same
+         *     exportable view as the PDF so flagged or rejected text never leaks.
+         */
+        get: operations["export_tailored_docx_tailored__tailored_id__docx_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1309,6 +1347,12 @@ export interface components {
             max_pages: 1 | 2;
             /** Profile Id */
             profile_id: string;
+            /**
+             * Template
+             * @default classic
+             * @enum {string}
+             */
+            template: "classic" | "modern" | "compact";
         };
         /** TailorResponse */
         TailorResponse: {
@@ -1451,6 +1495,16 @@ export interface components {
             job_id: string;
             /** Profile Version Id */
             profile_version_id: string;
+        };
+        /** TemplateOut */
+        TemplateOut: {
+            /** Description */
+            description: string;
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "classic" | "modern" | "compact";
         };
         /** UpdateBulletOp */
         UpdateBulletOp: {
@@ -2223,7 +2277,7 @@ export interface operations {
     ats_check_endpoint_render_ats_check_post: {
         parameters: {
             query?: {
-                template?: "classic";
+                template?: "classic" | "modern" | "compact";
                 paper?: "us-letter" | "a4";
             };
             header?: never;
@@ -2259,7 +2313,7 @@ export interface operations {
     render_pdf_endpoint_render_pdf_post: {
         parameters: {
             query?: {
-                template?: "classic";
+                template?: "classic" | "modern" | "compact";
                 paper?: "us-letter" | "a4";
             };
             header?: never;
@@ -2288,6 +2342,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_templates_render_templates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"][];
                 };
             };
         };
@@ -2453,6 +2527,39 @@ export interface operations {
             };
         };
     };
+    export_tailored_docx_tailored__tailored_id__docx_get: {
+        parameters: {
+            query?: {
+                paper?: "us-letter" | "a4";
+            };
+            header?: never;
+            path: {
+                tailored_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     tailored_match_tailored__tailored_id__match_get: {
         parameters: {
             query?: never;
@@ -2487,7 +2594,7 @@ export interface operations {
     export_tailored_pdf_tailored__tailored_id__pdf_get: {
         parameters: {
             query?: {
-                template?: "classic";
+                template?: "classic" | "modern" | "compact";
                 paper?: "us-letter" | "a4";
             };
             header?: never;
