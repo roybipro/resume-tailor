@@ -3,18 +3,18 @@
 import threading
 import time
 from dataclasses import replace
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.telemetry import InMemoryRunRecorder, RunRecorder
-from app.db.models import LOCAL_USER_ID, Job
+from app.db.models import LOCAL_USER_ID, JdDraft, Job
 from app.db.session import get_db
 from app.jd.sanitize import JDTooShortError, hash_jd, sanitize_jd
 from app.jd.service import JDCache, analyze_jd_result, cache_key
@@ -36,6 +36,30 @@ class AnalyzeRequest(BaseModel):
     title: OptionalShortText = None
     company: OptionalShortText = None
     url: OptionalUrl = None  # stored by callers later; never fetched
+
+
+DRAFT_TTL = timedelta(hours=24)
+MAX_STORED_DRAFTS = 50
+
+
+class DraftRequest(BaseModel):
+    jd_text: Annotated[str, Field(max_length=MAX_REQUEST_JD_CHARS)]
+    title: OptionalShortText = None
+    company: OptionalShortText = None
+    url: OptionalUrl = None  # stored for display only; never fetched
+
+
+class DraftCreated(BaseModel):
+    draft_id: str
+
+
+class DraftOut(BaseModel):
+    id: str
+    jd_text: str
+    title: str | None
+    company: str | None
+    url: str | None
+    expires_at: datetime
 
 
 class AnalyzeResponse(BaseModel):
@@ -158,6 +182,62 @@ def analyze(
     for run in buffer.records:
         recorder.record(replace(run, job_id=job.id))
     return AnalyzeResponse(job_id=job.id, jd_hash=result.jd_hash, analysis=result.analysis)
+
+
+@router.post("/drafts", response_model=DraftCreated, dependencies=[Depends(rate_limit_dep)])
+def create_draft(body: DraftRequest, db: Db) -> DraftCreated:
+    """Store a JD captured by the browser extension; the web app imports it by id."""
+    # Raw size is bounded by DraftRequest.jd_text max_length (422) before sanitising runs.
+    try:
+        jd = sanitize_jd(body.jd_text)
+    except JDTooShortError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    now = datetime.now(UTC)
+    draft = JdDraft(
+        user_id=LOCAL_USER_ID,
+        jd_text=jd.text,
+        title=body.title,
+        company=body.company,
+        url=body.url,
+        expires_at=now + DRAFT_TTL,
+    )
+    db.add(draft)
+    db.execute(delete(JdDraft).where(JdDraft.expires_at < now))  # opportunistic cleanup
+    db.flush()
+    # Per-user cap: keep only the newest MAX_STORED_DRAFTS drafts (evict the oldest).
+    keep = (
+        select(JdDraft.id)
+        .where(JdDraft.user_id == LOCAL_USER_ID)
+        .order_by(JdDraft.expires_at.desc(), JdDraft.id.desc())  # TTL is fixed: newest first
+        .limit(MAX_STORED_DRAFTS)
+    )
+    db.execute(delete(JdDraft).where(JdDraft.user_id == LOCAL_USER_ID, JdDraft.id.not_in(keep)))
+    db.commit()
+    return DraftCreated(draft_id=draft.id)
+
+
+@router.get("/drafts/{draft_id}", response_model=DraftOut, dependencies=[Depends(rate_limit_dep)])
+def get_draft(draft_id: str, db: Db) -> DraftOut:
+    draft = db.scalars(
+        select(JdDraft).where(
+            JdDraft.id == draft_id,
+            JdDraft.user_id == LOCAL_USER_ID,
+            JdDraft.expires_at > datetime.now(UTC),
+        )
+    ).first()
+    if draft is None:
+        raise HTTPException(status_code=404, detail="Draft not found or expired.")
+    out = DraftOut(
+        id=draft.id,
+        jd_text=draft.jd_text,
+        title=draft.title,
+        company=draft.company,
+        url=draft.url,
+        expires_at=draft.expires_at,
+    )
+    db.delete(draft)  # one-time read: the draft is consumed by its first successful fetch
+    db.commit()
+    return out
 
 
 def _summary(job: Job) -> JobSummary:

@@ -51,3 +51,6 @@ Every delegated task is recorded here: who did it, on which model, on which bran
 | 2026-12-05 | M13 | 10 more synthetic eval JDs | Light worker | Haiku (Agent tool) | `chore/eval-harness` | #35 | Done |
 | 2026-12-05 | M13 | Eval corpus, labels, metrics harness, EVAL.md | Implementer | Sonnet (Agent tool, worktree) | `chore/eval-harness` | #35 | Done; coverage metric missed targets (honestly reported) |
 | 2026-12-05 | M13 | Coverage-aware selection (set-cover reservation) | Architect | Opus (Agent tool) | `chore/eval-harness` | #35 | Ceiling reached on 15/20 JDs; 0 lower than original; remaining 5 need a product decision |
+| 2026-12-05 | M14 | MV3 extension, JD drafts API, web prefill, CI job | Implementer | Sonnet (Agent tool, worktree) | `feat/browser-extension` | #36 | Done |
+| 2026-12-05 | M14 | Security review | Reviewer (ecc:security-reviewer) | Sonnet (Agent tool) | `feat/browser-extension` | #36 | 1 blocker (global CORS regex let any installed extension read all data) + 3 should-fix |
+| 2026-12-05 | M14 | Security fixes | Implementer | Sonnet (Agent tool) | `feat/browser-extension` | #36 | Done, 923 tests |
