@@ -39,3 +39,7 @@ export type DiffSection = S["DiffSection"];
 export type DiffCounts = S["DiffCounts"];
 export type DiffOp = S["DiffOp"];
 export type DecisionValue = "accept" | "reject";
+
+export type ApplicationOut = S["ApplicationOut"];
+export type ApplicationDetail = S["ApplicationDetail"];
+export type ApplicationStatus = S["ApplicationOut"]["status"];

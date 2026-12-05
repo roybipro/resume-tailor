@@ -1,5 +1,8 @@
 import type {
   AnalyzeResponse,
+  ApplicationDetail,
+  ApplicationOut,
+  ApplicationStatus,
   DecisionValue,
   DiffOut,
   JobSummary,
@@ -174,4 +177,22 @@ export function postDecisions(
     `/tailored/${encodeURIComponent(id)}/decisions`,
     jsonBody("POST", { decisions }),
   );
+}
+
+export const listApplications = (status?: ApplicationStatus) =>
+  json<ApplicationOut[]>(`/applications${status ? `?status=${encodeURIComponent(status)}` : ""}`);
+export const getApplication = (id: string) =>
+  json<ApplicationDetail>(`/applications/${encodeURIComponent(id)}`);
+export const createApplication = (body: {
+  tailored_resume_id: string;
+  status: ApplicationStatus;
+  applied_at?: string | null;
+  notes?: string;
+}) => json<ApplicationDetail>("/applications", jsonBody("POST", body));
+export const updateApplication = (
+  id: string,
+  body: { status?: ApplicationStatus; applied_at?: string | null; notes?: string },
+) => json<ApplicationDetail>(`/applications/${encodeURIComponent(id)}`, jsonBody("PATCH", body));
+export async function deleteApplication(id: string): Promise<void> {
+  await send(`/applications/${encodeURIComponent(id)}`, { method: "DELETE" });
 }

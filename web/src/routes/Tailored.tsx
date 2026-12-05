@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from "react-router-dom";
 
 import { ApiError, fetchPdf, getTailored, getTailoredMatch, pdfUrl } from "../api/client";
 import type { Paper, ReportOut, TailoredBullet } from "../api/types";
+import LogApplication from "../components/ApplicationForm";
 import { ErrorAlert } from "../components/common";
 import { useLoad } from "../components/useLoad";
 
@@ -254,6 +255,7 @@ function TailoredView({ id }: { id: string }) {
               </section>
             ))}
           </section>
+          <LogApplication tailoredId={id} />
           <PdfPanel id={id} />
         </>
       )}
