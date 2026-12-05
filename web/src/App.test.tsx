@@ -10,6 +10,7 @@ describe("App", () => {
       { path: "/profiles", body: [] },
       { path: "/jobs", body: [] },
       { path: "/tailored", body: [] },
+      { path: "/applications", body: [] },
     ]);
     const { container } = renderApp("/");
     expect(screen.getByRole("link", { name: /skip to main content/i })).toHaveAttribute(
@@ -52,13 +53,27 @@ describe("App", () => {
         path: "/tailored",
         body: [{ id: "t1", job_id: "j1", profile_version_id: "v1", created_at: "2026-01-04T00:00:00Z" }],
       },
+      {
+        path: "/applications",
+        body: [
+          {
+            id: "a1", job_id: "j1", job_title: "ML Engineer", job_company: "Initech",
+            tailored_resume_id: "t1", profile_version_number: 2, status: "interviewing",
+            applied_at: "2026-01-05T12:00:00Z", notes: "", created_at: "2026-01-05T00:00:00Z",
+          },
+        ],
+      },
     ]);
     const { container } = renderApp("/");
+    expect(await screen.findByText("Interviewing: 1")).toBeInTheDocument();
+    expect(screen.getByText("Applied: 0")).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("link", { name: "ML Engineer at Initech" }).map((l) => l.getAttribute("href")),
+    ).toContain("/applications/a1");
     expect(await screen.findByRole("link", { name: "Ada" })).toHaveAttribute("href", "/profiles/p1");
-    expect(screen.getByRole("link", { name: "ML Engineer at Initech" })).toHaveAttribute(
-      "href",
-      "/tailored/t1",
-    );
+    expect(
+      screen.getAllByRole("link", { name: "ML Engineer at Initech" }).map((l) => l.getAttribute("href")),
+    ).toContain("/tailored/t1");
     expect(await axe(container)).toHaveNoViolations();
   });
 
@@ -67,6 +82,7 @@ describe("App", () => {
       { path: "/profiles", body: [] },
       { path: "/jobs", body: [] },
       { path: "/tailored", body: [] },
+      { path: "/applications", body: [] },
     ]);
     renderApp("/");
     await userEvent.click(
@@ -82,6 +98,7 @@ describe("App", () => {
       { path: "/profiles", body: [] },
       { path: "/jobs", body: [] },
       { path: "/tailored", body: [] },
+      { path: "/applications", body: [] },
     ]);
     renderApp("/");
     expect(document.title).toBe("Dashboard – Resume Tailor");

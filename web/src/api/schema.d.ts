@@ -4,6 +4,43 @@
  */
 
 export interface paths {
+    "/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Applications */
+        get: operations["list_applications_applications_get"];
+        put?: never;
+        /** Create Application */
+        post: operations["create_application_applications_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{application_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Application */
+        get: operations["get_application_applications__application_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Application */
+        delete: operations["delete_application_applications__application_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Application */
+        patch: operations["update_application_applications__application_id__patch"];
+        trace?: never;
+    };
     "/cover-letters/{cover_id}": {
         parameters: {
             query?: never;
@@ -577,6 +614,95 @@ export interface components {
             jd_hash: string;
             /** Job Id */
             job_id: string;
+        };
+        /** ApplicationCreate */
+        ApplicationCreate: {
+            /** Applied At */
+            applied_at?: string | null;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /**
+             * Status
+             * @default applied
+             * @enum {string}
+             */
+            status: "draft" | "applied" | "interviewing" | "offer" | "rejected" | "withdrawn";
+            /** Tailored Resume Id */
+            tailored_resume_id: string;
+        };
+        /** ApplicationDetail */
+        ApplicationDetail: {
+            /** Applied At */
+            applied_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Job Company */
+            job_company: string;
+            /** Job Id */
+            job_id: string;
+            /** Job Title */
+            job_title: string;
+            /** Notes */
+            notes: string;
+            /** Profile Version Number */
+            profile_version_number: number | null;
+            resume: components["schemas"]["TailoredResume"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "applied" | "interviewing" | "offer" | "rejected" | "withdrawn";
+            /** Tailored Resume Id */
+            tailored_resume_id: string | null;
+        };
+        /** ApplicationOut */
+        ApplicationOut: {
+            /** Applied At */
+            applied_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Job Company */
+            job_company: string;
+            /** Job Id */
+            job_id: string;
+            /** Job Title */
+            job_title: string;
+            /** Notes */
+            notes: string;
+            /** Profile Version Number */
+            profile_version_number: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "applied" | "interviewing" | "offer" | "rejected" | "withdrawn";
+            /** Tailored Resume Id */
+            tailored_resume_id: string | null;
+        };
+        /**
+         * ApplicationUpdate
+         * @description Only these fields can change; the linked resume (and job) never can.
+         */
+        ApplicationUpdate: {
+            /** Applied At */
+            applied_at?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Status */
+            status?: ("draft" | "applied" | "interviewing" | "offer" | "rejected" | "withdrawn") | null;
         };
         /** AtsItem */
         AtsItem: {
@@ -1748,6 +1874,165 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_applications_applications_get: {
+        parameters: {
+            query?: {
+                status?: ("draft" | "applied" | "interviewing" | "offer" | "rejected" | "withdrawn") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_application_applications_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplicationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_application_applications__application_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_application_applications__application_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_application_applications__application_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplicationUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_cover_letter_cover_letters__cover_id__get: {
         parameters: {
             query?: never;

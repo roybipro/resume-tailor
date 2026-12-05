@@ -42,6 +42,9 @@ export type DiffCounts = S["DiffCounts"];
 export type DiffOp = S["DiffOp"];
 export type DecisionValue = "accept" | "reject";
 
+export type ApplicationOut = S["ApplicationOut"];
+export type ApplicationDetail = S["ApplicationDetail"];
+export type ApplicationStatus = S["ApplicationOut"]["status"];
 export type CoverLetter = S["CoverLetter"];
 export type CoverSentence = S["CoverSentence"];
 export type CoverReport = S["CoverReport"];

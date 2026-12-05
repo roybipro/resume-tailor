@@ -1,17 +1,19 @@
 import { Link } from "react-router-dom";
 
-import { listJobs, listProfiles, listTailored } from "../api/client";
-import { ErrorAlert, formatDate } from "../components/common";
+import { listApplications, listJobs, listProfiles, listTailored } from "../api/client";
+import { APPLICATION_STATUSES, ErrorAlert, formatDate, STATUS_LABELS } from "../components/common";
 import { useLoad } from "../components/useLoad";
 
 export default function Dashboard() {
   const profiles = useLoad(listProfiles);
   const jobs = useLoad(listJobs);
   const tailored = useLoad(listTailored);
+  const applications = useLoad(() => listApplications());
 
-  const loading = profiles.loading || jobs.loading || tailored.loading;
-  const error = profiles.error ?? jobs.error ?? tailored.error;
+  const loading = profiles.loading || jobs.loading || tailored.loading || applications.loading;
+  const error = profiles.error ?? jobs.error ?? tailored.error ?? applications.error;
   const jobById = new Map((jobs.data ?? []).map((j) => [j.id, j]));
+  const apps = applications.data ?? [];
   const noProfiles = !profiles.loading && !profiles.error && (profiles.data ?? []).length === 0;
 
   return (
@@ -94,6 +96,37 @@ export default function Dashboard() {
               );
             })}
           </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="applications-heading">
+        <h2 id="applications-heading">Applications</h2>
+        {apps.length === 0 && !loading ? (
+          <p>No applications logged yet.</p>
+        ) : (
+          <>
+            <ul className="plain-list" aria-label="Applications by status">
+              {APPLICATION_STATUSES.map((s) => (
+                <li key={s}>
+                  {STATUS_LABELS[s]}: {apps.filter((a) => a.status === s).length}
+                </li>
+              ))}
+            </ul>
+            <ul className="plain-list">
+              {apps.slice(0, 5).map((a) => (
+                <li key={a.id}>
+                  <Link to={`/applications/${a.id}`}>
+                    {a.job_title || "Untitled role"}
+                    {a.job_company ? ` at ${a.job_company}` : ""}
+                  </Link>{" "}
+                  <span className="muted">{STATUS_LABELS[a.status]}</span>
+                </li>
+              ))}
+            </ul>
+            <p>
+              <Link to="/applications">All applications</Link>
+            </p>
+          </>
         )}
       </section>
     </div>
