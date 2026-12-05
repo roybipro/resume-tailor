@@ -45,3 +45,7 @@ Every delegated task is recorded here: who did it, on which model, on which bran
 | 2026-12-05 | M8 | Review fixes | Implementer | Sonnet (Agent tool) | `feat/match-report` | #26 | Done; merged (see #27) |
 | 2026-12-05 | — | Fix flaky web test timeouts after #26 merged with a failing web job (lead's merge script masked the exit code; script fixed) | Lead | Opus | `fix/web-test-timeouts` | #27 | Done; merged |
 | 2026-12-05 | M9 | Decisions table, diff API, export overrides, review screen | Implementer | Sonnet (Agent tool, worktree) | `feat/diff-review` | #28 | Done, 737 + 37 tests |
+| 2026-12-05 | M13 | 10 new synthetic JDs + golden must-have labels (`eval/jds`) | Light worker | Sonnet (Agent tool) | `claude/project-thread-akgjx7` | — | Done; heuristic P/R 0.975/1.00 |
+| 2026-12-05 | M13 | Adversarial claim set for the verifier (`eval/claims/cases.jsonl`, 57 pairs) | Implementer | Sonnet (Agent tool) | `claude/project-thread-akgjx7` | — | Done; recall 36/36, 2/21 false positives |
+| 2026-12-05 | M13 | Metrics module + `eval_report.py` | Lead | Opus | `claude/project-thread-akgjx7` | — | Done; coverage target fails (10/20) |
+| 2026-12-05 | M13 | Eval harness tests + lint | Implementer | Sonnet (Agent tool) | `claude/project-thread-akgjx7` | — | Done, 24 tests; full suite 761 passed |

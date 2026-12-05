@@ -1,0 +1,12 @@
+{
+  "analytics_engineer": ["SQL", "dbt", "Snowflake", "BigQuery", "Git"],
+  "android_engineer_junior": ["Android", "Kotlin", "REST APIs", "Git", "Agile"],
+  "cloud_data_platform_engineer": ["Python", "SQL", "Apache Spark", "AWS", "Amazon S3", "Terraform", "Docker"],
+  "embedded_software_engineer": ["C", "C++", "Git", "CI/CD", "Linux"],
+  "llm_application_engineer": ["Python", "LLMs", "Prompt Engineering", "RAG", "FAISS", "Pinecone", "REST APIs", "FastAPI", "Git"],
+  "mlops_engineer_junior": ["Python", "Docker", "Git", "MLOps", "MLflow"],
+  "recommender_systems_intern": ["Python", "Machine Learning", "pandas", "NumPy", "SQL"],
+  "research_engineer_speech": ["Python", "PyTorch", "Deep Learning", "NumPy", "SciPy", "Linux"],
+  "security_engineer_junior": ["OAuth", "Python", "Go", "Linux", "Git"],
+  "site_reliability_engineer": ["Linux", "Kubernetes", "Prometheus", "Grafana", "Python", "Bash", "Terraform"]
+}
