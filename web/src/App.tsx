@@ -3,6 +3,7 @@ import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
 
 import ApplicationDetail from "./routes/ApplicationDetail";
 import Applications from "./routes/Applications";
+import CoverLetter from "./routes/CoverLetter";
 import Dashboard from "./routes/Dashboard";
 import Match from "./routes/Match";
 import NewJob from "./routes/NewJob";
@@ -82,6 +83,7 @@ export default function App() {
           <Route path="/tailored/:id/review" element={<TailorReview />} />
           <Route path="/applications" element={<Applications />} />
           <Route path="/applications/:id" element={<ApplicationDetail />} />
+          <Route path="/cover-letters/:id" element={<CoverLetter />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>

@@ -532,3 +532,13 @@ ins.diff-ins {
   padding: 0.5rem 0.75rem;
   border-bottom: 1px solid currentColor;
 }
+.cover-letter p {
+  line-height: 1.6;
+}
+.source-tag {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.dropped-list {
+  padding-left: 1.25rem;
+}

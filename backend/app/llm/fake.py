@@ -28,6 +28,7 @@ def _load_default_handlers() -> None:
     global _defaults_loaded
     if not _defaults_loaded:
         _defaults_loaded = True
+        import app.cover.fake_handler  # noqa: F401  (registers the cover-letter handler)
         import app.jd.fake_handler  # noqa: F401  (registers the JD-analysis handler)
         import app.tailor.fake_handler  # noqa: F401  (registers the tailoring handler)
 
