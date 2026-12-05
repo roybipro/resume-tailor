@@ -37,6 +37,16 @@ def test_precision_recall() -> None:
     assert m.precision_recall(["A", "B"], ["A", "B"]) == (1.0, 1.0)
     assert m.precision_recall(["A", "B"], ["A", "C"]) == (0.5, 0.5)
     assert m.precision_recall(["A"], []) == (0.0, 0.0)
+    with pytest.raises(ValueError, match="golden"):
+        m.precision_recall([], ["A"])
+
+
+def test_mvp_row_fails_without_fixture_jds() -> None:
+    row = next(
+        r for r in m.summarize([_result("eval", "higher")]) if r.name.startswith("Must-have")
+    )
+    assert row.mvp == "FAIL"
+    assert "none in this run" in row.result
 
 
 def test_rate_pass_rules() -> None:
@@ -45,10 +55,37 @@ def test_rate_pass_rules() -> None:
     assert not m.rate_pass(["higher"] * 7 + ["tie"] * 3, m.MVP_COVERAGE_FRACTION)
     assert not m.rate_pass(higher, m.V12_COVERAGE_FRACTION)  # 80% < 90%
     assert m.rate_pass(["higher"] * 18 + ["tie"] * 2, m.V12_COVERAGE_FRACTION)
-    # Unscorable entries do not count; nothing scorable means no evidence.
-    assert m.rate_pass(["higher", "n/a"], 1.0)
+    # n/a stays in the denominator (counts as not higher); no outcomes means no evidence.
+    assert not m.rate_pass(["higher"] * 2 + ["n/a"] * 8, m.MVP_COVERAGE_FRACTION)
+    assert not m.rate_pass(["higher", "n/a"], 1.0)
     assert not m.rate_pass(["n/a"], 0.5)
     assert not m.rate_pass([], 0.5)
+
+
+def _result(source: str, outcome: str) -> m.JDResult:
+    entry = m.CorpusEntry("x", source, "p", "c", ("Python",), "t")  # type: ignore[arg-type]
+    cov = {"higher": (10.0, 20.0), "tie": (10.0, 10.0), "lower": (20.0, 10.0)}[outcome]
+    return m.JDResult(
+        entry,
+        1.0,
+        0.1,
+        0.1,
+        0.1,
+        [],
+        [],
+        cov[0],
+        cov[1],
+        30.0,
+        None,
+        None,
+        1.0,
+        1.0,
+        [],
+        [],
+        {},
+        1,
+        1,
+    )
 
 
 def test_time_rule_uses_strict_limit() -> None:
