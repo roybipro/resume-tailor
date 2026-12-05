@@ -136,8 +136,50 @@ def test_unsupported_claims_flags_summary_number_not_in_profile(
 
 
 def test_unsupported_claims_clean_summary(sample_profile: MasterProfile) -> None:
-    resume = _resume_with_summary(sample_profile, "Software engineer.")
+    assert sample_profile.summary
+    resume = _resume_with_summary(sample_profile, sample_profile.summary)
     assert m.unsupported_claims(resume, sample_profile) == []
+
+
+def test_unsupported_claims_summary_not_from_profile(sample_profile: MasterProfile) -> None:
+    resume = _resume_with_summary(sample_profile, "Visionary leader of global engineering.")
+    problems = m.unsupported_claims(resume, sample_profile)
+    assert any(p.startswith("summary:") for p in problems)
+
+
+def test_unsupported_claims_catches_role_inflation_without_numbers_or_tools(
+    sample_profile: MasterProfile,
+) -> None:
+    """A kept rewrite that only inflates the role (no new number or tool) still counts."""
+    _, entry, source = next(iter(sample_profile.iter_bullets()))
+    inflated = "Single-handedly led and owned " + source.text[0].lower() + source.text[1:]
+    resume = TailoredResume.model_validate(
+        {
+            "basics": sample_profile.basics.model_dump(),
+            "sections": [
+                {
+                    "kind": "experience",
+                    "title": "Experience",
+                    "entries": [
+                        {
+                            "source_entry_id": entry.id,
+                            "title": "x",
+                            "bullets": [
+                                {
+                                    "source_bullet_id": source.id,
+                                    "text": inflated,
+                                    "original_text": source.text,
+                                    "status": "flagged",
+                                }
+                            ],
+                        }
+                    ],
+                }
+            ],
+        }
+    )
+    assert acc.bullet_problems(resume, sample_profile) == []
+    assert any(p.startswith(source.id) for p in m.unsupported_claims(resume, sample_profile))
 
 
 # ---- summarize -------------------------------------------------------------------------------

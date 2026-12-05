@@ -55,6 +55,7 @@ from app.schemas.jd import JDAnalysis
 from app.schemas.profile import MasterProfile
 from app.schemas.tailored import TailoredResume
 from app.tailor.decisions import latest_decisions
+from app.verify.policy import verify_summary_text
 from app.verify.verifier import Verifier
 
 REPO_DIR = acc.BACKEND_DIR.parent
@@ -177,13 +178,33 @@ class JDResult:
     error: str | None = None
 
 
-def unsupported_claims(resume: TailoredResume, master: MasterProfile) -> list[str]:
-    """Ungrounded numbers or tools in the final (pre-review) output, bullets and summary."""
+def unsupported_claims(
+    resume: TailoredResume, master: MasterProfile, verifier: Verifier | None = None
+) -> list[str]:
+    """Ungrounded claims in the final (pre-review) output, bullets and summary.
+
+    Every bullet whose text differs from its source is re-checked with the full verifier
+    (numbers, skills, closed-vocabulary rephrase, relations, entailment), so role or scope
+    inflation counts too, and so do bullets the pipeline kept but only flagged (``flag``
+    policy). Numbers and tools are also checked independently of the verifier.
+    """
     problems = acc.bullet_problems(resume, master)
+    verifier = verifier or Verifier.from_settings()
+    vocab = SkillVocab.from_profile(master)
+    sources = master.bullet_index()
+    for _, _, bullet in resume.iter_bullets():
+        source = sources.get(bullet.source_bullet_id)
+        if source is None or bullet.text == source.text:
+            continue
+        verdict = verifier.verify(bullet.text, [source.text], vocab=vocab, keep_numbers=True)
+        if not verdict.ok:
+            problems.append(f"{bullet.source_bullet_id}: {'; '.join(verdict.problems)}")
     if resume.summary is not None:
-        vocab = SkillVocab.from_profile(master)
-        sources = [master.summary or "", *(b.text for _, _, b in master.iter_bullets())]
-        numbers = unsupported_numbers(resume.summary.text, sources, vocab)
+        summary_verdict = verify_summary_text(resume.summary, master, verifier, vocab)
+        if summary_verdict is not None and not summary_verdict.ok:
+            problems.append(f"summary: {'; '.join(summary_verdict.problems)}")
+        sources_text = [master.summary or "", *(b.text for _, _, b in master.iter_bullets())]
+        numbers = unsupported_numbers(resume.summary.text, sources_text, vocab)
         if numbers:
             problems.append(f"summary: numbers {numbers} not in the profile")
         allowed = acc._profile_skill_set(master)
@@ -507,7 +528,7 @@ def summarize(result: EvalResult) -> list[Metric]:
     metrics.append(
         Metric(
             "claims",
-            "Unsupported claims in final output, before user review",
+            "Unsupported claims in final output, before user review (full verifier re-check)",
             "0",
             f"{claims} in {bullets} bullets over {len(ok)} resumes "
             f"({rephrased} rephrased, {held} reverted or flagged by the verifier)",
