@@ -118,6 +118,24 @@ class Job(Base):
     created_at: Mapped[datetime] = _created_at()
 
 
+class JdDraft(Base):
+    """A JD captured by the browser extension, waiting to be imported into the New job form.
+
+    ``url`` is stored for display only and is never fetched by the backend.
+    """
+
+    __tablename__ = "jd_drafts"
+
+    id: Mapped[str] = _pk()
+    user_id: Mapped[str] = _user_fk()
+    jd_text: Mapped[str] = mapped_column(Text, nullable=False)
+    title: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    company: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    url: Mapped[str | None] = mapped_column(String(2000), nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 class LlmRun(Base):
     """Telemetry for one LLM call (no prompt or resume text is stored here)."""
 
