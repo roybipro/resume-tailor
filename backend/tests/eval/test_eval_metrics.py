@@ -78,6 +78,8 @@ def _result(source: str, outcome: str) -> m.JDResult:
         30.0,
         None,
         None,
+        None,
+        None,
         1.0,
         1.0,
         [],
@@ -86,6 +88,17 @@ def _result(source: str, outcome: str) -> m.JDResult:
         1,
         1,
     )
+
+
+def test_coverage_counts_per_method() -> None:
+    result = _result("fixture", "higher")
+    result.untagged_original, result.untagged_tailored = 10.0, 10.0
+    result.previous_original, result.previous_tailored = 20.0, 10.0
+    assert m.coverage_counts([result])["higher"] == 1
+    assert m.coverage_counts([result], "untagged")["tie"] == 1
+    assert m.coverage_counts([result], "previous")["lower"] == 1
+    row = next(r for r in m.summarize([result]) if r.name.startswith("Must-have"))
+    assert "Previous method: higher on 0/1" in row.result
 
 
 def test_time_rule_uses_strict_limit() -> None:
@@ -118,6 +131,12 @@ def test_smoke_report_on_two_jds(db_client: TestClient, tmp_path: Path) -> None:
         assert set(r.ats) == {"pdf:classic", "pdf:modern", "pdf:compact", "docx"}
         assert all(a.ok for a in r.ats.values())
         assert r.tailored_coverage is not None and r.ceiling_coverage is not None
+        assert r.original_coverage is not None and r.original_coverage <= r.ceiling_coverage
+        assert r.previous_original is not None and r.previous_tailored is not None
+        assert r.untagged_original is not None and r.untagged_tailored is not None
+        assert r.bullets_only_original is not None
+        assert r.bullets_only_original <= r.original_coverage
+        assert r.unresolved_sources == []
 
     rows = m.summarize(result.results)
     by_name = {row.name.split(" (")[0]: row for row in rows}
@@ -138,6 +157,9 @@ def test_smoke_report_on_two_jds(db_client: TestClient, tmp_path: Path) -> None:
         assert heading in text
     assert "devops_engineer" in text and "`abc1234`" in text
     assert "| Metric | MVP target | v1.2 target | Result | MVP | v1.2 |" in text
+    assert "Previous method" in text and "generic one-page subset" in text
+    assert "Tag counting (measurement only)" in text
+    assert "citing a source ID not in the master profile (no tags counted): 0." in text
 
 
 def test_exit_code_depends_only_on_prd_mvp_failures() -> None:
