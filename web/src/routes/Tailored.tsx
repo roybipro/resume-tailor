@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 
-import { ApiError, fetchPdf, getTailored, pdfUrl } from "../api/client";
+import { ApiError, fetchPdf, getTailored, getTailoredMatch, pdfUrl } from "../api/client";
 import type { Paper, ReportOut, TailoredBullet } from "../api/types";
 import { ErrorAlert } from "../components/common";
 import { useLoad } from "../components/useLoad";
@@ -44,6 +44,28 @@ function ReportSummary({ report }: { report: ReportOut }) {
         <li>Reverted bullets: {report.reverted.length}</li>
         <li>Dropped to fit the page limit: {report.dropped.length}</li>
       </ul>
+    </section>
+  );
+}
+
+function MatchSummary({ id, jobId }: { id: string; jobId: string }) {
+  const { data } = useLoad(() => getTailoredMatch(id));
+  if (!data) return null;
+  const musts = data.requirements.filter((r) => r.priority === "must");
+  const coveredMusts = musts.filter((r) => r.status === "covered").length;
+  return (
+    <section aria-labelledby="match-heading" className="card">
+      <h2 id="match-heading">Match with this job</h2>
+      <p>
+        <strong>{Math.round(data.match_score)} / 100</strong> · {coveredMusts} of {musts.length}{" "}
+        must-haves covered · {data.gaps.length} {data.gaps.length === 1 ? "gap" : "gaps"}
+      </p>
+      <p className="muted">This score is for this tailored resume only.</p>
+      <p>
+        <Link to={`/jobs/${encodeURIComponent(jobId)}/match`}>
+          Check your full profile against this job
+        </Link>
+      </p>
     </section>
   );
 }
@@ -154,6 +176,7 @@ function TailoredView({ id }: { id: string }) {
       </div>
       {error && <ErrorAlert>{error}</ErrorAlert>}
       {report && <ReportSummary report={report} />}
+      {data && <MatchSummary id={id} jobId={data.job_id} />}
 
       {resume && (
         <>

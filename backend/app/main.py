@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
 from app.api.jobs import router as jobs_router
+from app.api.match import router as match_router
 from app.api.profiles import router as profiles_router
 from app.api.render import router as render_router
 from app.api.tailor import router as tailor_router
@@ -41,6 +42,7 @@ def create_app() -> FastAPI:
     application.include_router(render_router)
     application.include_router(tailor_router)
     application.include_router(verify_router)
+    application.include_router(match_router)
 
     @application.get("/health")
     def health() -> dict[str, str]:

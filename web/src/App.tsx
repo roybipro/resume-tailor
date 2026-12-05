@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
 
 import Dashboard from "./routes/Dashboard";
+import Match from "./routes/Match";
 import NewJob from "./routes/NewJob";
 import Onboarding from "./routes/Onboarding";
 import ProfileEditor from "./routes/ProfileEditor";
@@ -70,6 +71,7 @@ export default function App() {
           <Route path="/profiles/new" element={<ProfileEditor />} />
           <Route path="/profiles/:id" element={<ProfileEditor />} />
           <Route path="/jobs/new" element={<NewJob />} />
+          <Route path="/jobs/:jobId/match" element={<Match />} />
           <Route path="/tailored/:id" element={<Tailored />} />
           <Route path="*" element={<NotFound />} />
         </Routes>

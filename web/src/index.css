@@ -327,6 +327,31 @@ legend {
   background: var(--warn-bg);
 }
 
+.meter {
+  height: 0.9rem;
+  max-width: 28rem;
+  border: 1px solid currentColor;
+  border-radius: 0.45rem;
+  overflow: hidden;
+}
+
+.meter-fill {
+  height: 100%;
+  background: currentColor;
+}
+
+.score {
+  font-size: 2rem;
+  font-weight: 700;
+  margin: 0.25rem 0;
+}
+
+.quote {
+  margin: 0.25rem 0 0.25rem 0.5rem;
+  padding-left: 0.75rem;
+  border-left: 3px solid currentColor;
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;

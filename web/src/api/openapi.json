@@ -353,6 +353,43 @@
         "title": "Bullet",
         "type": "object"
       },
+      "CheckResult": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "name": {
+            "enum": [
+              "numbers",
+              "skills",
+              "rephrase",
+              "relations",
+              "entailment"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "passed",
+          "detail"
+        ],
+        "title": "CheckResult",
+        "type": "object"
+      },
       "DeleteBulletOp": {
         "additionalProperties": false,
         "properties": {
@@ -593,6 +630,41 @@
           }
         },
         "title": "ExperienceEntry",
+        "type": "object"
+      },
+      "Gap": {
+        "additionalProperties": false,
+        "properties": {
+          "missing_skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Skills",
+            "type": "array"
+          },
+          "priority": {
+            "enum": [
+              "must",
+              "nice"
+            ],
+            "title": "Priority",
+            "type": "string"
+          },
+          "requirement_id": {
+            "title": "Requirement Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "requirement_id",
+          "text",
+          "priority"
+        ],
+        "title": "Gap",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -874,6 +946,146 @@
           }
         },
         "title": "MasterProfile",
+        "type": "object"
+      },
+      "MatchReport": {
+        "additionalProperties": false,
+        "properties": {
+          "covered_count": {
+            "title": "Covered Count",
+            "type": "integer"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/Gap"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "keyword_coverage": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keyword Coverage"
+          },
+          "keywords_covered": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Keywords Covered",
+            "type": "array"
+          },
+          "keywords_missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Keywords Missing",
+            "type": "array"
+          },
+          "match_score": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Match Score",
+            "type": "number"
+          },
+          "missing_count": {
+            "title": "Missing Count",
+            "type": "integer"
+          },
+          "must_have_coverage": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Must Have Coverage"
+          },
+          "partial_count": {
+            "title": "Partial Count",
+            "type": "integer"
+          },
+          "profile_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Id"
+          },
+          "profile_version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Version Id"
+          },
+          "requirements": {
+            "items": {
+              "$ref": "#/components/schemas/RequirementCoverage"
+            },
+            "title": "Requirements",
+            "type": "array"
+          },
+          "source": {
+            "enum": [
+              "profile",
+              "tailored"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "tailored_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tailored Id"
+          }
+        },
+        "required": [
+          "source",
+          "match_score",
+          "covered_count",
+          "partial_count",
+          "missing_count",
+          "requirements",
+          "gaps"
+        ],
+        "title": "MatchReport",
         "type": "object"
       },
       "Metric": {
@@ -1315,13 +1527,20 @@
         "type": "object"
       },
       "ReportOut": {
-        "description": "What the engine did. ``reverted`` bullets failed grounding and show the original text.",
+        "description": "What the engine did. ``reverted`` bullets failed verification and show the original\ntext; ``flagged`` bullets (``flag`` policy) keep unverified text that is never exported\nunless accepted. ``verification`` holds the verifier's counts, method and failures.",
         "properties": {
           "dropped": {
             "items": {
               "$ref": "#/components/schemas/DroppedOut"
             },
             "title": "Dropped",
+            "type": "array"
+          },
+          "flagged": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Flagged",
             "type": "array"
           },
           "rephrased": {
@@ -1346,6 +1565,13 @@
             "title": "Status",
             "type": "string"
           },
+          "summary_flags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Summary Flags",
+            "type": "array"
+          },
           "summary_source": {
             "enum": [
               "llm",
@@ -1361,6 +1587,16 @@
             },
             "title": "Unchanged",
             "type": "array"
+          },
+          "verification": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VerificationReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -1409,6 +1645,94 @@
         "title": "Requirement",
         "type": "object"
       },
+      "RequirementCoverage": {
+        "additionalProperties": false,
+        "properties": {
+          "implied_skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Implied Skills",
+            "type": "array"
+          },
+          "matched_skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Matched Skills",
+            "type": "array"
+          },
+          "missing_skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Skills",
+            "type": "array"
+          },
+          "priority": {
+            "enum": [
+              "must",
+              "nice"
+            ],
+            "title": "Priority",
+            "type": "string"
+          },
+          "requirement_id": {
+            "title": "Requirement Id",
+            "type": "string"
+          },
+          "skill_sources": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Skill Sources",
+            "type": "array"
+          },
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "covered",
+              "partial",
+              "missing"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "supporting": {
+            "items": {
+              "$ref": "#/components/schemas/SupportingBullet"
+            },
+            "maxItems": 3,
+            "title": "Supporting",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "text_similarity": {
+            "default": 0.0,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Text Similarity",
+            "type": "number"
+          }
+        },
+        "required": [
+          "requirement_id",
+          "text",
+          "priority",
+          "status"
+        ],
+        "title": "RequirementCoverage",
+        "type": "object"
+      },
       "SkillGroup": {
         "additionalProperties": false,
         "properties": {
@@ -1442,6 +1766,36 @@
           }
         },
         "title": "SkillGroup",
+        "type": "object"
+      },
+      "SupportingBullet": {
+        "additionalProperties": false,
+        "description": "A bullet that backs a requirement. ``reason`` is ``\"skill: PyTorch\"`` or ``\"text match\"``.",
+        "properties": {
+          "bullet_id": {
+            "title": "Bullet Id",
+            "type": "string"
+          },
+          "entry_id": {
+            "title": "Entry Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bullet_id",
+          "entry_id",
+          "text",
+          "reason"
+        ],
+        "title": "SupportingBullet",
         "type": "object"
       },
       "TailorRequest": {
@@ -1696,6 +2050,16 @@
             "title": "Profile Version Id",
             "type": "string"
           },
+          "report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "resume": {
             "$ref": "#/components/schemas/TailoredResume"
           }
@@ -1810,6 +2174,38 @@
       "TailoredSummary": {
         "additionalProperties": false,
         "properties": {
+          "accepted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted"
+          },
+          "flags": {
+            "items": {
+              "maxLength": 300,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Flags",
+            "type": "array"
+          },
+          "original_text": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Text"
+          },
           "source_ids": {
             "items": {
               "maxLength": 64,
@@ -1821,6 +2217,17 @@
             "minItems": 1,
             "title": "Source Ids",
             "type": "array"
+          },
+          "status": {
+            "default": "unchanged",
+            "enum": [
+              "unchanged",
+              "rephrased",
+              "reverted",
+              "flagged"
+            ],
+            "title": "Status",
+            "type": "string"
           },
           "text": {
             "maxLength": 1000,
@@ -1961,6 +2368,201 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "Verdict": {
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/CheckResult"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "entailment_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entailment Score"
+          },
+          "method": {
+            "enum": [
+              "nli",
+              "lexical"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "rephrase",
+              "extractive"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "method",
+          "mode",
+          "checks"
+        ],
+        "title": "Verdict",
+        "type": "object"
+      },
+      "VerificationReport": {
+        "properties": {
+          "checked": {
+            "default": 0,
+            "title": "Checked",
+            "type": "integer"
+          },
+          "flagged": {
+            "default": 0,
+            "title": "Flagged",
+            "type": "integer"
+          },
+          "invariant_violations": {
+            "default": 0,
+            "title": "Invariant Violations",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VerifiedItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "method": {
+            "enum": [
+              "nli",
+              "lexical"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "passed": {
+            "default": 0,
+            "title": "Passed",
+            "type": "integer"
+          },
+          "policy": {
+            "enum": [
+              "revert",
+              "flag"
+            ],
+            "title": "Policy",
+            "type": "string"
+          },
+          "reverted": {
+            "default": 0,
+            "title": "Reverted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "method",
+          "policy"
+        ],
+        "title": "VerificationReport",
+        "type": "object"
+      },
+      "VerifiedItem": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "bullet",
+              "summary"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "passed",
+              "reverted",
+              "flagged"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "outcome"
+        ],
+        "title": "VerifiedItem",
+        "type": "object"
+      },
+      "VerifyRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "candidate": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Candidate",
+            "type": "string"
+          },
+          "keep_numbers": {
+            "default": false,
+            "title": "Keep Numbers",
+            "type": "boolean"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "rephrase",
+                  "extractive"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
+          "source_texts": {
+            "items": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Source Texts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "source_texts",
+          "candidate"
+        ],
+        "title": "VerifyRequest",
         "type": "object"
       },
       "VersionOut": {
@@ -2162,6 +2764,60 @@
         "summary": "Get Job",
         "tags": [
           "jobs"
+        ]
+      }
+    },
+    "/jobs/{job_id}/match": {
+      "get": {
+        "operationId": "job_match_jobs__job_id__match_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "title": "Profile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Job Match",
+        "tags": [
+          "match"
         ]
       }
     },
@@ -2843,9 +3499,51 @@
         ]
       }
     },
+    "/tailored/{tailored_id}/match": {
+      "get": {
+        "operationId": "tailored_match_tailored__tailored_id__match_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tailored_id",
+            "required": true,
+            "schema": {
+              "title": "Tailored Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tailored Match",
+        "tags": [
+          "match"
+        ]
+      }
+    },
     "/tailored/{tailored_id}/pdf": {
       "get": {
-        "description": "Render a stored tailored resume to PDF (FR-7).",
+        "description": "Render a stored tailored resume to PDF (FR-7).\n\nRendered from :func:`app.verify.policy.export_view`: a flagged bullet or summary is shown\nwith its original text unless the user accepted it (NFR Accuracy).",
         "operationId": "export_tailored_pdf_tailored__tailored_id__pdf_get",
         "parameters": [
           {
@@ -2904,6 +3602,47 @@
         "summary": "Export Tailored Pdf",
         "tags": [
           "tailor"
+        ]
+      }
+    },
+    "/verify": {
+      "post": {
+        "operationId": "verify_verify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Verdict"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verify",
+        "tags": [
+          "verify"
         ]
       }
     }

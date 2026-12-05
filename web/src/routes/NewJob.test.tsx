@@ -94,7 +94,7 @@ describe("NewJob", () => {
 
     await screen.findByRole("option", { name: /Ada \(version 3\)/ });
     await userEvent.selectOptions(screen.getByLabelText("Maximum pages"), "2");
-    await userEvent.click(screen.getByRole("button", { name: "Tailor" }));
+    await userEvent.click(screen.getByRole("button", { name: "Tailor now" }));
     expect(await screen.findByText(/Tailoring your resume… 0 s elapsed/)).toBeInTheDocument();
 
     expect(await screen.findByRole("heading", { level: 1, name: "Tailored resume" })).toBeInTheDocument();
@@ -111,5 +111,38 @@ describe("NewJob", () => {
     await userEvent.paste(jd);
     await userEvent.click(screen.getByRole("button", { name: "Analyze job" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/currently unavailable/);
+  });
+
+  it("lets the user open the match report for the selected profile after analysis", async () => {
+    mockFetch([
+      { method: "POST", path: "/jobs/analyze", body: analysis },
+      { path: "/profiles", body: profiles },
+      {
+        path: "/jobs/j1/match",
+        body: {
+          source: "profile",
+          match_score: 40,
+          keyword_coverage: null,
+          keywords_covered: [],
+          keywords_missing: [],
+          must_have_coverage: null,
+          covered_count: 0,
+          partial_count: 0,
+          missing_count: 0,
+          requirements: [],
+          gaps: [],
+        },
+      },
+    ]);
+    renderApp("/jobs/new");
+    await userEvent.type(screen.getByLabelText("Job description"), jd, { delay: null });
+    await userEvent.click(screen.getByRole("button", { name: "Analyze job" }));
+    await screen.findByRole("option", { name: /Ada/ });
+    await userEvent.click(screen.getByRole("button", { name: "See match report" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Match report" })).toBeInTheDocument();
+    expect(await screen.findByRole("meter", { name: "Match score" })).toHaveAttribute(
+      "aria-valuenow",
+      "40",
+    );
   });
 });

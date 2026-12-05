@@ -74,6 +74,9 @@ function TailorPanel({ analysis }: { analysis: AnalyzeResponse }) {
   return (
     <form onSubmit={onTailor} className="card" aria-labelledby="tailor-heading">
       <h2 id="tailor-heading">Tailor your resume</h2>
+      <p className="muted">
+        Check how well your profile fits this job first, or tailor straight away.
+      </p>
       {profiles.error && <ErrorAlert>{profiles.error}</ErrorAlert>}
       {!profiles.loading && list.length === 0 && !profiles.error ? (
         <p>
@@ -108,9 +111,23 @@ function TailorPanel({ analysis }: { analysis: AnalyzeResponse }) {
               <option value="2">2 pages</option>
             </select>
           </div>
-          <button type="submit" disabled={running || !selected}>
-            Tailor
-          </button>
+          <div className="button-row">
+            <button type="submit" disabled={running || !selected}>
+              Tailor now
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              disabled={running || !selected}
+              onClick={() =>
+                navigate(
+                  `/jobs/${encodeURIComponent(analysis.job_id)}/match?profile=${encodeURIComponent(selected)}`,
+                )
+              }
+            >
+              See match report
+            </button>
+          </div>
         </>
       )}
       <div role="status" className="live-status">

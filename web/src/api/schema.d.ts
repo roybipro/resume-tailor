@@ -72,6 +72,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/{job_id}/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Job Match */
+        get: operations["job_match_jobs__job_id__match_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -288,6 +305,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tailored/{tailored_id}/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tailored Match */
+        get: operations["tailored_match_tailored__tailored_id__match_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tailored/{tailored_id}/pdf": {
         parameters: {
             query?: never;
@@ -298,10 +332,30 @@ export interface paths {
         /**
          * Export Tailored Pdf
          * @description Render a stored tailored resume to PDF (FR-7).
+         *
+         *     Rendered from :func:`app.verify.policy.export_view`: a flagged bullet or summary is shown
+         *     with its original text unless the user accepted it (NFR Accuracy).
          */
         get: operations["export_tailored_pdf_tailored__tailored_id__pdf_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify */
+        post: operations["verify_verify_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -444,6 +498,20 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** CheckResult */
+        CheckResult: {
+            /** Detail */
+            detail: string;
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "numbers" | "skills" | "rephrase" | "relations" | "entailment";
+            /** Passed */
+            passed: boolean;
+            /** Problems */
+            problems?: string[];
+        };
         /** DeleteBulletOp */
         DeleteBulletOp: {
             /** Bullet Id */
@@ -536,6 +604,20 @@ export interface components {
              * @default
              */
             title: string;
+        };
+        /** Gap */
+        Gap: {
+            /** Missing Skills */
+            missing_skills?: string[];
+            /**
+             * Priority
+             * @enum {string}
+             */
+            priority: "must" | "nice";
+            /** Requirement Id */
+            requirement_id: string;
+            /** Text */
+            text: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -639,6 +721,42 @@ export interface components {
             skills?: components["schemas"]["SkillGroup"][];
             /** Summary */
             summary?: string | null;
+        };
+        /** MatchReport */
+        MatchReport: {
+            /** Covered Count */
+            covered_count: number;
+            /** Gaps */
+            gaps: components["schemas"]["Gap"][];
+            /** Job Id */
+            job_id?: string | null;
+            /** Keyword Coverage */
+            keyword_coverage?: number | null;
+            /** Keywords Covered */
+            keywords_covered?: string[];
+            /** Keywords Missing */
+            keywords_missing?: string[];
+            /** Match Score */
+            match_score: number;
+            /** Missing Count */
+            missing_count: number;
+            /** Must Have Coverage */
+            must_have_coverage?: number | null;
+            /** Partial Count */
+            partial_count: number;
+            /** Profile Id */
+            profile_id?: string | null;
+            /** Profile Version Id */
+            profile_version_id?: string | null;
+            /** Requirements */
+            requirements: components["schemas"]["RequirementCoverage"][];
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "profile" | "tailored";
+            /** Tailored Id */
+            tailored_id?: string | null;
         };
         /**
          * Metric
@@ -800,11 +918,15 @@ export interface components {
         };
         /**
          * ReportOut
-         * @description What the engine did. ``reverted`` bullets failed grounding and show the original text.
+         * @description What the engine did. ``reverted`` bullets failed verification and show the original
+         *     text; ``flagged`` bullets (``flag`` policy) keep unverified text that is never exported
+         *     unless accepted. ``verification`` holds the verifier's counts, method and failures.
          */
         ReportOut: {
             /** Dropped */
             dropped: components["schemas"]["DroppedOut"][];
+            /** Flagged */
+            flagged?: string[];
             /** Rephrased */
             rephrased: string[];
             /** Reverted */
@@ -814,6 +936,8 @@ export interface components {
              * @enum {string}
              */
             status: "ok" | "fallback";
+            /** Summary Flags */
+            summary_flags?: string[];
             /**
              * Summary Source
              * @enum {string}
@@ -821,6 +945,7 @@ export interface components {
             summary_source: "llm" | "profile" | "none";
             /** Unchanged */
             unchanged: string[];
+            verification?: components["schemas"]["VerificationReport"] | null;
         };
         /**
          * Requirement
@@ -833,6 +958,40 @@ export interface components {
             skills?: string[];
             /** Text */
             text: string;
+        };
+        /** RequirementCoverage */
+        RequirementCoverage: {
+            /** Implied Skills */
+            implied_skills?: string[];
+            /** Matched Skills */
+            matched_skills?: string[];
+            /** Missing Skills */
+            missing_skills?: string[];
+            /**
+             * Priority
+             * @enum {string}
+             */
+            priority: "must" | "nice";
+            /** Requirement Id */
+            requirement_id: string;
+            /** Skill Sources */
+            skill_sources?: string[];
+            /** Skills */
+            skills?: string[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "covered" | "partial" | "missing";
+            /** Supporting */
+            supporting?: components["schemas"]["SupportingBullet"][];
+            /** Text */
+            text: string;
+            /**
+             * Text Similarity
+             * @default 0
+             */
+            text_similarity: number;
         };
         /** SkillGroup */
         SkillGroup: {
@@ -853,6 +1012,20 @@ export interface components {
              * @default false
              */
             needs_review: boolean;
+        };
+        /**
+         * SupportingBullet
+         * @description A bullet that backs a requirement. ``reason`` is ``"skill: PyTorch"`` or ``"text match"``.
+         */
+        SupportingBullet: {
+            /** Bullet Id */
+            bullet_id: string;
+            /** Entry Id */
+            entry_id: string;
+            /** Reason */
+            reason: string;
+            /** Text */
+            text: string;
         };
         /** TailorRequest */
         TailorRequest: {
@@ -944,6 +1117,7 @@ export interface components {
             job_id: string;
             /** Profile Version Id */
             profile_version_id: string;
+            report?: components["schemas"]["ReportOut"] | null;
             resume: components["schemas"]["TailoredResume"];
         };
         /** TailoredResume */
@@ -977,8 +1151,20 @@ export interface components {
         };
         /** TailoredSummary */
         TailoredSummary: {
+            /** Accepted */
+            accepted?: boolean | null;
+            /** Flags */
+            flags?: string[];
+            /** Original Text */
+            original_text?: string | null;
             /** Source Ids */
             source_ids: string[];
+            /**
+             * Status
+             * @default unchanged
+             * @enum {string}
+             */
+            status: "unchanged" | "rephrased" | "reverted" | "flagged";
             /** Text */
             text: string;
         };
@@ -1036,6 +1222,96 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** Verdict */
+        Verdict: {
+            /** Checks */
+            checks: components["schemas"]["CheckResult"][];
+            /** Entailment Score */
+            entailment_score?: number | null;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "nli" | "lexical";
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "rephrase" | "extractive";
+            /** Ok */
+            ok: boolean;
+        };
+        /** VerificationReport */
+        VerificationReport: {
+            /**
+             * Checked
+             * @default 0
+             */
+            checked: number;
+            /**
+             * Flagged
+             * @default 0
+             */
+            flagged: number;
+            /**
+             * Invariant Violations
+             * @default 0
+             */
+            invariant_violations: number;
+            /** Items */
+            items?: components["schemas"]["VerifiedItem"][];
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "nli" | "lexical";
+            /**
+             * Passed
+             * @default 0
+             */
+            passed: number;
+            /**
+             * Policy
+             * @enum {string}
+             */
+            policy: "revert" | "flag";
+            /**
+             * Reverted
+             * @default 0
+             */
+            reverted: number;
+        };
+        /** VerifiedItem */
+        VerifiedItem: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "bullet" | "summary";
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "passed" | "reverted" | "flagged";
+            /** Problems */
+            problems?: string[];
+        };
+        /** VerifyRequest */
+        VerifyRequest: {
+            /** Candidate */
+            candidate: string;
+            /**
+             * Keep Numbers
+             * @default false
+             */
+            keep_numbers: boolean;
+            /** Mode */
+            mode?: ("rephrase" | "extractive") | null;
+            /** Source Texts */
+            source_texts: string[];
         };
         /** VersionOut */
         VersionOut: {
@@ -1168,6 +1444,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    job_match_jobs__job_id__match_get: {
+        parameters: {
+            query: {
+                profile_id: string;
+            };
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchReport"];
                 };
             };
             /** @description Validation Error */
@@ -1649,6 +1958,37 @@ export interface operations {
             };
         };
     };
+    tailored_match_tailored__tailored_id__match_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tailored_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     export_tailored_pdf_tailored__tailored_id__pdf_get: {
         parameters: {
             query?: {
@@ -1670,6 +2010,39 @@ export interface operations {
                 };
                 content: {
                     "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_verify_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Verdict"];
                 };
             };
             /** @description Validation Error */
