@@ -74,7 +74,7 @@ Results: [docs/EVAL.md](docs/EVAL.md). The script exits non-zero only if an MVP-
 - [Build plan & architecture](docs/PLAN.md)
 - [Agent log](docs/AGENT_LOG.md)
 - [Evaluation results](docs/EVAL.md)
-- [MVP acceptance results](docs/ACCEPTANCE.md) (regenerate with `cd backend && uv run python scripts/acceptance_report.py`)
+- [MVP acceptance results](docs/ACCEPTANCE.md) (regenerate with `cd backend && uv run python scripts/acceptance_report.py`); opt-in live run against a real model: `RT_ACCEPTANCE_PROVIDER=anthropic uv run --extra anthropic python scripts/acceptance_report.py` (needs `ANTHROPIC_API_KEY`, writes `docs/ACCEPTANCE_LIVE.md`), live tests: `uv run --extra anthropic pytest -m live`
 
 ## License
 
