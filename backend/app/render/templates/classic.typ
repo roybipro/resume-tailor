@@ -1,6 +1,7 @@
 // Classic one-column ATS-friendly resume template.
 // All user text comes from data.json (never interpolated into this source), so Typst markup
 // characters in user text render literally. Strings placed in content are plain text.
+#import "fonts.typ": with-fallback
 #let data = json("data.json")
 #let resume = data.resume
 #let basics = resume.basics
@@ -9,7 +10,7 @@
   paper: data.paper,
   margin: (x: 0.6in, y: 0.5in),
 )
-#set text(font: "New Computer Modern", size: 10.5pt, hyphenate: false, lang: "en")
+#set text(font: with-fallback(("New Computer Modern",)), size: 10.5pt, hyphenate: false, lang: "en")
 #set par(justify: false, leading: 0.5em, spacing: 0.5em)
 #set list(marker: [•], indent: 0.5em, body-indent: 0.5em, spacing: 0.35em)
 #set document(title: if basics.name != "" { basics.name + " - Resume" } else { "Resume" })

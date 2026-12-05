@@ -14,7 +14,13 @@ from pathlib import Path
 
 from app.core.config import get_settings
 from app.cover.schemas import CoverLetter
-from app.render.typst import RenderBusyError, RenderError, typst_binary
+from app.render.typst import (
+    RenderBusyError,
+    RenderError,
+    font_path_args,
+    stage_template,
+    typst_binary,
+)
 
 PAPERS: tuple[str, ...] = ("us-letter", "a4")
 RENDER_TIMEOUT_SECONDS = 20.0
@@ -47,11 +53,12 @@ def _compile(binary: str, payload: str) -> bytes:
     with tempfile.TemporaryDirectory(prefix="rt-cover-") as tmp:
         root = Path(tmp)
         (root / "data.json").write_text(payload, "utf-8")
-        (root / "main.typ").write_text(TEMPLATE_PATH.read_text("utf-8"), "utf-8")
+        stage_template(root, TEMPLATE_PATH)
         out = root / "out.pdf"
         try:
             proc = subprocess.run(  # noqa: S603 - fixed argv, no shell, no user text in args
                 [binary, "compile", "--root", str(root), "--diagnostic-format", "short"]
+                + font_path_args()
                 + [str(root / "main.typ"), str(out)],
                 capture_output=True,
                 text=True,

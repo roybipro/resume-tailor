@@ -1,7 +1,9 @@
 // Modern one-column ATS-friendly resume template: sans-serif body with a subtle accent rule
-// under headings. Fonts fall back to the bundled Libertinus Serif if no sans font is installed.
+// under headings. Fonts fall back to the bundled Libertinus Serif if no sans font is installed;
+// CJK and emoji glyphs come from the shared fallback list in fonts.typ.
 // All user text comes from data.json (never interpolated into this source), so Typst markup
 // characters in user text render literally. Strings placed in content are plain text.
+#import "fonts.typ": with-fallback
 #let data = json("data.json")
 #let resume = data.resume
 #let basics = resume.basics
@@ -10,7 +12,7 @@
   paper: data.paper,
   margin: (x: 0.65in, y: 0.5in),
 )
-#set text(font: ("Helvetica Neue", "Helvetica", "Arial", "Liberation Sans", "DejaVu Sans", "Libertinus Serif"), size: 9.5pt, hyphenate: false, lang: "en")
+#set text(font: with-fallback(("Helvetica Neue", "Helvetica", "Arial", "Liberation Sans", "DejaVu Sans", "Libertinus Serif")), size: 9.5pt, hyphenate: false, lang: "en")
 #set par(justify: false, leading: 0.5em, spacing: 0.5em)
 #set list(marker: [•], indent: 0.5em, body-indent: 0.5em, spacing: 0.35em)
 #let accent = rgb("#1f4e79")

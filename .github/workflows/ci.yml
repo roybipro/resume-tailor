@@ -28,6 +28,7 @@ jobs:
     env:
       RT_DATABASE_URL: postgresql+psycopg://resume:resume@localhost:5434/resume_tailor
       RT_TEST_DATABASE_URL: postgresql+psycopg://resume:resume@localhost:5434/resume_tailor
+      RT_REQUIRE_CJK_FONTS: "1"
     defaults:
       run:
         working-directory: backend
@@ -35,6 +36,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - uses: typst-community/setup-typst@v4
+      # CJK + emoji fonts for the PDF font-fallback tests (issue #40); RT_REQUIRE_CJK_FONTS=1
+      # makes those tests fail instead of skip when the fonts are missing.
+      - run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk fonts-noto-color-emoji
+        working-directory: .
       - run: uv sync --frozen
       - run: uv run ruff check .
       - run: uv run ruff format --check .

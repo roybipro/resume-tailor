@@ -44,6 +44,26 @@ cd ../web && npm run gen:api                            # writes web/src/api/sch
 
 Or use `make db-up`, `make backend-dev`, `make web-dev`, `make test`, `make lint`.
 
+## Fonts (PDF export)
+
+PDFs are rendered by Typst using the machine's system fonts. Latin text uses the template font
+(New Computer Modern, bundled with Typst, or a sans family for `modern`); Chinese, Japanese,
+Korean and emoji glyphs fall back, per glyph, to the first installed font from the list in
+`backend/app/render/templates/fonts.typ`. Without a CJK or emoji font those characters are
+dropped or shown as boxes.
+
+- Debian/Ubuntu: `sudo apt-get install fonts-noto-cjk fonts-noto-color-emoji`
+- macOS: PingFang, Hiragino, Apple SD Gothic Neo and Apple Color Emoji are built in.
+- Windows: Microsoft YaHei, Yu Gothic, Malgun Gothic and Segoe UI Emoji are built in.
+- Anything else: put `.ttf`/`.otf` files in a directory and set `RT_FONT_PATHS` (os.pathsep
+  separated, `:` on Linux/macOS); these are passed to Typst as `--font-path` in addition to the
+  system fonts.
+
+Renders are byte-identical for the same input on the same machine (fixed creation timestamp).
+Across machines the embedded fonts differ with what is installed, so the bytes can differ.
+Check what Typst sees with `typst fonts`. Tests for CJK/emoji skip when no such font exists; set
+`RT_REQUIRE_CJK_FONTS=1` (as CI does) to make them fail instead.
+
 ## Browser extension
 
 `extension/` is a Manifest V3 Chrome extension that sends the job description on the current page to your local app (FR-15). Permissions are minimal: `activeTab`, `scripting`, `storage`, and host access to `localhost`/`127.0.0.1` only. The page text is read only when you click the toolbar button; the backend never fetches the page URL.

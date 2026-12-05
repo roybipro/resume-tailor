@@ -10,6 +10,7 @@ not.
 import io
 import json
 import logging
+import os
 import shutil
 import subprocess
 import tempfile
@@ -70,6 +71,27 @@ def typst_available() -> bool:
     return typst_binary() is not None
 
 
+def font_path_args() -> list[str]:
+    """``--font-path`` arguments for the directories in ``RT_FONT_PATHS`` (os.pathsep separated).
+
+    System fonts stay enabled (``--ignore-system-fonts`` is not passed), so fonts installed by the
+    OS packages (e.g. ``fonts-noto-cjk``) are found too; these paths add to them.
+    """
+    raw = get_settings().font_paths
+    return [
+        arg
+        for part in raw.split(os.pathsep)
+        if part.strip()
+        for arg in ("--font-path", part.strip())
+    ]
+
+
+def stage_template(root: Path, template_path: Path) -> None:
+    """Copy the template (as ``main.typ``) and the shared ``fonts.typ`` into the render root."""
+    (root / "main.typ").write_text(template_path.read_text("utf-8"), "utf-8")
+    (root / "fonts.typ").write_text((_TEMPLATE_DIR / "fonts.typ").read_text("utf-8"), "utf-8")
+
+
 def _summarise_stderr(stderr: str, root: Path, limit: int = 400) -> str:
     """Short stderr summary for logs only, with the temp dir path removed."""
     lines = [line.strip() for line in stderr.splitlines() if line.strip()]
@@ -105,11 +127,12 @@ def _compile(binary: str, template_path: Path, payload: str) -> bytes:
     with tempfile.TemporaryDirectory(prefix="rt-render-") as tmp:
         root = Path(tmp)
         (root / "data.json").write_text(payload, "utf-8")
-        (root / "main.typ").write_text(template_path.read_text("utf-8"), "utf-8")
+        stage_template(root, template_path)
         out = root / "out.pdf"
         try:
             proc = subprocess.run(  # noqa: S603 - fixed argv, no shell, no user text in args
                 [binary, "compile", "--root", str(root), "--diagnostic-format", "short"]
+                + font_path_args()
                 + [str(root / "main.typ"), str(out)],
                 capture_output=True,
                 text=True,
