@@ -6,11 +6,27 @@ Source of truth for *what* to build: [PRD.md](PRD.md). This file covers *how*: a
 
 *Updated by the lead after each milestone so a successor can resume from the repo alone.*
 
-- **Current milestone:** none — M0-M14 complete (PRs #16, #18-#31, #34-#36). Released: `v0.1.0` (MVP), `v1.1.0` (M7-M9), `v1.2.0` (M10-M13), `v2.0.0-alpha` (M14). Next (PRD v2, not planned here): auth, hosting, research write-up, real-LLM evaluation.
-- **Open decision for the owner:** PRD metric "must-have coverage vs original resume" misses its targets on the synthetic eval (higher on 10/20, 10 ties, 0 lower, scored with the same function for original and tailored; see [EVAL.md](EVAL.md)). Ties come mostly from the original resume already matching the master profile on that JD (the master profile has no further evidence). Options: broaden the eval profiles, count bullet skill tags as evidence (tag-counting numbers are shown as informational columns), or allow tag-backed skills in the tailored skills section (a grounding-policy change).
-- **Open PR not from the lead:** #17 (`copilot/chorescaffold`) duplicates M0; left open for the owner to decide.
-- **Known follow-ups:** real NLI model and real-LLM runs are unverified (no model downloads / API key in the build environment); no free-text editing of tailored bullets; CJK/emoji glyphs dropped by the bundled font.
-- **Local test DBs:** parallel worktrees should set `RT_TEST_DATABASE_URL` to their own database (e.g. `resume_tailor_test_m9`) because branches can carry different migration heads.
+- **Current milestone:** none. M0-M14 complete (PRs #16, #18-#31, #34-#36). The v2 round (issues #37-#41, PRs #42-#46) is complete as well. Released: `v0.1.0` (MVP), `v1.1.0` (M7-M9), `v1.2.0` (M10-M13), `v2.0.0-alpha` (M14), `v2.0.0-beta` (v2 round). Next steps, which need the owner's decisions or accounts: auth, hosting, a first live-LLM run (see below).
+- **v2 round:**
+  - #43: Anthropic provider fixed for API version `2026-10-21` (no `temperature`, `output_config.effort`, default `claude-haiku-5-5`). Opt-in live acceptance via `RT_ACCEPTANCE_PROVIDER` and `pytest -m live`.
+  - #45: coverage metric uses a realistic original resume and tag-aware measurement.
+  - #44: the extension e2e test runs in Playwright Chromium in CI.
+  - #42: CJK/emoji font fallback in PDFs, tested in CI with Noto fonts.
+  - #46: [RESEARCH.md](RESEARCH.md).
+- **Open decision for the owner:** the PRD metric "must-have coverage vs original resume" still misses its targets (higher on 9/20 JDs, 11 ties, 0 lower; 3/10 on the original fixtures; see [EVAL.md](EVAL.md)).
+  - The fair measurement is now in place: one scorer for all three resumes, tags counted only for bullets that are present, and an original that is a JD-independent one-page subset of the master profile.
+  - In 10 of the 11 ties, the remaining must-haves are not in the master profile at all (years of experience, degrees, soft skills, tools the candidate lacks). The other tie, devops, is 100% for both resumes.
+  - Remaining options: broaden the eval master profile or the JDs (eval data), or change the grounding policy so tailored resumes may list tag-backed skills. That policy option is the owner's call, and the measurement already counts tags, so it would not move this metric.
+- **Owner actions:**
+  - Close draft PRs #32 and #33 (made on the old history). #43 supersedes #33's ideas, and #35 covers #32's scope.
+  - Close #17 if no longer wanted.
+  - Run the first live acceptance with a key: `cd backend && ANTHROPIC_API_KEY=... RT_ACCEPTANCE_PROVIDER=anthropic uv run --extra anthropic python scripts/acceptance_report.py` writes `docs/ACCEPTANCE_LIVE.md`. Then run `uv run --extra anthropic pytest -m live`.
+- **Known follow-ups:**
+  - The real NLI model and real-LLM runs are unverified (no model downloads or API key in the build environment). The 8000-token thinking headroom and effort `low` are untuned.
+  - There is no free-text editing of tailored bullets.
+  - DOCX relies on Word's theme East Asian font for CJK.
+  - The extension e2e does not cover the toolbar click's active-tab targeting (the harness redirects that query).
+- **Local test DBs:** parallel worktrees should set `RT_TEST_DATABASE_URL` to their own database (e.g. `resume_tailor_test_m9`) because branches can carry different migration heads. The extension e2e uses `resume_tailor_test_d` by default (`E2E_DATABASE_URL`).
 - **Issues:** milestone Mn is GitHub issue #(n+1). GitHub milestones: MVP, v1.1, v1.2, v2.
 - **Local ports:** Postgres+pgvector on 5434 (`docker compose up -d db`), backend on 8010, web on 5174 (`/api` proxied to backend).
 - **Delegation mechanism:** the lead uses the Agent tool (synchronous) with a `model` parameter; workers edit files and run tests but never commit; the lead reviews, re-runs checks and commits. Parallel milestones run in git worktrees under `~/Developer/rt-worktrees/`.
@@ -78,6 +94,7 @@ One GitHub issue per milestone, one branch per milestone, one PR per branch that
 | M12 | `feat/application-tracker` | Applications linked to resume versions | FR-14 | v1.2 |
 | M13 | `chore/eval-harness` | Eval set + metrics report vs PRD targets | Success metrics | v1.2 → tag `v1.2.0` |
 | M14 | `feat/browser-extension` | MV3 extension sending page JD text to the app | FR-15 | v2 → tag `v2.0.0-alpha` |
+| v2 round | `fix/anthropic-provider-live-acceptance`, `feat/coverage-metric`, `test/extension-e2e`, `fix/pdf-font-fallback`, `docs/research-writeup` | Live-LLM readiness, coverage metric, extension e2e, CJK fonts, research write-up (issues #37-#41) | Success metrics, FR-7, FR-15, v2 | v2 → tag `v2.0.0-beta` |
 
 ## Agent organization
 
