@@ -2,7 +2,7 @@
 
 Generate a job-specific, ATS-friendly resume from a verified master profile and a pasted job description — with **no invented claims**. Every bullet in the output cites the profile bullet it came from, and anything that can't be traced back is reverted or flagged.
 
-> Status: under active development. See [docs/PLAN.md](docs/PLAN.md) for milestones and [docs/AGENT_LOG.md](docs/AGENT_LOG.md) for progress.
+> Status: `v2.0.0-beta` (prerelease). Everything is tested offline with a deterministic fake LLM provider; a live-model run is opt-in and has not been made yet. See [docs/PLAN.md](docs/PLAN.md) for milestones and status, [docs/EVAL.md](docs/EVAL.md) for results against the PRD metrics, and [docs/AGENT_LOG.md](docs/AGENT_LOG.md) for progress.
 
 ## Quick start
 

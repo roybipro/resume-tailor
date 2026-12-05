@@ -54,3 +54,19 @@ Every delegated task is recorded here: who did it, on which model, on which bran
 | 2026-12-05 | M14 | MV3 extension, JD drafts API, web prefill, CI job | Implementer | Sonnet (Agent tool, worktree) | `feat/browser-extension` | #36 | Done |
 | 2026-12-05 | M14 | Security review | Reviewer (ecc:security-reviewer) | Sonnet (Agent tool) | `feat/browser-extension` | #36 | 1 blocker (global CORS regex let any installed extension read all data) + 3 should-fix |
 | 2026-12-05 | M14 | Security fixes | Implementer | Sonnet (Agent tool) | `feat/browser-extension` | #36 | Done, 923 tests |
+| 2026-12-05 | v2 | Issues #37-#41, worktrees, delegation, reviews, merges | Lead | Opus | — | #42-#46 | Done |
+| 2026-12-05 | v2-B | Claude API provider for API 2026-10-21 (no temperature, effort, claude-haiku-5-5), opt-in live acceptance, live tests; re-implements #33's ideas | Implementer | Sonnet (Agent tool, worktree) | `fix/anthropic-provider-live-acceptance` | #43 | Done, 934 tests |
+| 2026-12-05 | v2-B | Code review | Reviewer (ecc:code-reviewer) | Sonnet (Agent tool) | `fix/anthropic-provider-live-acceptance` | #43 | 2 should-fix (env var reached fake-only paths; response bodies in live report) |
+| 2026-12-05 | v2-B | Review fixes | Implementer (same agent, resumed) | Sonnet (Agent tool) | `fix/anthropic-provider-live-acceptance` | #43 | Done, 936 tests; merged |
+| 2026-12-05 | v2-C | Realistic one-page original resume, tag-aware coverage measurement, EVAL.md | Architect | Opus (Agent tool, worktree) | `feat/coverage-metric` | #45 | Done; targets still FAIL (9/20, fixtures 3/10), reported honestly |
+| 2026-12-05 | v2-C | Fairness review | Reviewer (ecc:code-reviewer) | Sonnet (Agent tool) | `feat/coverage-metric` | #45 | 0 blockers; 2 should-fix (hard-coded tie analysis, stale commit in header) |
+| 2026-12-05 | v2-C | Review fixes (computed tie breakdown, unresolved source IDs) | Architect (same agent, resumed) | Opus (Agent tool) | `feat/coverage-metric` | #45 | Done, 957 tests; merged |
+| 2026-12-05 | v2-D | Playwright Chromium e2e loading the unpacked extension; CI job `extension-e2e` | Implementer | Sonnet (Agent tool, worktree) | `test/extension-e2e` | #44 | Done; 3/3 local runs, CI green |
+| 2026-12-05 | v2-D | Code review | Reviewer (ecc:typescript-reviewer) | Sonnet (Agent tool) | `test/extension-e2e` | #44 | 0 blockers; should-fix: reused backend could hit a real DB, no traces, id race |
+| 2026-12-05 | v2-D | Review fixes | Implementer (same agent, resumed) | Sonnet (Agent tool) | `test/extension-e2e` | #44 | Done; merged |
+| 2026-12-05 | v2-E | CJK/emoji font fallback, RT_FONT_PATHS, CJK ATS + determinism tests, CI Noto fonts | Implementer | Sonnet (Agent tool, worktree) | `fix/pdf-font-fallback` | #42 | Done; lead dropped an untested DOCX eastAsia change |
+| 2026-12-05 | v2-E | Code review | Reviewer (ecc:code-reviewer) | Sonnet (Agent tool) | `fix/pdf-font-fallback` | #42 | 0 blockers; 2 should-fix (relative font paths, font probe env) |
+| 2026-12-05 | v2-E | Review fixes | Implementer (same agent, resumed) | Sonnet (Agent tool) | `fix/pdf-font-fallback` | #42 | Done; merged |
+| 2026-12-05 | v2-F | docs/RESEARCH.md | Writer | Sonnet (Agent tool, worktree) | `docs/research-writeup` | #46 | Done |
+| 2026-12-05 | v2-F | Fact-check against code and EVAL.md | Reviewer (ecc:code-reviewer) | Sonnet (Agent tool) | `docs/research-writeup` | #46 | 1 blocker (stale timings) + 2 should-fix; fixed by writer; lead corrected AC3 label wording and the claims-scope note |
+| 2026-12-05 | v2-G | PLAN status, agent log, README, release `v2.0.0-beta` | Lead | Opus | `docs/v2-beta-status` | #47 | Done |
