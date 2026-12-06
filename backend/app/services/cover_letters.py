@@ -19,6 +19,7 @@ from app.llm.base import LLMProvider
 from app.schemas.jd import JDAnalysis
 from app.schemas.profile import MasterProfile
 from app.services.decisions import exportable_resume
+from app.services.edits import latest_edits
 from app.services.tailoring import JobNotAnalyzedError, get_job, get_tailored
 from app.verify.verifier import Verifier
 
@@ -62,6 +63,7 @@ def create_cover_letter(
         job_title=job.title or analysis.title,
         company=job.company or analysis.company,
         job_id=job.id,
+        edits=latest_edits(db, tailored.id),
     )
     row = CoverLetterRow(
         user_id=LOCAL_USER_ID,
