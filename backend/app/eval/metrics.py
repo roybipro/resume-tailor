@@ -545,12 +545,17 @@ def summarize(
 
 
 def _tracked_edits(tracked: dict[str, Any] | None) -> str:
-    base = "N/A offline; tracked in app (rejected suggestions in `tailored_decisions`)"
+    base = (
+        "N/A offline; tracked in app (bullet edits in `tailored_edits`, rejected suggestions "
+        "in `tailored_decisions`)"
+    )
     if not tracked or not tracked.get("tailored_resumes"):
         return base + "; no resumes in the database"
     return (
-        f"{base}; database: {tracked['rejects']} rejects over {tracked['tailored_resumes']} "
-        f"tailored resumes ({tracked['rejects_per_resume']:.2f} per resume)"
+        f"{base}; database: {tracked.get('edits', 0)} edits and {tracked['rejects']} rejects "
+        f"over {tracked['tailored_resumes']} tailored resumes "
+        f"({tracked.get('edits_per_resume', 0.0):.2f} edits, "
+        f"{tracked['rejects_per_resume']:.2f} rejects per resume)"
     )
 
 
@@ -572,10 +577,16 @@ def exit_code(rows: Sequence[MetricRow]) -> int:
 
 def tracked_in_app(session: Session) -> dict[str, Any]:
     """Counts of in-app signals (offline stand-ins for edits per resume and callback rate)."""
-    from app.db.models import Application, TailoredDecision
+    from app.db.models import Application, TailoredDecision, TailoredEdit
     from app.db.models import TailoredResume as TailoredRow
 
     resumes = session.scalar(select(func.count()).select_from(TailoredRow)) or 0
+    edits = (
+        session.scalar(
+            select(func.count()).select_from(TailoredEdit).where(TailoredEdit.text.is_not(None))
+        )
+        or 0
+    )
     rejects = (
         session.scalar(
             select(func.count())
@@ -589,6 +600,8 @@ def tracked_in_app(session: Session) -> dict[str, Any]:
     )
     return {
         "tailored_resumes": resumes,
+        "edits": edits,
+        "edits_per_resume": edits / resumes if resumes else 0.0,
         "rejects": rejects,
         "rejects_per_resume": rejects / resumes if resumes else 0.0,
         "applications": {str(k): int(v) for k, v in statuses.items()},

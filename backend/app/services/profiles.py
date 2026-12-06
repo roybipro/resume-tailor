@@ -23,6 +23,7 @@ from app.db.models import (
     Profile,
     ProfileVersion,
     TailoredDecision,
+    TailoredEdit,
     TailoredResume,
     Upload,
 )
@@ -262,6 +263,7 @@ def delete_all_user_data(db: Session, user_id: str = LOCAL_USER_ID) -> None:
         Application,
         CoverLetter,
         TailoredDecision,
+        TailoredEdit,
         TailoredResume,
         LlmRun,
         JdDraft,
