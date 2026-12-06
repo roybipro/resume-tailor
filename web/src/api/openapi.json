@@ -641,6 +641,22 @@
         "title": "Bullet",
         "type": "object"
       },
+      "BulletEditIn": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "BulletEditIn",
+        "type": "object"
+      },
       "CheckResult": {
         "properties": {
           "detail": {
@@ -1012,6 +1028,16 @@
             "title": "Bullets",
             "type": "integer"
           },
+          "edit_warnings": {
+            "default": 0,
+            "title": "Edit Warnings",
+            "type": "integer"
+          },
+          "edited": {
+            "default": 0,
+            "title": "Edited",
+            "type": "integer"
+          },
           "flagged": {
             "title": "Flagged",
             "type": "integer"
@@ -1089,7 +1115,7 @@
         "type": "object"
       },
       "DiffItem": {
-        "description": "One bullet (or the summary) with the original-vs-tailored diff and the user's decision.\n\n``effective_text`` is what a downloaded PDF shows right now (decisions applied, flagged\ntext hidden unless accepted); ``None`` only for a summary that would be left out.",
+        "description": "One bullet (or the summary) with the original-vs-tailored diff and the user's decision.\n\n``effective_text`` is what a downloaded PDF shows right now (decisions and edits applied,\nflagged text hidden unless accepted); ``None`` only for a summary that would be left out.\n\n``tailored_text`` and ``status`` describe the GENERATED text. When the user edited the\nbullet, ``edited`` is true, ``edited_text`` is their text (always exported), ``ops`` diff the\noriginal against it, and ``edit_warnings`` lists numbers / skills / number relations in the\nedit that the cited source does not back (empty = grounded).",
         "properties": {
           "bullet_id": {
             "title": "Bullet Id",
@@ -1109,6 +1135,29 @@
               }
             ],
             "title": "Decision"
+          },
+          "edit_warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Edit Warnings",
+            "type": "array"
+          },
+          "edited": {
+            "default": false,
+            "title": "Edited",
+            "type": "boolean"
+          },
+          "edited_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited Text"
           },
           "effective_text": {
             "anyOf": [
@@ -1199,6 +1248,11 @@
         "properties": {
           "counts": {
             "$ref": "#/components/schemas/DiffCounts"
+          },
+          "edit_count": {
+            "default": 0,
+            "title": "Edit Count",
+            "type": "integer"
           },
           "sections": {
             "items": {
@@ -4989,6 +5043,118 @@
         "summary": "Get Tailored",
         "tags": [
           "tailor"
+        ]
+      }
+    },
+    "/tailored/{tailored_id}/bullets/{bullet_id}/edit": {
+      "delete": {
+        "description": "Revert a bullet to its generated text (append-only: the edit history is kept).",
+        "operationId": "delete_bullet_edit_tailored__tailored_id__bullets__bullet_id__edit_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tailored_id",
+            "required": true,
+            "schema": {
+              "title": "Tailored Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "bullet_id",
+            "required": true,
+            "schema": {
+              "title": "Bullet Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiffOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Bullet Edit",
+        "tags": [
+          "review"
+        ]
+      },
+      "put": {
+        "description": "Replace one bullet's text with the user's own text and return the updated diff.\n\nThe text is re-verified against the bullet's cited profile bullet; numbers, skills or number\nrelations it does not back become ``edit_warnings`` on the item. The edit is stored either\nway and is what exports show (the user's explicit override). Saving the generated text\nclears the edit; saving the current text again changes nothing (and is not counted).",
+        "operationId": "put_bullet_edit_tailored__tailored_id__bullets__bullet_id__edit_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tailored_id",
+            "required": true,
+            "schema": {
+              "title": "Tailored Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "bullet_id",
+            "required": true,
+            "schema": {
+              "title": "Bullet Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulletEditIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiffOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Bullet Edit",
+        "tags": [
+          "review"
         ]
       }
     },

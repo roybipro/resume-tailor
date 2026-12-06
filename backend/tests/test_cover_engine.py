@@ -35,6 +35,7 @@ from app.render.typst import count_pages, typst_available
 from app.schemas.jd import JDAnalysis, Requirement
 from app.schemas.profile import MasterProfile
 from app.schemas.tailored import TailoredResume
+from app.tailor.edits import BulletEdit
 from app.verify.verifier import Verifier
 from tests.conftest import FIXTURES
 from tests.render_support import resume_from_profile
@@ -650,3 +651,49 @@ def test_pdf_renders_markup_literally(sample_profile: MasterProfile) -> None:
     hostile = letter.model_copy(update={"name": '#import "/etc/passwd" ] $x$', "signature": "*b*"})
     text, _ = extract_pdf_text(render_cover_pdf(hostile))
     assert "#import" in text and "*b*" in text
+
+
+def _first_bullet(profile: MasterProfile, resume: TailoredResume) -> tuple[str, str]:
+    for section in resume.sections:
+        if section.kind == "skills":
+            continue
+        for entry in section.entries:
+            for bullet in entry.bullets:
+                return bullet.source_bullet_id, profile.bullet_index()[bullet.source_bullet_id].text
+    raise AssertionError("no bullet")
+
+
+def test_cover_sources_use_clean_user_edit_text(sample_profile: MasterProfile) -> None:
+    resume = resume_from_profile(sample_profile)
+    bullet_id, original = _first_bullet(sample_profile, resume)
+    edited = "Shortened by the user."
+    sources = cover_sources(sample_profile, resume, {bullet_id: BulletEdit(edited, [])})
+    by_id = {s.id: s for s in sources}
+    assert by_id[bullet_id].texts == (edited,)
+    assert all(original not in s.texts for s in sources)
+
+
+def test_cover_sources_skip_user_edit_with_warnings(sample_profile: MasterProfile) -> None:
+    resume = resume_from_profile(sample_profile)
+    bullet_id, original = _first_bullet(sample_profile, resume)
+    edit = BulletEdit("Cut costs by 90%.", ["numbers: number '90%' is not in the source"])
+    sources = cover_sources(sample_profile, resume, {bullet_id: edit})
+    assert bullet_id not in {s.id for s in sources}
+    assert all(original not in s.texts and edit.text not in s.texts for s in sources)
+
+
+def test_cover_letter_cites_edited_text(sample_profile: MasterProfile) -> None:
+    resume = resume_from_profile(sample_profile)
+    bullet_id, original = _first_bullet(sample_profile, resume)
+    edits = {bullet_id: BulletEdit("Shortened by the user.", [])}
+    result = generate_cover_letter(
+        sample_profile,
+        resume,
+        analyze("data_engineer.txt"),
+        provider=FakeProvider(),
+        recorder=InMemoryRunRecorder(),
+        edits=edits,
+    )
+    text = " ".join(s.text for s in result.letter.sentences())
+    assert original not in text
+    assert check_letter(result.letter, sample_profile, resume, Verifier(), edits=edits) == []
