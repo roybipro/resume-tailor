@@ -1,13 +1,18 @@
 import io
+import re
 import shutil
+import zipfile
+from pathlib import Path
 
 import pytest
 from docx import Document
+from docx.oxml import parse_xml
+from docx.oxml.ns import qn
 from fastapi.testclient import TestClient
 
 from app.parsing.extract import extract_text
 from app.render.ats import ats_check, docx_ats_check, extract_pdf_text, normalise
-from app.render.docx import render_docx
+from app.render.docx import EAST_ASIA_ALT_FONT, EAST_ASIA_FONT, FONT, render_docx
 from app.render.typst import TEMPLATE_INFO, RenderError, count_pages, make_page_counter, render_pdf
 from app.schemas.tailored import TailoredBullet, TailoredResume
 from tests.render_support import sample_resume
@@ -105,3 +110,76 @@ def test_docx_hostile_text_is_plain(sample: TailoredResume) -> None:
     data = render_docx(resume)
     assert "\x07" not in extract_text(data, "r.docx", None).text
     assert docx_ats_check(data, resume) is not None
+
+
+_DOCX_STYLES = ("Normal", "Heading 1", "Heading 2", "List Bullet")
+
+
+def _docx_part(data: bytes, name: str) -> object:
+    with zipfile.ZipFile(io.BytesIO(data)) as zf:
+        return parse_xml(zf.read(name))
+
+
+def _cjk_emoji_resume(sample: TailoredResume) -> TailoredResume:
+    resume = sample.model_copy(deep=True)
+    resume.basics.name = "王小明 日本語 한국어"
+    bullet = resume.sections[0].entries[0].bullets[0]
+    text = "Built 中文系统 and 日本語のツール with 한국어 support 🚀✅"
+    bullet.text = bullet.original_text = text
+    resume.sections[0].entries[0].title = "株式会社テスト 👩‍💻"
+    return resume
+
+
+def test_docx_names_east_asia_font_explicitly(sample: TailoredResume) -> None:
+    data = render_docx(sample)
+    styles = _docx_part(data, "word/styles.xml")
+    defaults = styles.find(f"{qn('w:docDefaults')}/{qn('w:rPrDefault')}/{qn('w:rPr')}")
+    assert defaults is not None
+    targets = [("docDefaults", defaults)]
+    for style in styles.findall(qn("w:style")):
+        name = style.find(qn("w:name"))
+        if name is not None and name.get(qn("w:val")) in {"Normal", "heading 1", "heading 2"}:
+            targets.append((name.get(qn("w:val")), style.find(qn("w:rPr"))))
+        if style.get(qn("w:styleId")) == "ListBullet":
+            targets.append(("List Bullet", style.find(qn("w:rPr"))))
+    assert len(targets) == 1 + len(_DOCX_STYLES), [t[0] for t in targets]
+    for label, rpr in targets:
+        fonts = rpr.find(qn("w:rFonts"))
+        assert fonts is not None, label
+        assert fonts.get(qn("w:eastAsia")) == EAST_ASIA_FONT, label
+        assert fonts.get(qn("w:ascii")) == fonts.get(qn("w:hAnsi")) == FONT, label
+        for attr in ("w:asciiTheme", "w:hAnsiTheme", "w:eastAsiaTheme"):
+            assert fonts.get(qn(attr)) is None, (label, attr)
+
+    table = _docx_part(data, "word/fontTable.xml")
+    entries = [f for f in table.findall(qn("w:font")) if f.get(qn("w:name")) == EAST_ASIA_FONT]
+    assert len(entries) == 1
+    alt = entries[0].find(qn("w:altName"))
+    assert alt is not None and alt.get(qn("w:val")) == EAST_ASIA_ALT_FONT
+
+
+def test_docx_east_asia_font_matches_pdf_fallback() -> None:
+    fonts_typ = Path(__file__).parents[1] / "app/render/templates/fonts.typ"
+    match = re.search(r"#let cjk-fonts = \(\s*\"([^\"]+)\"", fonts_typ.read_text())
+    assert match is not None and match.group(1) == EAST_ASIA_FONT
+
+
+def test_docx_cjk_and_emoji_round_trip(sample: TailoredResume) -> None:
+    resume = _cjk_emoji_resume(sample)
+    data = render_docx(resume)
+    report = docx_ats_check(data, resume)
+    assert report.ok, (report.missing, report.out_of_order)
+    text = extract_text(data, "r.docx", None).text
+    for needle in ("王小明 日本語 한국어", "中文系统", "日本語のツール", "🚀✅"):
+        assert needle in text, needle
+    # The upload parser drops zero-width joiners; the ATS normaliser does the same on both sides.
+    assert "株式会社テスト 👩💻" in text
+    assert normalise("株式会社テスト 👩‍💻") in normalise(text)
+    # The DOCX itself stores the text verbatim, ZWJ included.
+    doc = Document(io.BytesIO(data))
+    assert doc.paragraphs[0].text == "王小明 日本語 한국어"
+    assert any(p.text == "株式会社テスト 👩‍💻" for p in doc.paragraphs)
+
+
+def test_ats_normalise_ignores_zero_width_characters() -> None:
+    assert normalise("a‍b​c﻿d‎") == normalise("abcd")
