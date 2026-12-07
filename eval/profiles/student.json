@@ -1,0 +1,1386 @@
+{
+  "schema_version": 1,
+  "basics": {
+    "name": "Samira Holt",
+    "email": "samira.holt@example.com",
+    "phone": "555-0142",
+    "location": "Columbus, OH",
+    "links": [
+      {
+        "label": "GitHub",
+        "url": "https://github.com/samira-holt-example"
+      },
+      {
+        "label": "Portfolio",
+        "url": "https://samiraholt.example.com"
+      }
+    ]
+  },
+  "summary": "Final-year computer science student at Lakeshore State University, graduating in May 2027. I like building full-stack web apps and small data tools, and I have done one software engineering internship, one data analyst internship and a semester as a teaching assistant.",
+  "experience": [
+    {
+      "id": "exp_s_harborline",
+      "company": "Harborline Logistics",
+      "title": "Software Engineering Intern",
+      "location": "Columbus, OH",
+      "start": "May 2026",
+      "end": "Aug 2026",
+      "bullets": [
+        {
+          "id": "b_hl_dashboard",
+          "text": "Built a React and TypeScript dashboard that lets dispatchers track late shipments, replacing a daily spreadsheet export used by 25 dispatchers",
+          "skills": [
+            "React",
+            "TypeScript"
+          ],
+          "metrics": [
+            {
+              "raw": "25",
+              "value": 25.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_hl_api",
+          "text": "Added 6 REST endpoints to a Node.js and Express service backed by PostgreSQL to serve shipment status to the dashboard",
+          "skills": [
+            "REST APIs",
+            "Node.js",
+            "Express",
+            "PostgreSQL"
+          ],
+          "metrics": [
+            {
+              "raw": "6",
+              "value": 6.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_hl_query",
+          "text": "Cut the slowest dashboard query from about 4 seconds to 300 ms by adding a composite index and rewriting a nested SQL subquery",
+          "skills": [
+            "SQL"
+          ],
+          "metrics": [
+            {
+              "raw": "4",
+              "value": 4.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "300",
+              "value": 300.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_hl_tests",
+          "text": "Wrote Jest unit tests and Playwright end-to-end tests for the new pages, raising the team repo's test coverage from 58% to 71%",
+          "skills": [
+            "Jest",
+            "Playwright"
+          ],
+          "metrics": [
+            {
+              "raw": "58%",
+              "value": 58.0,
+              "unit": "%",
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "71%",
+              "value": 71.0,
+              "unit": "%",
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_hl_ci",
+          "text": "Set up a GitHub Actions workflow that runs lint and tests on every pull request",
+          "skills": [
+            "GitHub Actions"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_hl_docker",
+          "text": "Containerized the service with Docker Compose so new interns could run the full stack locally in one command",
+          "skills": [
+            "Docker"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_hl_scrum",
+          "text": "Took part in two-week Scrum sprints, estimating my own tickets in Jira and demoing features at sprint review",
+          "skills": [
+            "Scrum",
+            "Jira"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_hl_demo",
+          "text": "Presented the finished dashboard to about 40 people at the intern showcase and wrote the handoff documentation for the team",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "40",
+              "value": 40.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "exp_s_lsu_ta",
+      "company": "Lakeshore State University, Department of Computer Science",
+      "title": "Undergraduate Teaching Assistant, Data Structures",
+      "location": "Columbus, OH",
+      "start": "Aug 2026",
+      "end": "Present",
+      "bullets": [
+        {
+          "id": "b_ta_office",
+          "text": "Hold 4 hours of weekly office hours and a weekly lab section for about 35 students in a Java-based Data Structures course",
+          "skills": [
+            "Java"
+          ],
+          "metrics": [
+            {
+              "raw": "4",
+              "value": 4.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "35",
+              "value": 35.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_ta_grading",
+          "text": "Grade programming assignments on linked lists, trees, hash tables and graphs, writing feedback on correctness and code style",
+          "skills": [],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_ta_autograder",
+          "text": "Wrote JUnit test suites for 3 assignments that the course autograder now uses, cutting manual grading time for the 6 TAs",
+          "skills": [
+            "JUnit"
+          ],
+          "metrics": [
+            {
+              "raw": "3",
+              "value": 3.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "6",
+              "value": 6.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_ta_review",
+          "text": "Ran 2 exam review sessions with worked examples on recursion and Big-O analysis",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "2",
+              "value": 2.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_ta_forum",
+          "text": "Answer student questions on the course discussion forum, averaging under 12 hours to first response",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "12",
+              "value": 12.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "exp_s_acm",
+      "company": "Lakeshore State ACM Student Chapter",
+      "title": "Vice President",
+      "location": "Columbus, OH",
+      "start": "Sep 2025",
+      "end": "Present",
+      "bullets": [
+        {
+          "id": "b_acm_workshops",
+          "text": "Organized 8 technical workshops (Git, Linux command line, intro to React) with an average attendance of 45 members",
+          "skills": [
+            "Git",
+            "Linux",
+            "React"
+          ],
+          "metrics": [
+            {
+              "raw": "8",
+              "value": 8.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "45",
+              "value": 45.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_acm_hackathon",
+          "text": "Co-led planning for LakeHacks, a 24-hour hackathon with 180 participants, coordinating 5 sponsors and 12 volunteer mentors",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "24",
+              "value": 24.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "180",
+              "value": 180.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "5",
+              "value": 5.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "12",
+              "value": 12.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_acm_interview",
+          "text": "Started a weekly mock technical interview program pairing 30 underclass students with upperclass mentors",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "30",
+              "value": 30.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_acm_site",
+          "text": "Rebuilt the chapter website with Next.js and Tailwind CSS and deployed it on Vercel",
+          "skills": [
+            "Next.js",
+            "Tailwind CSS",
+            "Vercel"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_acm_budget",
+          "text": "Managed a $3,200 annual budget with the treasurer and reported spending to student government each semester",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "$3,200",
+              "value": 3200.0,
+              "unit": "$",
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "exp_s_quarry",
+      "company": "Quarry Point Credit Union",
+      "title": "Data Analyst Intern",
+      "location": "Dublin, OH",
+      "start": "Jun 2025",
+      "end": "Aug 2025",
+      "bullets": [
+        {
+          "id": "b_qp_report",
+          "text": "Automated a weekly member-activity report with Python and pandas, replacing about 5 hours of manual Excel work per week",
+          "skills": [
+            "Python",
+            "pandas",
+            "Excel"
+          ],
+          "metrics": [
+            {
+              "raw": "5",
+              "value": 5.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_qp_sql",
+          "text": "Wrote SQL queries against the SQL Server data warehouse to pull loan and deposit data for 3 business teams",
+          "skills": [
+            "SQL",
+            "SQL Server"
+          ],
+          "metrics": [
+            {
+              "raw": "3",
+              "value": 3.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_qp_dashboard",
+          "text": "Built 4 Power BI dashboards for branch managers covering account openings and loan applications",
+          "skills": [
+            "Power BI"
+          ],
+          "metrics": [
+            {
+              "raw": "4",
+              "value": 4.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_qp_churn",
+          "text": "Explored a simple logistic regression model in scikit-learn to flag members likely to close accounts; shared findings but the model was not deployed",
+          "skills": [
+            "scikit-learn",
+            "Machine Learning"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_qp_clean",
+          "text": "Cleaned and documented 12 data sources in a shared data dictionary so later analysts could find fields faster",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "12",
+              "value": 12.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_qp_present",
+          "text": "Presented summer findings to the VP of operations and 6 managers in a 20-minute final presentation",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "6",
+              "value": 6.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "20",
+              "value": 20.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "exp_s_helpdesk",
+      "company": "Lakeshore State University IT Services",
+      "title": "Student IT Help Desk Technician",
+      "location": "Columbus, OH",
+      "start": "Sep 2024",
+      "end": "Apr 2026",
+      "bullets": [
+        {
+          "id": "b_it_tickets",
+          "text": "Resolved about 25 tickets per shift on account access, Wi-Fi and printing issues for students and staff",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "25",
+              "value": 25.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_it_script",
+          "text": "Wrote a PowerShell script to automate lab computer resets, saving about 2 hours per week across 3 campus labs",
+          "skills": [
+            "PowerShell"
+          ],
+          "metrics": [
+            {
+              "raw": "2",
+              "value": 2.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "3",
+              "value": 3.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_it_kb",
+          "text": "Wrote 15 knowledge-base articles that reduced repeat tickets about printer setup",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "15",
+              "value": 15.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_it_train",
+          "text": "Trained 4 new student technicians on the ticketing system and escalation process",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "4",
+              "value": 4.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    }
+  ],
+  "projects": [
+    {
+      "id": "proj_s_capstone",
+      "name": "Campus Pantry Inventory System",
+      "role": "Team Lead, senior capstone",
+      "url": null,
+      "start": "Aug 2026",
+      "end": "Present",
+      "technologies": [
+        "TypeScript",
+        "React",
+        "Node.js",
+        "PostgreSQL",
+        "Docker"
+      ],
+      "bullets": [
+        {
+          "id": "b_cap_build",
+          "text": "Leading a team of 4 to build an inventory and check-out system for the campus food pantry, used by 10 volunteer staff in a pilot",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "4",
+              "value": 4.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "10",
+              "value": 10.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_cap_stack",
+          "text": "Designed the PostgreSQL schema and the REST API in Node.js and TypeScript, with React for the volunteer-facing pages",
+          "skills": [
+            "PostgreSQL",
+            "REST APIs",
+            "Node.js",
+            "TypeScript",
+            "React"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_cap_barcode",
+          "text": "Added barcode scanning from a phone camera so volunteers can log donations in under 10 seconds per item",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "10",
+              "value": 10.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_cap_client",
+          "text": "Run biweekly meetings with the pantry coordinator to gather requirements and demo progress",
+          "skills": [],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_cap_deploy",
+          "text": "Deployed the app with Docker on a university-hosted Linux server with nightly database backups",
+          "skills": [
+            "Docker",
+            "Linux"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "proj_s_notesearch",
+      "name": "Lecture Notes Search",
+      "role": "Creator",
+      "url": "https://github.com/samira-holt-example/notes-search",
+      "start": "Sep 2026",
+      "end": "Nov 2026",
+      "technologies": [
+        "Python",
+        "FastAPI",
+        "Sentence Transformers",
+        "SQLite",
+        "Ollama"
+      ],
+      "bullets": [
+        {
+          "id": "b_ns_search",
+          "text": "Built a semantic search tool over my own lecture notes and slides using Sentence Transformers embeddings and FastAPI",
+          "skills": [
+            "Sentence Transformers",
+            "FastAPI"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_ns_llm",
+          "text": "Added an LLM-generated answer step with citations to the matching slides, running a small model locally through Ollama",
+          "skills": [
+            "LLMs",
+            "Ollama"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_ns_eval",
+          "text": "Wrote 50 test questions to compare keyword and embedding search; embedding search found the right slide in 41 of 50 versus 29 for keyword search",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "50",
+              "value": 50.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "41",
+              "value": 41.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "50",
+              "value": 50.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "29",
+              "value": 29.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_ns_store",
+          "text": "Stored embeddings in SQLite with a simple cosine-similarity scan, which was fast enough for about 3,000 slides",
+          "skills": [
+            "SQLite"
+          ],
+          "metrics": [
+            {
+              "raw": "3,000",
+              "value": 3000.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "proj_s_bikeshare",
+      "name": "Bike-Share Demand Prediction (Machine Learning course)",
+      "role": "Team of 3",
+      "url": null,
+      "start": "Feb 2026",
+      "end": "Apr 2026",
+      "technologies": [
+        "Python",
+        "pandas",
+        "scikit-learn",
+        "XGBoost",
+        "Matplotlib"
+      ],
+      "bullets": [
+        {
+          "id": "b_bike_model",
+          "text": "Compared linear regression, random forest and XGBoost models for hourly bike-share demand; XGBoost had the lowest error with an RMSE of 41 rides",
+          "skills": [
+            "XGBoost",
+            "Machine Learning"
+          ],
+          "metrics": [
+            {
+              "raw": "41",
+              "value": 41.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_bike_features",
+          "text": "Engineered weather, holiday and time-of-day features with pandas from 2 public datasets",
+          "skills": [
+            "pandas"
+          ],
+          "metrics": [
+            {
+              "raw": "2",
+              "value": 2.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_bike_cv",
+          "text": "Used time-based cross-validation in scikit-learn to avoid leaking future data into training",
+          "skills": [
+            "scikit-learn"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_bike_report",
+          "text": "Co-wrote an 8-page report and presented results with Matplotlib charts to the class",
+          "skills": [
+            "Matplotlib"
+          ],
+          "metrics": [
+            {
+              "raw": "8",
+              "value": 8.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "proj_s_kvstore",
+      "name": "Replicated Key-Value Store (Distributed Systems course)",
+      "role": "Solo project",
+      "url": null,
+      "start": "Jan 2026",
+      "end": "May 2026",
+      "technologies": [
+        "Go",
+        "gRPC"
+      ],
+      "bullets": [
+        {
+          "id": "b_kv_raft",
+          "text": "Implemented leader election and log replication from the Raft paper in Go for a 3-node key-value store",
+          "skills": [
+            "Go"
+          ],
+          "metrics": [
+            {
+              "raw": "3",
+              "value": 3.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_kv_grpc",
+          "text": "Used gRPC for node-to-node messages and wrote failure tests that randomly kill and restart nodes",
+          "skills": [
+            "gRPC"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_kv_perf",
+          "text": "Measured about 1,800 writes per second on a laptop cluster and wrote up the trade-offs in a 5-page report",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "1,800",
+              "value": 1800.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "5",
+              "value": 5.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "proj_s_transitbuddy",
+      "name": "TransitBuddy (Midwest Code Jam hackathon)",
+      "role": "Team of 3",
+      "url": "https://github.com/samira-holt-example/transitbuddy",
+      "start": "Nov 2025",
+      "end": "Nov 2025",
+      "technologies": [
+        "React Native",
+        "Firebase",
+        "JavaScript"
+      ],
+      "bullets": [
+        {
+          "id": "b_tb_app",
+          "text": "Built a React Native app in 36 hours that shows real-time bus arrivals from the city's open transit feed",
+          "skills": [
+            "React Native"
+          ],
+          "metrics": [
+            {
+              "raw": "36",
+              "value": 36.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_tb_award",
+          "text": "Won Best Use of Public Data out of 42 teams",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "42",
+              "value": 42.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_tb_firebase",
+          "text": "Used Firebase to store favorite stops and push delay alerts",
+          "skills": [
+            "Firebase"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "proj_s_moviedb",
+      "name": "Movie Club Database App (Databases course)",
+      "role": "Team of 2",
+      "url": null,
+      "start": "Sep 2025",
+      "end": "Dec 2025",
+      "technologies": [
+        "Python",
+        "Flask",
+        "MySQL"
+      ],
+      "bullets": [
+        {
+          "id": "b_movie_schema",
+          "text": "Designed a normalized MySQL schema with 9 tables and wrote the queries for a movie club rating site",
+          "skills": [
+            "MySQL"
+          ],
+          "metrics": [
+            {
+              "raw": "9",
+              "value": 9.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_movie_flask",
+          "text": "Built the web front end with Flask templates and handled sign-in with hashed passwords",
+          "skills": [
+            "Flask"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_movie_txn",
+          "text": "Used transactions and foreign key constraints to keep ratings consistent when users were deleted",
+          "skills": [],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "proj_s_quillmark",
+      "name": "Open-Source Contributions to Quillmark",
+      "role": "Contributor",
+      "url": null,
+      "start": "Mar 2026",
+      "end": "Apr 2026",
+      "technologies": [
+        "TypeScript",
+        "Vitest"
+      ],
+      "bullets": [
+        {
+          "id": "b_oss_fix",
+          "text": "Got 3 pull requests merged into Quillmark, an open-source Markdown editor, fixing a table-rendering bug and 2 documentation issues",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "3",
+              "value": 3.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "2",
+              "value": 2.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_oss_review",
+          "text": "Responded to maintainer code review and added Vitest regression tests for the rendering fix",
+          "skills": [
+            "Vitest"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "proj_s_digits",
+      "name": "Handwritten Digit Classifier (Intro to AI course)",
+      "role": "Solo project",
+      "url": null,
+      "start": "Oct 2024",
+      "end": "Dec 2024",
+      "technologies": [
+        "Python",
+        "PyTorch",
+        "NumPy"
+      ],
+      "bullets": [
+        {
+          "id": "b_digit_cnn",
+          "text": "Trained a small convolutional neural network in PyTorch on MNIST that reached 98.9% test accuracy",
+          "skills": [
+            "PyTorch",
+            "Deep Learning"
+          ],
+          "metrics": [
+            {
+              "raw": "98.9%",
+              "value": 98.9,
+              "unit": "%",
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_digit_numpy",
+          "text": "Implemented backpropagation for a 2-layer network in NumPy first to understand the math before switching to PyTorch",
+          "skills": [
+            "NumPy",
+            "PyTorch"
+          ],
+          "metrics": [
+            {
+              "raw": "2",
+              "value": 2.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "proj_s_portfolio",
+      "name": "Personal Portfolio Site",
+      "role": "Creator",
+      "url": "https://samiraholt.example.com",
+      "start": "Jun 2024",
+      "end": "Aug 2024",
+      "technologies": [
+        "HTML",
+        "CSS",
+        "JavaScript",
+        "React"
+      ],
+      "bullets": [
+        {
+          "id": "b_pf_site",
+          "text": "Built my portfolio site from scratch with HTML, CSS and JavaScript, then rebuilt it in React a year later",
+          "skills": [
+            "HTML",
+            "CSS",
+            "JavaScript",
+            "React"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_pf_a11y",
+          "text": "Got a Lighthouse accessibility score of 100 by fixing color contrast and adding alt text and keyboard navigation",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "100",
+              "value": 100.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "proj_s_studybot",
+      "name": "Study Group Discord Bot",
+      "role": "Creator",
+      "url": null,
+      "start": "Jan 2024",
+      "end": "Mar 2024",
+      "technologies": [
+        "Python",
+        "Heroku"
+      ],
+      "bullets": [
+        {
+          "id": "b_bot_feature",
+          "text": "Wrote a Python Discord bot that schedules study sessions and sends reminders, used by 3 class study groups of about 60 students",
+          "skills": [
+            "Python"
+          ],
+          "metrics": [
+            {
+              "raw": "3",
+              "value": 3.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "60",
+              "value": 60.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_bot_host",
+          "text": "Hosted it on a free Heroku dyno until the free tier ended, then moved it to a Raspberry Pi",
+          "skills": [
+            "Heroku"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    }
+  ],
+  "skills": [
+    {
+      "id": "skg_s_languages",
+      "category": "Languages",
+      "items": [
+        "Python",
+        "Java",
+        "JavaScript",
+        "TypeScript",
+        "C",
+        "SQL",
+        "Go"
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "skg_s_web",
+      "category": "Web and Backend",
+      "items": [
+        "React",
+        "Next.js",
+        "Node.js",
+        "Express",
+        "Flask",
+        "FastAPI",
+        "HTML",
+        "CSS",
+        "Tailwind CSS",
+        "REST APIs"
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "skg_s_data",
+      "category": "Data and ML",
+      "items": [
+        "pandas",
+        "NumPy",
+        "scikit-learn",
+        "PyTorch",
+        "XGBoost",
+        "Matplotlib",
+        "Power BI"
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "skg_s_databases",
+      "category": "Databases",
+      "items": [
+        "PostgreSQL",
+        "MySQL",
+        "SQLite",
+        "Firebase"
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "skg_s_tools",
+      "category": "Tools",
+      "items": [
+        "Git",
+        "GitHub Actions",
+        "Docker",
+        "Linux",
+        "Jest",
+        "Playwright",
+        "JUnit",
+        "Jira"
+      ],
+      "needs_review": false
+    }
+  ],
+  "education": [
+    {
+      "id": "edu_s_lakeshore",
+      "institution": "Lakeshore State University",
+      "degree": "B.S.",
+      "field": "Computer Science, minor in Statistics",
+      "start": "Aug 2023",
+      "end": "May 2027",
+      "gpa": "3.62/4.0",
+      "bullets": [
+        {
+          "id": "b_edu_lsu_coursework",
+          "text": "Relevant coursework: Data Structures, Algorithms, Operating Systems, Databases, Computer Networks, Machine Learning, Software Engineering, Probability and Statistics",
+          "skills": [
+            "Machine Learning"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_edu_lsu_deans",
+          "text": "Dean's List for 4 of 6 semesters; Lakeshore Engineering Scholarship recipient",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "4",
+              "value": 4.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "6",
+              "value": 6.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_edu_lsu_os",
+          "text": "Implemented a Unix-style shell, a user-level thread library and a paged virtual memory simulator in C for Operating Systems",
+          "skills": [
+            "C"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_edu_lsu_writing",
+          "text": "Completed a technical writing course, producing a 12-page design document and an oral presentation for a client-style software proposal",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "12",
+              "value": 12.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    }
+  ],
+  "publications": []
+}

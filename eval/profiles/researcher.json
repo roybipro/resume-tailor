@@ -1,0 +1,1326 @@
+{
+  "schema_version": 1,
+  "basics": {
+    "name": "Aiko Brandt",
+    "email": "aiko.brandt@example.com",
+    "phone": "555-0193",
+    "location": "Rochester, NY",
+    "links": [
+      {
+        "label": "GitHub",
+        "url": "https://github.com/aiko-brandt-example"
+      },
+      {
+        "label": "Website",
+        "url": "https://aikobrandt.example.com"
+      }
+    ]
+  },
+  "summary": "Thesis-track M.S. student in computer science applying to Ph.D. programs for Fall 2027. My research is on learning from noisy labels and efficient vision models for ecological camera-trap data. I have a first-author workshop paper, a co-authored conference paper, a summer research internship in industry and two semesters of teaching.",
+  "experience": [
+    {
+      "id": "exp_r_evlab",
+      "company": "Northgate Institute of Technology, Ecological Vision Lab",
+      "title": "Graduate Research Assistant",
+      "location": "Rochester, NY",
+      "start": "Aug 2025",
+      "end": "Present",
+      "bullets": [
+        {
+          "id": "b_evl_noisy",
+          "text": "Developing a noisy-label training method for camera-trap species classification that improves macro accuracy by 6.2 points over standard cross-entropy on a 210,000-image benchmark",
+          "skills": [
+            "Deep Learning",
+            "Computer Vision"
+          ],
+          "metrics": [
+            {
+              "raw": "6.2",
+              "value": 6.2,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "210,000",
+              "value": 210000.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_evl_paper",
+          "text": "First author of a workshop paper on label noise in camera-trap datasets, accepted at a 2026 workshop on computer vision for ecology",
+          "skills": [
+            "Computer Vision"
+          ],
+          "metrics": [
+            {
+              "raw": "2026",
+              "value": 2026.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_evl_codebase",
+          "text": "Wrote the lab's shared PyTorch training codebase with config-driven experiments, now used by 4 other students",
+          "skills": [
+            "PyTorch"
+          ],
+          "metrics": [
+            {
+              "raw": "4",
+              "value": 4.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_evl_cluster",
+          "text": "Run experiments on the university GPU cluster, using up to 8 GPUs with mixed precision and distributed data parallel training",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "8",
+              "value": 8.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_evl_relabel",
+          "text": "Coordinated relabeling of 3,000 images with 2 ecologists to build a clean test set for measuring label noise",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "3,000",
+              "value": 3000.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "2",
+              "value": 2.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_evl_wandb",
+          "text": "Track more than 400 experiment runs in Weights & Biases and keep a lab notebook so results can be reproduced",
+          "skills": [
+            "Weights & Biases"
+          ],
+          "metrics": [
+            {
+              "raw": "400",
+              "value": 400.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_evl_mentor",
+          "text": "Mentor 2 undergraduate researchers on data loading and evaluation scripts",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "2",
+              "value": 2.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_evl_talks",
+          "text": "Presented progress at 3 lab meetings and a 15-minute department seminar talk",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "3",
+              "value": 3.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "15",
+              "value": 15.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_evl_review",
+          "text": "Served as a sub-reviewer for 3 workshop submissions under my advisor",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "3",
+              "value": 3.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "exp_r_halcyon",
+      "company": "Halcyon Labs",
+      "title": "Research Intern",
+      "location": "Seattle, WA",
+      "start": "May 2026",
+      "end": "Aug 2026",
+      "bullets": [
+        {
+          "id": "b_hal_distill",
+          "text": "Studied knowledge distillation from a large vision transformer into a mobile-sized model for on-device image tagging, closing 70% of the accuracy gap at about 8% of the compute",
+          "skills": [
+            "Deep Learning",
+            "Computer Vision"
+          ],
+          "metrics": [
+            {
+              "raw": "70%",
+              "value": 70.0,
+              "unit": "%",
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "8%",
+              "value": 8.0,
+              "unit": "%",
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_hal_ablation",
+          "text": "Ran ablations over 5 distillation losses and 3 student sizes and wrote an internal tech report with the results",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "5",
+              "value": 5.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "3",
+              "value": 3.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_hal_jax",
+          "text": "Learned and used JAX on the team's TPU-based training stack",
+          "skills": [
+            "JAX"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_hal_onnx",
+          "text": "Exported the best student model to ONNX and measured 23 ms latency on a mid-range phone",
+          "skills": [
+            "ONNX"
+          ],
+          "metrics": [
+            {
+              "raw": "23",
+              "value": 23.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_hal_fix",
+          "text": "Upstreamed a data-loading fix into the team's internal training library after it caused silent image duplication",
+          "skills": [],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_hal_present",
+          "text": "Presented final results to about 50 researchers and engineers at the end-of-internship talk",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "50",
+              "value": 50.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_hal_reading",
+          "text": "Took part in the weekly paper reading group and led discussion of 2 papers",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "2",
+              "value": 2.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "exp_r_gta",
+      "company": "Northgate Institute of Technology, Department of Computer Science",
+      "title": "Graduate Teaching Assistant, Machine Learning",
+      "location": "Rochester, NY",
+      "start": "Jan 2026",
+      "end": "Present",
+      "bullets": [
+        {
+          "id": "b_gta_sections",
+          "text": "Lead weekly recitation sections for about 60 students in the graduate Machine Learning course",
+          "skills": [
+            "Machine Learning"
+          ],
+          "metrics": [
+            {
+              "raw": "60",
+              "value": 60.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_gta_homework",
+          "text": "Wrote 2 new homework problems on the bias-variance trade-off and kernel methods, with solutions in LaTeX",
+          "skills": [
+            "LaTeX"
+          ],
+          "metrics": [
+            {
+              "raw": "2",
+              "value": 2.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_gta_notebooks",
+          "text": "Built Jupyter notebook demos of gradient descent and regularization used in lectures",
+          "skills": [
+            "Jupyter"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_gta_projects",
+          "text": "Advised 12 student project teams and graded final project reports",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "12",
+              "value": 12.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_gta_rating",
+          "text": "Received a 4.7 out of 5 average TA rating in end-of-semester student evaluations",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "4.7",
+              "value": 4.7,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "5",
+              "value": 5.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "exp_r_ugra",
+      "company": "Riverbend University, Computational Imaging Group",
+      "title": "Undergraduate Research Assistant",
+      "location": "Albany, NY",
+      "start": "Jun 2023",
+      "end": "May 2025",
+      "bullets": [
+        {
+          "id": "b_ugr_semi",
+          "text": "Implemented consistency-regularization methods for semi-supervised image classification in PyTorch for my honors thesis",
+          "skills": [
+            "PyTorch",
+            "Computer Vision"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_ugr_result",
+          "text": "Matched a fully supervised baseline on a 10-class dataset while using labels for only 20% of the training images",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "10",
+              "value": 10.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "20%",
+              "value": 20.0,
+              "unit": "%",
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_ugr_coauthor",
+          "text": "Co-authored a conference paper on augmentation strategies for low-label image classification",
+          "skills": [],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_ugr_data",
+          "text": "Built data loaders and augmentation pipelines with NumPy and OpenCV",
+          "skills": [
+            "NumPy",
+            "OpenCV"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_ugr_fellow",
+          "text": "Spent a summer as a funded undergraduate research fellow and presented a poster at the university research symposium",
+          "skills": [],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_ugr_litreview",
+          "text": "Wrote a literature review of 30 semi-supervised learning papers for the group's reading list",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "30",
+              "value": 30.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "exp_r_tutor",
+      "company": "Riverbend University Math Learning Center",
+      "title": "Peer Tutor",
+      "location": "Albany, NY",
+      "start": "Sep 2022",
+      "end": "May 2024",
+      "bullets": [
+        {
+          "id": "b_tut_sessions",
+          "text": "Tutored calculus, linear algebra and discrete math for about 10 hours a week",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "10",
+              "value": 10.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_tut_workshops",
+          "text": "Ran 6 exam-prep workshops for linear algebra with 20 to 40 students each",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "6",
+              "value": 6.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "20 to 40",
+              "value": 20.0,
+              "unit": null,
+              "max_value": 40.0,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_tut_python",
+          "text": "Helped students debug introductory Python assignments during drop-in hours",
+          "skills": [
+            "Python"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    }
+  ],
+  "projects": [
+    {
+      "id": "proj_r_noisebench",
+      "name": "Structured Label Noise Benchmark for Camera Traps",
+      "role": "Lead researcher (M.S. thesis)",
+      "url": "https://github.com/aiko-brandt-example/noisy-camtrap",
+      "start": "Jan 2026",
+      "end": "Present",
+      "technologies": [
+        "Python",
+        "PyTorch",
+        "pytest",
+        "Bash"
+      ],
+      "bullets": [
+        {
+          "id": "b_nb_bench",
+          "text": "Building a public benchmark that injects realistic, species-confusion label noise into 3 camera-trap datasets",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "3",
+              "value": 3.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_nb_methods",
+          "text": "Re-implemented 6 published noisy-label methods under one training setup for fair comparison",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "6",
+              "value": 6.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_nb_finding",
+          "text": "Found that 2 popular methods lose their advantage when noise follows species similarity instead of being uniform",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "2",
+              "value": 2.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_nb_sweeps",
+          "text": "Wrote cluster job scripts in Bash to sweep 5 noise rates across all methods",
+          "skills": [
+            "Bash"
+          ],
+          "metrics": [
+            {
+              "raw": "5",
+              "value": 5.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_nb_release",
+          "text": "Preparing code and data splits for open release with documentation and pytest tests",
+          "skills": [
+            "pytest"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "proj_r_fewshot",
+      "name": "Few-Shot Recognition of Rare Species",
+      "role": "Researcher",
+      "url": null,
+      "start": "Sep 2026",
+      "end": "Nov 2026",
+      "technologies": [
+        "Python",
+        "PyTorch",
+        "Hugging Face"
+      ],
+      "bullets": [
+        {
+          "id": "b_fs_zeroshot",
+          "text": "Evaluated zero-shot and few-shot classification with open vision-language models from Hugging Face on 40 rare species",
+          "skills": [
+            "Hugging Face",
+            "Computer Vision"
+          ],
+          "metrics": [
+            {
+              "raw": "40",
+              "value": 40.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_fs_prompts",
+          "text": "Showed that prompts using common names beat scientific names by 9 points of top-1 accuracy",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "9",
+              "value": 9.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_fs_probes",
+          "text": "Compared against linear probes trained on 5 and 10 images per species",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "5",
+              "value": 5.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "10",
+              "value": 10.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "proj_r_descriptions",
+      "name": "LLM-Generated Species Descriptions",
+      "role": "Researcher",
+      "url": null,
+      "start": "Mar 2026",
+      "end": "Apr 2026",
+      "technologies": [
+        "Python",
+        "LLMs"
+      ],
+      "bullets": [
+        {
+          "id": "b_sd_generate",
+          "text": "Tried generating text descriptions of 40 species with an LLM to improve zero-shot prompts; descriptions helped on 28 species and hurt on 12",
+          "skills": [
+            "LLMs"
+          ],
+          "metrics": [
+            {
+              "raw": "40",
+              "value": 40.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "28",
+              "value": 28.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "12",
+              "value": 12.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_sd_check",
+          "text": "Had an ecologist check 100 generated descriptions and found factual errors in 17",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "100",
+              "value": 100.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "17",
+              "value": 17.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "proj_r_outreach",
+      "name": "Public Outreach on Wildlife Monitoring",
+      "role": "Speaker and writer",
+      "url": "https://aikobrandt.example.com/blog/label-noise",
+      "start": "Apr 2026",
+      "end": "Apr 2026",
+      "technologies": [],
+      "bullets": [
+        {
+          "id": "b_out_talk",
+          "text": "Gave a public talk on AI for wildlife monitoring to about 80 visitors at a local nature center",
+          "skills": [
+            "Artificial Intelligence"
+          ],
+          "metrics": [
+            {
+              "raw": "80",
+              "value": 80.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_out_blog",
+          "text": "Wrote a 1,500-word blog post for the lab website explaining label noise for a non-technical audience",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "1,500",
+              "value": 1500.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "proj_r_occupancy",
+      "name": "Bayesian Occupancy Modeling (Probabilistic Graphical Models course)",
+      "role": "Solo project",
+      "url": null,
+      "start": "Jan 2026",
+      "end": "May 2026",
+      "technologies": [
+        "Python"
+      ],
+      "bullets": [
+        {
+          "id": "b_occ_model",
+          "text": "Fit a Bayesian occupancy model for species presence across camera sites using variational inference in Python",
+          "skills": [
+            "Python"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_occ_compare",
+          "text": "Compared posterior estimates with an MCMC reference and discussed where the approximation broke down",
+          "skills": [],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "proj_r_explorer",
+      "name": "Camera-Trap Explorer",
+      "role": "Creator",
+      "url": "https://github.com/aiko-brandt-example/camtrap-explorer",
+      "start": "Oct 2025",
+      "end": "Dec 2025",
+      "technologies": [
+        "Python",
+        "Flask"
+      ],
+      "bullets": [
+        {
+          "id": "b_cte_tool",
+          "text": "Built a small Flask web app that lets ecologists browse model predictions and flag errors on camera-trap images",
+          "skills": [
+            "Flask"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_cte_use",
+          "text": "Used by 2 partner field teams to review about 15,000 images during one season",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "2",
+              "value": 2.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "15,000",
+              "value": 15000.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "proj_r_proximal",
+      "name": "Proximal Methods for Sparse Logistic Regression (Convex Optimization course)",
+      "role": "Solo project",
+      "url": null,
+      "start": "Sep 2025",
+      "end": "Dec 2025",
+      "technologies": [
+        "Python",
+        "NumPy",
+        "LaTeX"
+      ],
+      "bullets": [
+        {
+          "id": "b_cvx_solvers",
+          "text": "Implemented proximal gradient and ADMM solvers in NumPy and compared convergence on 3 datasets",
+          "skills": [
+            "NumPy"
+          ],
+          "metrics": [
+            {
+              "raw": "3",
+              "value": 3.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_cvx_report",
+          "text": "Wrote a 10-page report in LaTeX with convergence proofs for the step-size choices",
+          "skills": [
+            "LaTeX"
+          ],
+          "metrics": [
+            {
+              "raw": "10",
+              "value": 10.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "proj_r_activelearn",
+      "name": "Active Learning for Annotation Budgets",
+      "role": "Summer research project",
+      "url": null,
+      "start": "Jun 2025",
+      "end": "Aug 2025",
+      "technologies": [
+        "Python",
+        "PyTorch",
+        "scikit-learn"
+      ],
+      "bullets": [
+        {
+          "id": "b_al_sim",
+          "text": "Simulated active learning with uncertainty and diversity sampling on a 50,000-image subset to estimate annotation savings",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "50,000",
+              "value": 50000.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_al_result",
+          "text": "Uncertainty sampling reached full-data accuracy with about 35% of the labels",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "35%",
+              "value": 35.0,
+              "unit": "%",
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_al_kmeans",
+          "text": "Used scikit-learn k-means for the diversity-sampling baseline",
+          "skills": [
+            "scikit-learn"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "proj_r_repro",
+      "name": "Reproducibility Study: Label Smoothing under Noise",
+      "role": "Team of 3",
+      "url": null,
+      "start": "Feb 2025",
+      "end": "Apr 2025",
+      "technologies": [
+        "Python",
+        "PyTorch"
+      ],
+      "bullets": [
+        {
+          "id": "b_rep_rerun",
+          "text": "Reproduced the main results of a published label-smoothing paper as part of a team of 3 in a student reproducibility challenge",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "3",
+              "value": 3.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_rep_gap",
+          "text": "Found one result did not reproduce and traced it to an unreported learning-rate schedule",
+          "skills": [],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_rep_accepted",
+          "text": "Our report was accepted to the challenge's published proceedings",
+          "skills": [],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "proj_r_gridworld",
+      "name": "Grid-World Navigation Agents",
+      "role": "Course project",
+      "url": null,
+      "start": "Sep 2024",
+      "end": "Dec 2024",
+      "technologies": [
+        "Python",
+        "PyTorch"
+      ],
+      "bullets": [
+        {
+          "id": "b_rl_dqn",
+          "text": "Implemented tabular Q-learning and a DQN in PyTorch for a reinforcement learning course project and compared sample efficiency",
+          "skills": [
+            "PyTorch",
+            "Reinforcement Learning"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_rl_report",
+          "text": "Wrote a 6-page report comparing results across 4 reward-shaping choices",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "6",
+              "value": 6.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "4",
+              "value": 4.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    }
+  ],
+  "skills": [
+    {
+      "id": "skg_r_languages",
+      "category": "Languages",
+      "items": [
+        "Python",
+        "Bash"
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "skg_r_ml",
+      "category": "Machine Learning and Research",
+      "items": [
+        "PyTorch",
+        "JAX",
+        "NumPy",
+        "scikit-learn",
+        "Hugging Face",
+        "OpenCV",
+        "Deep Learning",
+        "Computer Vision",
+        "Machine Learning"
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "skg_r_tools",
+      "category": "Tools",
+      "items": [
+        "Git",
+        "Linux",
+        "Jupyter",
+        "Weights & Biases",
+        "ONNX",
+        "LaTeX",
+        "pytest",
+        "Flask"
+      ],
+      "needs_review": false
+    }
+  ],
+  "education": [
+    {
+      "id": "edu_r_northgate",
+      "institution": "Northgate Institute of Technology",
+      "degree": "M.S. (thesis track)",
+      "field": "Computer Science",
+      "start": "Aug 2025",
+      "end": "May 2027",
+      "gpa": "3.94/4.0",
+      "bullets": [
+        {
+          "id": "b_edu_ng_thesis",
+          "text": "Thesis (in progress): robust computer vision models for camera-trap images with noisy species labels, advised by Prof. Helena Ortiz",
+          "skills": [
+            "Computer Vision"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_edu_ng_courses",
+          "text": "Graduate coursework: Statistical Machine Learning, Deep Learning, Convex Optimization, Probabilistic Graphical Models, Computer Vision",
+          "skills": [
+            "Machine Learning",
+            "Deep Learning",
+            "Computer Vision"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_edu_ng_fellowship",
+          "text": "Awarded a 1-year departmental research fellowship covering tuition and stipend",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "1",
+              "value": 1.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "edu_r_riverbend",
+      "institution": "Riverbend University",
+      "degree": "B.S.",
+      "field": "Mathematics and Computer Science",
+      "start": "Aug 2021",
+      "end": "May 2025",
+      "gpa": "3.81/4.0",
+      "bullets": [
+        {
+          "id": "b_edu_rb_honors",
+          "text": "Graduated summa cum laude with departmental honors in mathematics",
+          "skills": [],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_edu_rb_thesis",
+          "text": "Honors thesis on semi-supervised image classification with consistency regularization",
+          "skills": [],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    }
+  ],
+  "publications": [
+    {
+      "id": "pub_r_whenlabelslie",
+      "title": "When Labels Lie: Species-Similar Label Noise in Camera-Trap Classification",
+      "authors": [
+        "Aiko Brandt",
+        "Rafael Moreno",
+        "Helena Ortiz"
+      ],
+      "venue": "Workshop on Vision for Biodiversity Monitoring",
+      "year": "2026",
+      "url": null,
+      "needs_review": false
+    },
+    {
+      "id": "pub_r_benchmark",
+      "title": "A Benchmark for Structured Label Noise in Ecological Image Data",
+      "authors": [
+        "Aiko Brandt",
+        "Helena Ortiz"
+      ],
+      "venue": "Preprint, under review",
+      "year": "2026",
+      "url": null,
+      "needs_review": false
+    },
+    {
+      "id": "pub_r_augmentation",
+      "title": "Augmentation Matters More Than Architecture in Low-Label Image Classification",
+      "authors": [
+        "Wen Li",
+        "Aiko Brandt",
+        "Daniel Osei",
+        "Grace Whitfield"
+      ],
+      "venue": "Northeast Conference on Machine Learning Applications",
+      "year": "2025",
+      "url": null,
+      "needs_review": false
+    },
+    {
+      "id": "pub_r_repro",
+      "title": "[Re] Label Smoothing under Label Noise",
+      "authors": [
+        "Aiko Brandt",
+        "Priyanka Rao",
+        "Tom Lindqvist"
+      ],
+      "venue": "Student Reproducibility Challenge Proceedings",
+      "year": "2025",
+      "url": null,
+      "needs_review": false
+    }
+  ]
+}
