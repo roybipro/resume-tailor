@@ -31,6 +31,10 @@ def test_coverage_outcome_and_tie_reasons() -> None:
     assert "ceiling" in m.tie_reason(50.0, 50.0, 50.0)
     assert "below the master-profile ceiling" in m.tie_reason(50.0, 50.0, 80.0)
     assert m.tie_reason(40.0, 60.0) == ""
+    assert m.not_improved_reason(40.0, 60.0, 80.0) == ""
+    assert "ceiling" in m.not_improved_reason(50.0, 50.0, 50.0)
+    assert "left out evidence" in m.not_improved_reason(60.0, 50.0, 70.0)
+    assert "no scorable must-have" in m.not_improved_reason(None, 50.0)
 
 
 def test_precision_recall() -> None:
@@ -62,8 +66,8 @@ def test_rate_pass_rules() -> None:
     assert not m.rate_pass([], 0.5)
 
 
-def _result(source: str, outcome: str) -> m.JDResult:
-    entry = m.CorpusEntry("x", source, "p", "c", ("Python",), "t")  # type: ignore[arg-type]
+def _result(source: str, outcome: str, persona: str = "student") -> m.JDResult:
+    entry = m.CorpusEntry("x", source, "p", "c", ("Python",), "t", persona)  # type: ignore[arg-type]
     cov = {"higher": (10.0, 20.0), "tie": (10.0, 10.0), "lower": (20.0, 10.0)}[outcome]
     return m.JDResult(
         entry,
@@ -93,12 +97,29 @@ def _result(source: str, outcome: str) -> m.JDResult:
 def test_coverage_counts_per_method() -> None:
     result = _result("fixture", "higher")
     result.untagged_original, result.untagged_tailored = 10.0, 10.0
-    result.previous_original, result.previous_tailored = 20.0, 10.0
+    result.single_original, result.single_tailored = 20.0, 10.0
     assert m.coverage_counts([result])["higher"] == 1
     assert m.coverage_counts([result], "untagged")["tie"] == 1
-    assert m.coverage_counts([result], "previous")["lower"] == 1
+    assert m.coverage_counts([result], "single")["lower"] == 1
     row = next(r for r in m.summarize([result]) if r.name.startswith("Must-have"))
-    assert "Previous method: higher on 0/1" in row.result
+    assert "Previous single profile (`profile_large.json`): higher on 0/1" in row.result
+
+
+def test_persona_summaries_apply_prd_thresholds_per_subset() -> None:
+    results = [
+        _result("fixture", "higher", "student"),
+        _result("fixture", "tie", "student"),
+        _result("eval", "higher", "switcher"),
+    ]
+    by = {ps.persona: ps for ps in m.persona_summaries(results)}
+    assert list(by) == ["student", "switcher"]
+    student = by["student"]
+    assert (student.n, student.fixtures, student.fixture_higher) == (2, 2, 1)
+    assert student.counts == {"higher": 1, "tie": 1, "lower": 0, "n/a": 0}
+    assert (student.mvp, student.v12) == ("FAIL", "FAIL")
+    switcher = by["switcher"]
+    assert (switcher.mvp, switcher.v12) == ("N/A", "PASS")  # no fixture JDs: MVP line N/A
+    assert switcher.single_counts["n/a"] == 1  # single-profile numbers unset in this helper
 
 
 def test_time_rule_uses_strict_limit() -> None:
@@ -132,7 +153,11 @@ def test_smoke_report_on_two_jds(db_client: TestClient, tmp_path: Path) -> None:
         assert all(a.ok for a in r.ats.values())
         assert r.tailored_coverage is not None and r.ceiling_coverage is not None
         assert r.original_coverage is not None and r.original_coverage <= r.ceiling_coverage
-        assert r.previous_original is not None and r.previous_tailored is not None
+        assert r.single_original is not None and r.single_tailored is not None
+        assert r.single_ceiling is not None and r.single_original <= r.single_ceiling
+        assert r.single_unsupported == 0
+        assert r.persona == "switcher"
+        assert r.fixed_original is not None
         assert r.untagged_original is not None and r.untagged_tailored is not None
         assert r.bullets_only_original is not None
         assert r.bullets_only_original <= r.original_coverage
@@ -157,7 +182,13 @@ def test_smoke_report_on_two_jds(db_client: TestClient, tmp_path: Path) -> None:
         assert heading in text
     assert "devops_engineer" in text and "`abc1234`" in text
     assert "| Metric | MVP target | v1.2 target | Result | MVP | v1.2 |" in text
-    assert "Previous method" in text and "generic one-page subset" in text
+    assert "Previous single-profile setup" in text and "generic one-page subset" in text
+    assert "### Per persona" in text and "| switcher | 2 |" in text
+    assert result.originals.keys() == {"switcher"} and result.original_pages["switcher"] >= 1
+    assert "Pairing rule" in text and "Persona profiles" in text
+    assert result.original_pages["switcher"] == 1
+    assert "Untrimmed orig % (sensitivity)" in text and "{fit_results}" not in text
+    assert "Targets are decided on the one-page original" in text
     assert "Tag counting (measurement only)" in text
     assert "citing a source ID not in the master profile (no tags counted): 0." in text
 
