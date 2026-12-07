@@ -1,0 +1,1379 @@
+{
+  "schema_version": 1,
+  "basics": {
+    "name": "Marcus Feld",
+    "email": "marcus.feld@example.com",
+    "phone": "555-0178",
+    "location": "Minneapolis, MN",
+    "links": [
+      {
+        "label": "GitHub",
+        "url": "https://github.com/marcus-feld-example"
+      },
+      {
+        "label": "Blog",
+        "url": "https://marcusfeld.example.com"
+      }
+    ]
+  },
+  "summary": "Backend software engineer with about 2.5 years building Java and Python services for freight logistics, moving toward machine learning and data engineering. I own the data pipeline behind a production ETA model, have built side projects in forecasting, text classification and retrieval, and am taking a part-time online master's in data science.",
+  "experience": [
+    {
+      "id": "exp_w_tallgrass_se2",
+      "company": "Tallgrass Freight",
+      "title": "Software Engineer II",
+      "location": "Minneapolis, MN",
+      "start": "Jan 2026",
+      "end": "Present",
+      "bullets": [
+        {
+          "id": "b_tg2_eta_pipeline",
+          "text": "Own the Python and Apache Airflow pipeline that builds daily training data for the shipment ETA model, processing about 4M GPS pings per day",
+          "skills": [
+            "Python",
+            "Apache Airflow"
+          ],
+          "metrics": [
+            {
+              "raw": "4M",
+              "value": 4000000.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_tg2_kafka",
+          "text": "Moved shipment event ingestion from nightly batch files to Apache Kafka, cutting the delay before tracking updates reach customers from hours to under 2 minutes",
+          "skills": [
+            "Apache Kafka"
+          ],
+          "metrics": [
+            {
+              "raw": "2",
+              "value": 2.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_tg2_service",
+          "text": "Maintain the Java and Spring Boot tracking API that serves about 1,500 requests per second at peak",
+          "skills": [
+            "Java",
+            "Spring Boot"
+          ],
+          "metrics": [
+            {
+              "raw": "1,500",
+              "value": 1500.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_tg2_quality",
+          "text": "Added data quality checks for missing and duplicate GPS pings, which the data science team said removed the main source of bad ETA predictions",
+          "skills": [],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_tg2_serving",
+          "text": "Worked with 2 data scientists to wrap the ETA model in a FastAPI service and load-tested it to 300 requests per second before launch",
+          "skills": [
+            "FastAPI"
+          ],
+          "metrics": [
+            {
+              "raw": "2",
+              "value": 2.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "300",
+              "value": 300.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_tg2_monitor",
+          "text": "Set up Grafana dashboards and Prometheus alerts for the pipeline and the model service",
+          "skills": [
+            "Grafana",
+            "Prometheus"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_tg2_oncall",
+          "text": "Take part in a 6-person on-call rotation and wrote 4 runbooks after incidents",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "6",
+              "value": 6.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "4",
+              "value": 4.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_tg2_mentor",
+          "text": "Onboarded 2 new engineers and review about 10 pull requests a week",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "2",
+              "value": 2.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "10",
+              "value": 10.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "exp_w_tallgrass_se1",
+      "company": "Tallgrass Freight",
+      "title": "Software Engineer I",
+      "location": "Minneapolis, MN",
+      "start": "Jul 2024",
+      "end": "Dec 2025",
+      "bullets": [
+        {
+          "id": "b_tg1_rates",
+          "text": "Built REST endpoints in Java and Spring Boot for a carrier rate-quote service used by 3 internal teams",
+          "skills": [
+            "REST APIs",
+            "Java",
+            "Spring Boot"
+          ],
+          "metrics": [
+            {
+              "raw": "3",
+              "value": 3.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_tg1_latency",
+          "text": "Reduced p95 latency of the rate-quote endpoint from 900 ms to 220 ms by adding PostgreSQL indexes and a Redis cache",
+          "skills": [
+            "PostgreSQL",
+            "Redis"
+          ],
+          "metrics": [
+            {
+              "raw": "900",
+              "value": 900.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "220",
+              "value": 220.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_tg1_migrate",
+          "text": "Helped migrate 3 services from Amazon EC2 virtual machines to Kubernetes on AWS, writing the Helm charts for one of them",
+          "skills": [
+            "Amazon EC2",
+            "Kubernetes",
+            "AWS",
+            "Helm"
+          ],
+          "metrics": [
+            {
+              "raw": "3",
+              "value": 3.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_tg1_tests",
+          "text": "Raised unit test coverage of the billing module from 45% to 80% with JUnit and Testcontainers",
+          "skills": [
+            "JUnit"
+          ],
+          "metrics": [
+            {
+              "raw": "45%",
+              "value": 45.0,
+              "unit": "%",
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "80%",
+              "value": 80.0,
+              "unit": "%",
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_tg1_report",
+          "text": "Wrote SQL reports for the operations team on late deliveries by lane, which became the first input to the ETA model project",
+          "skills": [
+            "SQL"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_tg1_ci",
+          "text": "Moved the team's builds from Jenkins to GitHub Actions, cutting average build time from 14 to 8 minutes",
+          "skills": [
+            "Jenkins",
+            "GitHub Actions"
+          ],
+          "metrics": [
+            {
+              "raw": "14",
+              "value": 14.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "8",
+              "value": 8.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_tg1_docs",
+          "text": "Wrote the API documentation and Postman collections for 2 partner integrations",
+          "skills": [
+            "Postman"
+          ],
+          "metrics": [
+            {
+              "raw": "2",
+              "value": 2.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "exp_w_foodshelf",
+      "company": "North Metro Food Shelf",
+      "title": "Volunteer Data Analyst",
+      "location": "Remote",
+      "start": "Mar 2025",
+      "end": "Present",
+      "bullets": [
+        {
+          "id": "b_food_forecast",
+          "text": "Built a weekly demand forecast for 3 distribution sites with Python and pandas so volunteers can plan produce orders",
+          "skills": [
+            "Python",
+            "pandas"
+          ],
+          "metrics": [
+            {
+              "raw": "3",
+              "value": 3.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_food_tracker",
+          "text": "Replaced a manually updated Excel tracker with a nightly Python script that pulls visit counts from the intake system's export",
+          "skills": [
+            "Excel",
+            "Python"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_food_accuracy",
+          "text": "Forecast error averages about 12% per site, down from roughly 30% for the old rule of thumb",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "12%",
+              "value": 12.0,
+              "unit": "%",
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "30%",
+              "value": 30.0,
+              "unit": "%",
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_food_train",
+          "text": "Taught 2 staff members how to update and read the forecast notebook in Jupyter",
+          "skills": [
+            "Jupyter"
+          ],
+          "metrics": [
+            {
+              "raw": "2",
+              "value": 2.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "exp_w_brightline",
+      "company": "Brightline Insurance Software",
+      "title": "Software Engineering Intern",
+      "location": "Des Moines, IA",
+      "start": "May 2023",
+      "end": "Aug 2023",
+      "bullets": [
+        {
+          "id": "b_bl_feature",
+          "text": "Built a claims-search feature in a C# and ASP.NET Core application used by about 200 claims adjusters",
+          "skills": [
+            "C#",
+            "ASP.NET"
+          ],
+          "metrics": [
+            {
+              "raw": "200",
+              "value": 200.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_bl_sql",
+          "text": "Wrote SQL Server stored procedures to filter claims by status and date range",
+          "skills": [
+            "SQL Server"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_bl_bugs",
+          "text": "Fixed 14 bugs from the team backlog and wrote regression tests for each",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "14",
+              "value": 14.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_bl_agile",
+          "text": "Worked in an Agile team of 7 with daily stand-ups and two-week sprints",
+          "skills": [
+            "Agile"
+          ],
+          "metrics": [
+            {
+              "raw": "7",
+              "value": 7.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "exp_w_agronomy_ra",
+      "company": "Prairie Hills University, Department of Agronomy",
+      "title": "Undergraduate Research Assistant",
+      "location": "Ames, IA",
+      "start": "Sep 2022",
+      "end": "May 2023",
+      "bullets": [
+        {
+          "id": "b_ra_clean",
+          "text": "Cleaned 6 years of field sensor data in R for a crop-yield study, fixing unit mismatches and gaps",
+          "skills": [
+            "R"
+          ],
+          "metrics": [
+            {
+              "raw": "6",
+              "value": 6.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_ra_poster",
+          "text": "Made the figures for a lab poster with ggplot2 and presented it at the campus research day",
+          "skills": [],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_ra_scripts",
+          "text": "Rewrote the lab's data import scripts from manual copy-paste to a reusable R script used by 3 graduate students",
+          "skills": [
+            "R"
+          ],
+          "metrics": [
+            {
+              "raw": "3",
+              "value": 3.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    }
+  ],
+  "projects": [
+    {
+      "id": "proj_w_transit",
+      "name": "City Transit Delays Pipeline",
+      "role": "Creator",
+      "url": "https://github.com/marcus-feld-example/transit-delays",
+      "start": "Sep 2026",
+      "end": "Present",
+      "technologies": [
+        "Python",
+        "PostgreSQL",
+        "dbt",
+        "Apache Airflow",
+        "Docker"
+      ],
+      "bullets": [
+        {
+          "id": "b_ct_ingest",
+          "text": "Building an ELT pipeline that pulls the city's open transit feed every 5 minutes into PostgreSQL, with dbt models for daily delay summaries",
+          "skills": [
+            "ETL",
+            "PostgreSQL",
+            "dbt"
+          ],
+          "metrics": [
+            {
+              "raw": "5",
+              "value": 5.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_ct_airflow",
+          "text": "Schedule ingestion and dbt runs with Apache Airflow in Docker Compose on a home server",
+          "skills": [
+            "dbt",
+            "Apache Airflow",
+            "Docker"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_ct_size",
+          "text": "Collected about 30M rows over 3 months; next step is a delay-prediction model",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "30M",
+              "value": 30000000.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "3",
+              "value": 3.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_ct_tests",
+          "text": "Added dbt tests for nulls and duplicate trip IDs after finding bad rows in the source feed",
+          "skills": [
+            "dbt"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "proj_w_addresses",
+      "name": "Small Local LLMs for Address Parsing",
+      "role": "Creator",
+      "url": "https://marcusfeld.example.com/address-parsing",
+      "start": "Jul 2026",
+      "end": "Aug 2026",
+      "technologies": [
+        "Python",
+        "Ollama",
+        "LLMs"
+      ],
+      "bullets": [
+        {
+          "id": "b_ap_compare",
+          "text": "Compared 3 small open-weight LLMs running in Ollama against a regex parser on 500 messy shipping addresses from a public dataset",
+          "skills": [
+            "LLMs",
+            "Ollama"
+          ],
+          "metrics": [
+            {
+              "raw": "3",
+              "value": 3.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "500",
+              "value": 500.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_ap_result",
+          "text": "The best model parsed 91% of addresses correctly versus 76% for regex, but was about 40x slower",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "91%",
+              "value": 91.0,
+              "unit": "%",
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "76%",
+              "value": 76.0,
+              "unit": "%",
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "40x",
+              "value": 40.0,
+              "unit": "x",
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_ap_blog",
+          "text": "Wrote a blog post on the accuracy and cost trade-off",
+          "skills": [],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "proj_w_classifier",
+      "name": "Customer Message Classifier",
+      "role": "Creator",
+      "url": "https://github.com/marcus-feld-example/message-classifier",
+      "start": "Mar 2026",
+      "end": "Jun 2026",
+      "technologies": [
+        "Python",
+        "PyTorch",
+        "Hugging Face",
+        "scikit-learn",
+        "Weights & Biases"
+      ],
+      "bullets": [
+        {
+          "id": "b_mc_finetune",
+          "text": "Fine-tuned a DistilBERT model with Hugging Face Transformers to classify 8 types of customer-support messages on a public dataset",
+          "skills": [
+            "Hugging Face",
+            "NLP"
+          ],
+          "metrics": [
+            {
+              "raw": "8",
+              "value": 8.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_mc_baseline",
+          "text": "Compared it with a TF-IDF plus logistic regression baseline in scikit-learn: macro F1 went from 0.71 to 0.84",
+          "skills": [
+            "scikit-learn"
+          ],
+          "metrics": [
+            {
+              "raw": "0.71",
+              "value": 0.71,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "0.84",
+              "value": 0.84,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_mc_gpu",
+          "text": "Trained on a single rented GPU for under $15 by using mixed precision and a smaller sequence length",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "$15",
+              "value": 15.0,
+              "unit": "$",
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_mc_track",
+          "text": "Tracked runs and hyperparameters in Weights & Biases",
+          "skills": [
+            "Weights & Biases"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "proj_w_serving",
+      "name": "Model Serving Template",
+      "role": "Creator",
+      "url": "https://github.com/marcus-feld-example/serving-template",
+      "start": "May 2026",
+      "end": "Jun 2026",
+      "technologies": [
+        "scikit-learn",
+        "MLflow",
+        "FastAPI",
+        "Docker",
+        "GitHub Actions"
+      ],
+      "bullets": [
+        {
+          "id": "b_ms_template",
+          "text": "Built a template repo that registers a scikit-learn model in MLflow and serves it with FastAPI in Docker",
+          "skills": [
+            "scikit-learn",
+            "MLflow",
+            "FastAPI",
+            "Docker"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_ms_ci",
+          "text": "Added a GitHub Actions job that retrains on new data and blocks deploys if accuracy drops more than 2 points",
+          "skills": [
+            "GitHub Actions"
+          ],
+          "metrics": [
+            {
+              "raw": "2",
+              "value": 2.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_ms_notes",
+          "text": "Wrote down what I learned about model versioning to share with my team at work",
+          "skills": [],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "proj_w_delaycourse",
+      "name": "Shipping Delay Model (Statistical Learning course)",
+      "role": "Solo project",
+      "url": null,
+      "start": "Jan 2026",
+      "end": "May 2026",
+      "technologies": [
+        "Python",
+        "XGBoost",
+        "scikit-learn"
+      ],
+      "bullets": [
+        {
+          "id": "b_sl_model",
+          "text": "Compared gradient-boosted trees in XGBoost with regularized linear models on a public freight dataset of 120,000 shipments",
+          "skills": [
+            "XGBoost",
+            "Machine Learning"
+          ],
+          "metrics": [
+            {
+              "raw": "120,000",
+              "value": 120000.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_sl_shap",
+          "text": "Used SHAP values to explain which features drove delay predictions and wrote up the limits of the data",
+          "skills": [],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_sl_cv",
+          "text": "Set up nested cross-validation in scikit-learn for hyperparameter tuning",
+          "skills": [
+            "scikit-learn"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "proj_w_runbook",
+      "name": "Runbook Assistant (company hackathon)",
+      "role": "Team of 3",
+      "url": null,
+      "start": "Oct 2025",
+      "end": "Oct 2025",
+      "technologies": [
+        "Python",
+        "LangChain",
+        "pgvector",
+        "RAG",
+        "LLMs"
+      ],
+      "bullets": [
+        {
+          "id": "b_rb_build",
+          "text": "Built a prototype RAG chatbot over about 400 internal runbook pages at the Tallgrass hackathon using LangChain and pgvector",
+          "skills": [
+            "RAG",
+            "LangChain",
+            "pgvector"
+          ],
+          "metrics": [
+            {
+              "raw": "400",
+              "value": 400.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_rb_place",
+          "text": "Placed 2nd of 15 teams; the prototype was demoed to engineering leads but not taken to production",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "15",
+              "value": 15.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_rb_chunk",
+          "text": "Tested 3 chunk sizes on 25 sample questions and picked the one that answered the most correctly",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "3",
+              "value": 3.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "25",
+              "value": 25.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "proj_w_kaggle",
+      "name": "Retail Sales Forecasting Competition",
+      "role": "Solo entrant",
+      "url": null,
+      "start": "Jun 2025",
+      "end": "Aug 2025",
+      "technologies": [
+        "Python",
+        "pandas",
+        "LightGBM"
+      ],
+      "bullets": [
+        {
+          "id": "b_kg_rank",
+          "text": "Finished in the top 18% of about 900 teams in a retail sales forecasting competition on Kaggle using LightGBM",
+          "skills": [
+            "LightGBM",
+            "Machine Learning"
+          ],
+          "metrics": [
+            {
+              "raw": "18%",
+              "value": 18.0,
+              "unit": "%",
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "900",
+              "value": 900.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_kg_features",
+          "text": "Built lag, rolling-mean and holiday features in pandas and validated with a time-based holdout",
+          "skills": [
+            "pandas"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_kg_writeup",
+          "text": "Published a notebook write-up explaining what did and did not help, which got 40 upvotes",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "40",
+              "value": 40.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "proj_w_books",
+      "name": "Book Recommender",
+      "role": "Creator",
+      "url": "https://github.com/marcus-feld-example/book-recs",
+      "start": "Nov 2024",
+      "end": "Jan 2025",
+      "technologies": [
+        "Python",
+        "PyTorch",
+        "FastAPI",
+        "React"
+      ],
+      "bullets": [
+        {
+          "id": "b_br_mf",
+          "text": "Implemented matrix factorization in PyTorch on a public book-ratings dataset with 1M ratings",
+          "skills": [
+            "PyTorch",
+            "Machine Learning"
+          ],
+          "metrics": [
+            {
+              "raw": "1M",
+              "value": 1000000.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_br_api",
+          "text": "Served recommendations from a small FastAPI app with a React front end",
+          "skills": [
+            "FastAPI",
+            "React"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_br_eval",
+          "text": "Measured recall@10 against a popularity baseline (0.12 vs 0.07)",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "10",
+              "value": 10.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "0.12",
+              "value": 0.12,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "0.07",
+              "value": 0.07,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "proj_w_sudoku",
+      "name": "Sudoku Solver in Rust",
+      "role": "Creator",
+      "url": null,
+      "start": "Aug 2024",
+      "end": "Sep 2024",
+      "technologies": [
+        "Rust"
+      ],
+      "bullets": [
+        {
+          "id": "b_rs_solver",
+          "text": "Wrote a backtracking Sudoku solver in Rust to learn the language, solving the hardest test puzzles in under 50 ms",
+          "skills": [
+            "Rust"
+          ],
+          "metrics": [
+            {
+              "raw": "50",
+              "value": 50.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_rs_wasm",
+          "text": "Compiled it to WebAssembly for a small browser demo",
+          "skills": [],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "proj_w_webhooks",
+      "name": "Webhook Relay",
+      "role": "Creator",
+      "url": "https://github.com/marcus-feld-example/webhook-relay",
+      "start": "Feb 2024",
+      "end": "Apr 2024",
+      "technologies": [
+        "Go",
+        "SQLite",
+        "Docker"
+      ],
+      "bullets": [
+        {
+          "id": "b_wr_build",
+          "text": "Wrote a small Go service that retries failed webhooks with exponential backoff and stores them in SQLite",
+          "skills": [
+            "Go",
+            "SQLite"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_wr_users",
+          "text": "Open-sourced it on GitHub, where it has 60 stars and 3 outside contributors",
+          "skills": [],
+          "metrics": [
+            {
+              "raw": "60",
+              "value": 60.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            },
+            {
+              "raw": "3",
+              "value": 3.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    }
+  ],
+  "skills": [
+    {
+      "id": "skg_w_languages",
+      "category": "Languages",
+      "items": [
+        "Java",
+        "Python",
+        "SQL",
+        "C#",
+        "Go",
+        "R",
+        "Bash"
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "skg_w_backend",
+      "category": "Backend",
+      "items": [
+        "Spring Boot",
+        "FastAPI",
+        "REST APIs",
+        "Apache Kafka",
+        "Redis",
+        "PostgreSQL",
+        "SQL Server",
+        "SQLite"
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "skg_w_data_ml",
+      "category": "Data and ML",
+      "items": [
+        "pandas",
+        "scikit-learn",
+        "XGBoost",
+        "LightGBM",
+        "PyTorch",
+        "Hugging Face",
+        "Apache Airflow",
+        "dbt",
+        "Apache Spark",
+        "Databricks",
+        "MLflow",
+        "Jupyter"
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "skg_w_devops",
+      "category": "Cloud and DevOps",
+      "items": [
+        "AWS",
+        "Kubernetes",
+        "Docker",
+        "Helm",
+        "GitHub Actions",
+        "Jenkins",
+        "Prometheus",
+        "Grafana",
+        "Git"
+      ],
+      "needs_review": false
+    }
+  ],
+  "education": [
+    {
+      "id": "edu_w_northfield",
+      "institution": "Northfield Online University",
+      "degree": "M.S. (part-time, in progress)",
+      "field": "Data Science",
+      "start": "Jan 2026",
+      "end": "Dec 2027",
+      "gpa": null,
+      "bullets": [
+        {
+          "id": "b_edu_nf_courses",
+          "text": "Completed Statistical Learning and Data Engineering courses part-time while working full-time; taking Deep Learning in Spring 2027",
+          "skills": [
+            "Deep Learning"
+          ],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_edu_nf_spark",
+          "text": "Led a 4-person group project in the Data Engineering course building a Spark pipeline on Databricks",
+          "skills": [
+            "Apache Spark",
+            "Databricks"
+          ],
+          "metrics": [
+            {
+              "raw": "4",
+              "value": 4.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_edu_nf_grades",
+          "text": "Earned A grades in both completed courses",
+          "skills": [],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    },
+    {
+      "id": "edu_w_prairiehills",
+      "institution": "Prairie Hills University",
+      "degree": "B.S.",
+      "field": "Computer Science",
+      "start": "Aug 2020",
+      "end": "May 2024",
+      "gpa": "3.41/4.0",
+      "bullets": [
+        {
+          "id": "b_edu_ph_coursework",
+          "text": "Coursework: Data Structures, Algorithms, Databases, Distributed Systems, Software Engineering, Linear Algebra, Probability",
+          "skills": [],
+          "metrics": [],
+          "confidence": 1.0,
+          "needs_review": false
+        },
+        {
+          "id": "b_edu_ph_senior",
+          "text": "Senior design project: built a room-booking web app for the library with a team of 5 using Spring Boot and Angular",
+          "skills": [
+            "Spring Boot",
+            "Angular"
+          ],
+          "metrics": [
+            {
+              "raw": "5",
+              "value": 5.0,
+              "unit": null,
+              "max_value": null,
+              "at_least": false
+            }
+          ],
+          "confidence": 1.0,
+          "needs_review": false
+        }
+      ],
+      "needs_review": false
+    }
+  ],
+  "publications": []
+}
