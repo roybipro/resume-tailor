@@ -75,7 +75,9 @@ def create_profile(db: Db, body: Annotated[dict[str, Any], Body()]) -> ProfileOu
     try:
         if request.upload_id:
             service.record_upload(db, request.upload_id, request.filename, request.content_type)
-        row, version = service.create_profile(db, request.profile, name=request.name)
+        row, version = service.create_profile(
+            db, request.profile, name=request.name, upload_id=request.upload_id or None
+        )
     except service.UploadMissingError as exc:
         db.rollback()
         raise HTTPException(status_code=404, detail="Upload not found") from exc
@@ -170,10 +172,12 @@ def get_version(profile_id: str, version_number: int, db: Db) -> VersionOut:
 @router.delete("/profiles/{profile_id}", status_code=204)
 def delete_profile(profile_id: str, db: Db) -> Response:
     try:
-        service.delete_profile(db, profile_id)
+        orphaned_upload = service.delete_profile(db, profile_id)
     except service.ProfileNotFoundError as exc:
         raise _not_found(exc) from exc
     db.commit()
+    if orphaned_upload:
+        storage.delete_upload(orphaned_upload)  # files go only after the DB commit succeeded
     return Response(status_code=204)
 
 

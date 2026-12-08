@@ -48,6 +48,8 @@ cd ../web && npm run gen:api                            # writes web/src/api/sch
 
 Or use `make db-up`, `make backend-dev`, `make web-dev`, `make test`, `make lint`.
 
+The web app's **Settings** page ("Settings & privacy") explains what is stored locally and has a "Delete all my data" button (`DELETE /me`); a single profile can be removed from the profile editor (`DELETE /profiles/{id}`, which also deletes its uploaded file).
+
 ## Fonts (PDF export)
 
 PDFs are rendered by Typst using the machine's system fonts. Latin text uses the template font

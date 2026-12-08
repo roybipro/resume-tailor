@@ -112,6 +112,15 @@ export const getProfile = (id: string) =>
 export const listVersions = (id: string) =>
   json<VersionSummary[]>(`/profiles/${encodeURIComponent(id)}/versions`);
 
+export async function deleteProfile(id: string): Promise<void> {
+  await send(`/profiles/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+/** Permanently delete every profile, job, resume, letter, application and upload. */
+export async function deleteAllData(): Promise<void> {
+  await send("/me", { method: "DELETE" });
+}
+
 export function createProfile(body: {
   profile: MasterProfile;
   name?: string | null;

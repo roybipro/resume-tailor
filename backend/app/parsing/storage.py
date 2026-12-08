@@ -129,6 +129,16 @@ def upload_size(upload_id: str) -> int:
         raise UploadNotFoundError(upload_id) from exc
 
 
+def delete_upload(upload_id: str) -> bool:
+    """Delete one stored upload; return whether a file was removed."""
+    if not _ID_RE.match(upload_id):
+        return False
+    path = _uploads_dir() / f"{upload_id}.bin"
+    existed = path.exists()
+    path.unlink(missing_ok=True)
+    return existed
+
+
 def delete_all() -> int:
     """Delete every stored upload (the key file is kept). Return how many were removed."""
     removed = 0

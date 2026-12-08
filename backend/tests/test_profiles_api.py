@@ -184,6 +184,26 @@ def test_delete_profile(db_client: TestClient, sample_profile_data: dict[str, An
     assert db_client.get("/profiles").json() == []
 
 
+def test_delete_profile_removes_linked_upload_row_and_file(
+    db_client: TestClient, db_session: Session
+) -> None:
+    pdf = (FIXTURES / "resume_sample.pdf").read_bytes()
+    parsed = db_client.post(
+        "/profiles/parse", files={"file": ("r.pdf", pdf, "application/pdf")}
+    ).json()
+    created = db_client.post(
+        "/profiles", json={"upload_id": parsed["upload_id"], "profile": parsed["profile"]}
+    )
+    assert created.status_code == 201
+    assert db_session.scalar(select(func.count()).select_from(Upload)) == 1
+    assert storage.upload_size(parsed["upload_id"]) > 0
+    assert db_client.delete(f"/profiles/{created.json()['id']}").status_code == 204
+    db_session.expire_all()
+    assert db_session.scalar(select(func.count()).select_from(Upload)) == 0
+    with pytest.raises(storage.UploadNotFoundError):
+        storage.upload_size(parsed["upload_id"])
+
+
 def test_delete_me_wipes_rows_and_uploads(
     db_client: TestClient, db_session: Session, sample_profile_data: dict[str, Any]
 ) -> None:

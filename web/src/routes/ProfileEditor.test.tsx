@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -167,5 +167,51 @@ describe("ProfileEditor", () => {
     renderApp("/profiles/p1");
     await userEvent.click(await screen.findByRole("button", { name: "Add project" }));
     expect(screen.getByLabelText("Project name")).toHaveFocus();
+  });
+
+  describe("delete profile", () => {
+    const routes = [
+      { path: "/profiles/p1", body: stored },
+      { path: "/profiles/p1/versions", body: versions },
+    ];
+
+    it("asks for confirmation, can be cancelled, and returns focus", async () => {
+      const { calls } = mockFetch(routes);
+      const user = userEvent.setup();
+      const { container } = renderApp("/profiles/p1");
+      await user.click(await screen.findByRole("button", { name: "Delete profile" }));
+      const cancel = screen.getByRole("button", { name: "Cancel" });
+      expect(cancel).toHaveFocus();
+      expect(await axe(container)).toHaveNoViolations();
+      await user.click(cancel);
+      await waitFor(() => expect(screen.getByRole("button", { name: "Delete profile" })).toHaveFocus());
+      expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    });
+
+    it("deletes after confirming and goes to the dashboard", async () => {
+      const { calls } = mockFetch([
+        ...routes,
+        { method: "DELETE", path: "/profiles/p1", status: 200, body: null },
+        { path: "/profiles", body: [] },
+      ]);
+      const user = userEvent.setup();
+      renderApp("/profiles/p1");
+      await user.click(await screen.findByRole("button", { name: "Delete profile" }));
+      await user.click(screen.getByRole("button", { name: "Yes, delete profile" }));
+      expect(await screen.findByRole("heading", { level: 1, name: /dashboard|profiles|welcome/i })).toBeInTheDocument();
+      expect(calls.some((c) => c.method === "DELETE" && c.url === "/profiles/p1")).toBe(true);
+    });
+
+    it("shows an alert when deletion fails", async () => {
+      mockFetch([
+        ...routes,
+        { method: "DELETE", path: "/profiles/p1", status: 500, body: { detail: "nope" } },
+      ]);
+      const user = userEvent.setup();
+      renderApp("/profiles/p1");
+      await user.click(await screen.findByRole("button", { name: "Delete profile" }));
+      await user.click(screen.getByRole("button", { name: "Yes, delete profile" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent(/nope/);
+    });
   });
 });

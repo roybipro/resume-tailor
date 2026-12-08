@@ -9,6 +9,7 @@ import Match from "./routes/Match";
 import NewJob from "./routes/NewJob";
 import Onboarding from "./routes/Onboarding";
 import ProfileEditor from "./routes/ProfileEditor";
+import Settings from "./routes/Settings";
 import Tailored from "./routes/Tailored";
 import TailorReview from "./routes/TailorReview";
 
@@ -68,6 +69,9 @@ export default function App() {
             <li>
               <NavLink to="/applications">Applications</NavLink>
             </li>
+            <li>
+              <NavLink to="/settings">Settings</NavLink>
+            </li>
           </ul>
         </nav>
       </header>
@@ -84,6 +88,7 @@ export default function App() {
           <Route path="/applications" element={<Applications />} />
           <Route path="/applications/:id" element={<ApplicationDetail />} />
           <Route path="/cover-letters/:id" element={<CoverLetter />} />
+          <Route path="/settings" element={<Settings />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>

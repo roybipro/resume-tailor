@@ -69,6 +69,10 @@ class Profile(Base):
         ),
         nullable=True,
     )
+    upload_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("uploads.id", ondelete="SET NULL"), nullable=True
+    )
+    """The resume upload this profile was parsed from (removed together with the profile)."""
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False

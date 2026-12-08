@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   ApiError,
   createProfile,
+  deleteProfile,
   getProfile,
   listVersions,
   replaceProfile,
@@ -795,7 +796,73 @@ function Editor({
           </p>
         </section>
       )}
+      {profileId && <DeleteProfile profileId={profileId} />}
     </div>
+  );
+}
+
+function DeleteProfile({ profileId }: { profileId: string }) {
+  const navigate = useNavigate();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const openRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const headingId = useId();
+
+  useEffect(() => {
+    if (confirming) cancelRef.current?.focus();
+  }, [confirming]);
+
+  function cancel() {
+    setConfirming(false);
+    setError(null);
+    // The confirm buttons unmount; return focus to the control that opened them.
+    setTimeout(() => openRef.current?.focus(), 0);
+  }
+
+  async function onDelete() {
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteProfile(profileId);
+      navigate("/");
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? `Could not delete the profile: ${err.message}`
+          : "Could not delete the profile. Please try again.",
+      );
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section aria-labelledby={headingId} className="danger-zone">
+      <h2 id={headingId}>Delete profile</h2>
+      {!confirming ? (
+        <button ref={openRef} type="button" className="danger" onClick={() => setConfirming(true)}>
+          Delete profile
+        </button>
+      ) : (
+        <div role="group" aria-labelledby={`${headingId}-q`}>
+          <p id={`${headingId}-q`}>
+            <strong>Delete this profile?</strong> This permanently removes all of its versions, the
+            tailored resumes and applications built from it, and the uploaded resume file. It
+            cannot be undone.
+          </p>
+          <div className="button-row">
+            <button ref={cancelRef} type="button" className="secondary" onClick={cancel} disabled={busy}>
+              Cancel
+            </button>
+            <button type="button" className="danger" onClick={() => void onDelete()} disabled={busy}>
+              {busy ? "Deleting…" : "Yes, delete profile"}
+            </button>
+          </div>
+        </div>
+      )}
+      {error && <ErrorAlert>{error}</ErrorAlert>}
+    </section>
   );
 }
 
