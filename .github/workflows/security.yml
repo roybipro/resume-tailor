@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - run: uv export --frozen --no-hashes --no-emit-project > /tmp/req.txt
-      - run: uvx pip-audit -r /tmp/req.txt --disable-pip
+      - run: uvx pip-audit -r /tmp/req.txt --disable-pip --no-deps  # uv export lists every pinned dependency
 
   npm-audit:
     runs-on: ubuntu-latest
