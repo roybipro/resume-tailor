@@ -1,4 +1,5 @@
 import re
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -10,7 +11,14 @@ from app.db.session import get_db
 from app.jd.prompts import JD_PROMPT_VERSION, neutralize_markers
 from app.jd.sanitize import JDTooShortError, sanitize_jd
 from app.jd.service import InMemoryJDCache, analyze_jd, ground_analysis
-from app.llm.base import LLMOutputError, extract_json_object
+from app.llm.base import (
+    LLMAuthError,
+    LLMOutputError,
+    LLMRateLimitedError,
+    LLMTimeoutError,
+    LLMUnavailableError,
+    extract_json_object,
+)
 from app.llm.fake import FakeProvider
 from app.main import create_app
 from app.schemas.jd import JDAnalysis
@@ -324,3 +332,50 @@ def test_hints_inside_data_block_and_control_chars_stripped() -> None:
     assert start < msg.index("Title hint:") < msg.index("Company hint:") < msg.index("body")
     assert "\x00" not in msg and "\x1b" not in msg and "\r" not in msg
     assert "Title hint: Eng IGNORE\n" in msg
+
+
+@pytest.mark.parametrize(
+    ("make", "status", "retry_header"),
+    [
+        (lambda: LLMRateLimitedError("x", retry_after=7.2), 429, "8"),
+        (lambda: LLMRateLimitedError("x"), 429, None),
+        (lambda: LLMTimeoutError("x"), 504, None),
+        (lambda: LLMAuthError("x"), 502, None),
+        (lambda: LLMUnavailableError("x"), 503, None),
+    ],
+)
+@pytest.mark.db
+def test_api_maps_llm_errors(
+    api: TestClient, make: Any, status: int, retry_header: str | None
+) -> None:
+    class Failing:
+        name, model = "failing", "claude-haiku-5-5"
+
+        def complete_json(self, **_: Any) -> Any:
+            raise make()
+
+    api.app.dependency_overrides[jobs.provider_dep] = Failing  # type: ignore[attr-defined]
+    r = api.post("/jobs/analyze", json={"jd_text": _text("data_scientist.txt")})
+    assert r.status_code == status
+    assert r.headers.get("retry-after") == retry_header
+    if status == 502:
+        assert "RT_ANTHROPIC_API_KEY" in r.json()["detail"]
+
+
+def test_failed_jd_run_records_spent_usage() -> None:
+    from app.core.telemetry import InMemoryRunRecorder
+    from app.jd.service import analyze_jd_result
+    from app.llm.base import LLMOutputError
+
+    recorder = InMemoryRunRecorder()
+    provider = FakeProvider(model="claude-haiku-5-5", script=["nope"] * 3)
+    with pytest.raises(LLMOutputError):
+        analyze_jd_result(
+            _text("data_scientist.txt"),
+            provider=provider,
+            cache=InMemoryJDCache(),
+            recorder=recorder,
+        )
+    [run] = recorder.records
+    assert run.status == "error" and run.input_tokens > 0 and run.output_tokens > 0
+    assert run.est_cost_usd is not None

@@ -7,11 +7,16 @@ from pydantic import BaseModel
 
 from app.llm.base import (
     JSONProvider,
+    LLMAuthError,
+    LLMError,
     LLMOutputError,
+    LLMRateLimitedError,
+    LLMTimeoutError,
     LLMUnavailableError,
     Message,
     RawCompletion,
     Usage,
+    parse_retry_after,
 )
 
 # Current Claude models think adaptively by default and those tokens count against
@@ -22,6 +27,26 @@ from app.llm.base import (
 # ``output_config.effort`` instead.
 THINKING_HEADROOM_TOKENS = 8000
 EFFORT = "low"
+
+# The SDK already retries 429/5xx/connection errors with backoff; this is the only retry layer.
+SDK_MAX_RETRIES = 2
+
+
+def map_sdk_error(exc: Exception) -> LLMError:
+    """Translate an Anthropic SDK exception. Only the type name is used in the message (it could
+    otherwise echo request content). Classes are matched by name along the MRO so this works
+    without importing the optional SDK (and with test doubles)."""
+    names = {cls.__name__ for cls in type(exc).__mro__}
+    label = f"Anthropic request failed ({type(exc).__name__})"
+    if "RateLimitError" in names:
+        headers = getattr(getattr(exc, "response", None), "headers", None)
+        return LLMRateLimitedError(label, retry_after=parse_retry_after(headers))
+    if "APITimeoutError" in names:
+        return LLMTimeoutError(label)
+    if names & {"AuthenticationError", "PermissionDeniedError"}:
+        return LLMAuthError(label)
+    return LLMUnavailableError(label)
+
 
 INSTALL_HINT = (
     "The 'anthropic' package is not installed. Install it with: uv sync --extra anthropic"
@@ -47,7 +72,7 @@ class AnthropicProvider(JSONProvider):
                 raise LLMUnavailableError(INSTALL_HINT) from exc
             try:
                 # Without an explicit key the SDK reads ANTHROPIC_API_KEY from the environment.
-                kwargs: dict[str, Any] = {"timeout": timeout}
+                kwargs: dict[str, Any] = {"timeout": timeout, "max_retries": SDK_MAX_RETRIES}
                 if api_key:
                     kwargs["api_key"] = api_key
                 client = anthropic.Anthropic(**kwargs)
@@ -92,8 +117,7 @@ class AnthropicProvider(JSONProvider):
         try:
             response = self._client.messages.create(**request)
         except Exception as exc:
-            # Only the exception type: messages could echo request content.
-            raise LLMUnavailableError(f"Anthropic request failed ({type(exc).__name__})") from exc
+            raise map_sdk_error(exc) from exc
         latency_ms = int((time.perf_counter() - started) * 1000)
         stop_reason = getattr(response, "stop_reason", None)
         if stop_reason == "refusal":
@@ -107,9 +131,12 @@ class AnthropicProvider(JSONProvider):
         text = "".join(
             block.text for block in response.content if getattr(block, "type", None) == "text"
         )
+        raw_usage = response.usage
         usage = Usage(
-            int(getattr(response.usage, "input_tokens", 0) or 0),
-            int(getattr(response.usage, "output_tokens", 0) or 0),
+            int(getattr(raw_usage, "input_tokens", 0) or 0),
+            int(getattr(raw_usage, "output_tokens", 0) or 0),
+            int(getattr(raw_usage, "cache_creation_input_tokens", 0) or 0),
+            int(getattr(raw_usage, "cache_read_input_tokens", 0) or 0),
         )
         return RawCompletion(
             text=text, usage=usage, latency_ms=latency_ms, model=str(response.model or self.model)

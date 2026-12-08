@@ -32,7 +32,8 @@ from typing import Literal
 
 from app.core.telemetry import RunRecord, RunRecorder
 from app.grounding.skills_vocab import SkillVocab
-from app.llm.base import LLMError, LLMProvider, Message
+from app.llm.base import LLMError, LLMProvider, Message, Usage
+from app.llm.pricing import telemetry_fields
 from app.schemas.common import PROFILE_SUMMARY_ID
 from app.schemas.jd import JDAnalysis
 from app.schemas.profile import Bullet, MasterProfile
@@ -351,7 +352,7 @@ def _report(resume: TailoredResume, dropped: list[DroppedItem], **extra: object)
 
 def _call_llm(
     provider: LLMProvider, profile: MasterProfile, selection: Selection, analysis: JDAnalysis
-) -> tuple[LLMTailorOutput, int, int, str]:
+) -> tuple[LLMTailorOutput, Usage, str]:
     boundary = new_boundary()
     message = build_user_message(profile, selection, analysis, boundary)
     while message.count(boundary) != 4:  # keep the delimiter unguessable from the data
@@ -364,7 +365,7 @@ def _call_llm(
         max_tokens=TAILOR_MAX_TOKENS,
         temperature=0,
     )
-    return result.parsed, result.usage.input_tokens, result.usage.output_tokens, result.model
+    return result.parsed, result.usage, result.model
 
 
 def _unselected(profile: MasterProfile, selection: Selection) -> list[DroppedItem]:
@@ -419,13 +420,14 @@ def tailor_resume(
 
     status: Literal["ok", "fallback"] = "ok"
     error: str | None = None
-    in_tokens = out_tokens = 0
+    usage: Usage | None = None
     model = provider.model
     dropped: list[DroppedItem] = []
     summary_flags: list[str] = []
     try:
-        output, in_tokens, out_tokens, model = _call_llm(provider, profile, selection, analysis)
+        output, usage, model = _call_llm(provider, profile, selection, analysis)
     except LLMError as exc:
+        usage = exc.usage  # tokens spent on attempts that never validated
         status, error = "fallback", type(exc).__name__
         draft = build_resume(
             profile, selection, profile_version_id=profile_version_id, job_id=job_id
@@ -484,8 +486,7 @@ def tailor_resume(
             provider=provider.name,
             model=model,
             latency_ms=int((time.perf_counter() - started) * 1000),
-            input_tokens=in_tokens,
-            output_tokens=out_tokens,
+            **telemetry_fields(model, usage),  # type: ignore[arg-type]
             status=run_status,  # type: ignore[arg-type]
             error=run_error,
             job_id=job_id,

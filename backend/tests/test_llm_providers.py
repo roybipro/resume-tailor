@@ -9,7 +9,14 @@ from pydantic import BaseModel
 
 from app.core.config import Settings
 from app.llm.anthropic_provider import THINKING_HEADROOM_TOKENS, AnthropicProvider
-from app.llm.base import LLMOutputError, LLMUnavailableError, Message
+from app.llm.base import (
+    LLMAuthError,
+    LLMOutputError,
+    LLMRateLimitedError,
+    LLMTimeoutError,
+    LLMUnavailableError,
+    Message,
+)
 from app.llm.fake import FakeProvider
 from app.llm.ollama_provider import OllamaProvider
 from app.llm.registry import get_provider
@@ -237,3 +244,148 @@ def test_anthropic_client_failure_message_names_both_vars(
     monkeypatch.setitem(sys.modules, "anthropic", SimpleNamespace(Anthropic=boom))
     with pytest.raises(LLMUnavailableError, match="RT_ANTHROPIC_API_KEY.*ANTHROPIC_API_KEY"):
         AnthropicProvider("claude-test")
+
+
+# --- error taxonomy -------------------------------------------------------------------------
+
+
+def _sdk_error(name: str, headers: dict[str, str] | None = None) -> Exception:
+    exc = type(name, (Exception,), {})("secret-key-in-message")
+    exc.response = SimpleNamespace(headers=headers or {})  # type: ignore[attr-defined]
+    return exc
+
+
+def _anthropic_raising(exc: Exception) -> AnthropicProvider:
+    class Boom:
+        def create(self, **_: Any) -> Any:
+            raise exc
+
+    return AnthropicProvider("m", client=SimpleNamespace(messages=Boom()))
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("RateLimitError", LLMRateLimitedError),
+        ("APITimeoutError", LLMTimeoutError),
+        ("AuthenticationError", LLMAuthError),
+        ("PermissionDeniedError", LLMAuthError),
+        ("InternalServerError", LLMUnavailableError),
+    ],
+)
+def test_anthropic_maps_sdk_errors(name: str, expected: type[Exception]) -> None:
+    with pytest.raises(LLMUnavailableError) as info:
+        _ask(_anthropic_raising(_sdk_error(name)))
+    assert type(info.value) is expected
+    assert "secret" not in str(info.value)
+
+
+def test_anthropic_rate_limit_carries_retry_after() -> None:
+    with pytest.raises(LLMRateLimitedError) as info:
+        _ask(_anthropic_raising(_sdk_error("RateLimitError", {"retry-after": "7"})))
+    assert info.value.retry_after == 7.0
+    with pytest.raises(LLMRateLimitedError) as info:
+        _ask(_anthropic_raising(_sdk_error("RateLimitError", {"retry-after": "soon"})))
+    assert info.value.retry_after is None
+
+
+def test_anthropic_reads_cache_usage_and_defaults_to_zero() -> None:
+    class Msgs(_StubMessages):
+        def create(self, **kwargs: Any) -> Any:
+            response = super().create(**kwargs)
+            response.usage = SimpleNamespace(
+                input_tokens=3,
+                output_tokens=4,
+                cache_creation_input_tokens=100,
+                cache_read_input_tokens=None,
+            )
+            return response
+
+    usage = _ask(_anthropic(Msgs())).usage
+    assert (usage.cache_creation_input_tokens, usage.cache_read_input_tokens) == (100, 0)
+    plain = _ask(_anthropic(_StubMessages())).usage
+    assert plain.cache_creation_input_tokens == plain.cache_read_input_tokens == 0
+
+
+def test_anthropic_client_gets_explicit_max_retries(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = _fake_sdk(monkeypatch)
+    AnthropicProvider("m")
+    assert calls[0]["max_retries"] == 2
+
+
+def _ollama(handler: Any, sleeps: list[float]) -> OllamaProvider:
+    return OllamaProvider(
+        "http://x",
+        "m",
+        client=httpx.Client(transport=httpx.MockTransport(handler)),
+        sleep=sleeps.append,
+    )
+
+
+def _ok() -> httpx.Response:
+    return httpx.Response(
+        200, json={"message": {"content": '{"answer": "1"}'}, "prompt_eval_count": 2}
+    )
+
+
+def test_ollama_retries_5xx_with_backoff_then_succeeds() -> None:
+    seen: list[int] = []
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        seen.append(1)
+        return httpx.Response(503) if len(seen) < 3 else _ok()
+
+    sleeps: list[float] = []
+    assert _ask(_ollama(handler, sleeps)).parsed.answer == "1"  # type: ignore[arg-type]
+    assert len(seen) == 3 and sleeps == [0.5, 1.0]
+
+
+def test_ollama_timeout_exhausts_retries_as_timeout_error() -> None:
+    n = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal n
+        n += 1
+        raise httpx.ReadTimeout("slow", request=request)
+
+    sleeps: list[float] = []
+    with pytest.raises(LLMTimeoutError):
+        _ask(_ollama(handler, sleeps))  # type: ignore[arg-type]
+    assert n == 3 and sleeps == [0.5, 1.0]
+
+
+def test_ollama_connection_error_retried_then_unavailable() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("refused", request=request)
+
+    sleeps: list[float] = []
+    with pytest.raises(LLMUnavailableError) as info:
+        _ask(_ollama(handler, sleeps))  # type: ignore[arg-type]
+    assert type(info.value) is LLMUnavailableError and len(sleeps) == 2
+
+
+def test_ollama_429_not_retried_and_carries_retry_after() -> None:
+    n = 0
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        nonlocal n
+        n += 1
+        return httpx.Response(429, headers={"retry-after": "3"})
+
+    sleeps: list[float] = []
+    with pytest.raises(LLMRateLimitedError) as info:
+        _ask(_ollama(handler, sleeps))  # type: ignore[arg-type]
+    assert n == 1 and not sleeps and info.value.retry_after == 3.0
+
+
+def test_ollama_4xx_not_retried() -> None:
+    n = 0
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        nonlocal n
+        n += 1
+        return httpx.Response(400)
+
+    with pytest.raises(LLMUnavailableError):
+        _ask(_ollama(handler, []))  # type: ignore[arg-type]
+    assert n == 1

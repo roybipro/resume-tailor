@@ -355,6 +355,13 @@ def provider_line(result: acc.SuiteResult) -> str:
     return f"- Provider: {result.provider}, model `{result.model}` (live; costs API calls)"
 
 
+COST_TARGET_USD = 0.05  # docs/PRD.md: under US$0.05 of LLM spend per tailored resume
+
+
+def _usd(value: float | None) -> str:
+    return "n/a" if value is None else f"${value:.4f}"
+
+
 def _llm_usage(result: acc.SuiteResult) -> list[str]:
     """Calls, schema retries, errors and tokens of a live run (empty for the fake provider)."""
     total = result.llm_total
@@ -362,9 +369,17 @@ def _llm_usage(result: acc.SuiteResult) -> list[str]:
         return []
     lines = ["", "## LLM usage (live run)", ""]
     lines += _table(
-        ["JD", "Calls", "Failed", "Schema retries", "Input tokens", "Output tokens"],
+        ["JD", "Calls", "Failed", "Schema retries", "Input tokens", "Output tokens", "Est. USD"],
         [
-            [jd, u["calls"], u["failed"], u["retried"], u["input_tokens"], u["output_tokens"]]
+            [
+                jd,
+                u["calls"],
+                u["failed"],
+                u["retried"],
+                u["input_tokens"],
+                u["output_tokens"],
+                _usd(u["est_cost_usd"]),
+            ]
             for jd, u in result.llm_per_jd.items()
         ]
         + [
@@ -375,10 +390,24 @@ def _llm_usage(result: acc.SuiteResult) -> list[str]:
                 total["retried"],
                 total["input_tokens"],
                 total["output_tokens"],
+                _usd(total["est_cost_usd"]),
             ]
         ],
     )
     lines += ["", "Per-JD rows cover JD analysis and main-profile tailoring only."]
+    costs = [u["est_cost_usd"] for u in result.llm_per_jd.values()]
+    if costs and all(c is not None for c in costs):
+        worst = max(costs)
+        verdict = "within" if worst < COST_TARGET_USD else "OVER"
+        lines += [
+            "",
+            f"Estimated cost per resume (JD analysis + tailoring): worst {_usd(worst)}, "
+            f"mean {_usd(sum(costs) / len(costs))}: {verdict} the PRD target of "
+            f"< ${COST_TARGET_USD:.2f}. Prices are placeholders pending verification "
+            "(`app/llm/pricing.py`).",
+        ]
+    elif costs:
+        lines += ["", "Estimated cost unavailable: the model has no listed price."]
     if total["errors"]:
         lines += ["", "LLM errors:", ""] + [f"- {e}" for e in total["errors"][:20]]
     return lines

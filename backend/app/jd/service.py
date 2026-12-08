@@ -17,6 +17,7 @@ from app.jd.prompts import (
 )
 from app.jd.sanitize import hash_jd, sanitize_jd
 from app.llm.base import LLMError, LLMOutputError, LLMProvider, Message
+from app.llm.pricing import telemetry_fields
 from app.schemas.jd import (
     MAX_KEYWORDS,
     MAX_REQUIREMENTS,
@@ -179,17 +180,26 @@ def analyze_jd_result(
             temperature=0,
         )
     except LLMError as exc:
-        record("error", started, error=type(exc).__name__)
+        record(
+            "error",
+            started,
+            error=type(exc).__name__,
+            **telemetry_fields(provider.model, exc.usage),
+        )
         raise
     analysis = ground_analysis(result.parsed, jd.text, title=title, company=company)
     if not (analysis.must_haves or analysis.nice_to_haves or analysis.responsibilities):
-        record("error", started, error=EmptyAnalysisError.__name__)
+        record(
+            "error",
+            started,
+            error=EmptyAnalysisError.__name__,
+            **telemetry_fields(result.model or provider.model, result.usage),
+        )
         raise EmptyAnalysisError("the analysis contained no requirements or responsibilities")
     cache.set(key, analysis)
     record(
         "ok",
         started,
-        input_tokens=result.usage.input_tokens,
-        output_tokens=result.usage.output_tokens,
+        **telemetry_fields(result.model or provider.model, result.usage),
     )
     return JDAnalysisResult(jd_hash, analysis)

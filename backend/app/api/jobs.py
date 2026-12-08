@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from app.api.errors import LLM_UNAVAILABLE_DETAIL, llm_http_error  # noqa: F401
 from app.core.config import get_settings
 from app.core.telemetry import InMemoryRunRecorder, RunRecorder
 from app.db.models import LOCAL_USER_ID, JdDraft, Job
@@ -28,7 +29,6 @@ from app.services.telemetry import DbRunRecorder
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
 MAX_REQUEST_JD_CHARS = 200_000
-LLM_UNAVAILABLE_DETAIL = "The language model is currently unavailable."
 
 
 class AnalyzeRequest(BaseModel):
@@ -89,7 +89,7 @@ def provider_dep() -> LLMProvider:
     try:
         return get_provider(get_settings())
     except LLMUnavailableError as exc:
-        raise HTTPException(status_code=503, detail=LLM_UNAVAILABLE_DETAIL) from exc
+        raise llm_http_error(exc) from exc
 
 
 class TokenBucketLimiter:
@@ -162,7 +162,7 @@ def analyze(
         if isinstance(exc, JDTooShortError):
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         if isinstance(exc, LLMUnavailableError):
-            raise HTTPException(status_code=503, detail=LLM_UNAVAILABLE_DETAIL) from exc
+            raise llm_http_error(exc) from exc
         if isinstance(exc, LLMOutputError):
             raise HTTPException(
                 status_code=502, detail="The model did not return a usable analysis. Try again."

@@ -83,3 +83,25 @@ def test_failed_run_is_recorded_without_job(client: TestClient, db_session: Sess
     run = db_session.scalars(select(LlmRun)).one()
     assert run.status == "error" and run.job_id is None
     assert db_session.scalar(select(func.count()).select_from(Job)) == 0
+
+
+def test_llm_run_cost_columns_roundtrip(db_session: Session) -> None:
+    from decimal import Decimal
+
+    from app.core.telemetry import RunRecord
+    from app.services.telemetry import DbRunRecorder
+
+    DbRunRecorder(db_session).record(
+        RunRecord(
+            kind="t",
+            prompt_version="v",
+            provider="anthropic",
+            model="claude-haiku-5-5",
+            cache_write_tokens=5,
+            cache_read_tokens=7,
+            est_cost_usd=Decimal("0.001234"),
+        )
+    )
+    row = db_session.scalars(select(LlmRun).where(LlmRun.kind == "t")).one()
+    assert (row.cache_write_tokens, row.cache_read_tokens) == (5, 7)
+    assert row.est_cost_usd == Decimal("0.001234")

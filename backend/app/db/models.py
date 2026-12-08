@@ -6,6 +6,7 @@
 
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
@@ -14,6 +15,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Integer,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -157,6 +159,10 @@ class LlmRun(Base):
     latency_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     input_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     output_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    cache_write_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    cache_read_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    est_cost_usd: Mapped[Decimal | None] = mapped_column(Numeric(12, 6), nullable=True)
+    """Estimated USD cost (``app.llm.pricing``); NULL for unpriced models and pre-0008 rows."""
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="ok")
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     verifier_result: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)

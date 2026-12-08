@@ -31,8 +31,9 @@ from app.api import jobs
 from app.core.config import Settings
 from app.grounding.facts import extract_skills, unsupported_numbers
 from app.grounding.skills_vocab import SkillVocab
-from app.llm.base import LLMError, LLMProvider, LLMResult, Message
+from app.llm.base import LLMError, LLMProvider, LLMResult, Message, Usage
 from app.llm.fake import FakeProvider
+from app.llm.pricing import estimate_cost_usd
 from app.llm.registry import get_provider
 from app.render.ats import ats_check
 from app.render.typst import count_pages, typst_available
@@ -145,13 +146,15 @@ class LLMCall:
     attempts: int  # model replies needed; > 1 means schema retries; 0 if the call failed
     input_tokens: int = 0
     output_tokens: int = 0
+    cache_write_tokens: int = 0
+    cache_read_tokens: int = 0
     error: str | None = None  # "<ExceptionType>: <message>" for a failed call
 
 
 class MeteredProvider:
     """Wraps a real provider and records every ``complete_json`` call.
 
-    A call that finally fails does not expose its token usage, so it is counted but not summed."""
+    A call that finally fails reports the usage its attempts spent via ``LLMError.usage``."""
 
     def __init__(self, inner: LLMProvider) -> None:
         self.inner = inner
@@ -178,11 +181,29 @@ class MeteredProvider:
             )
         except LLMError as exc:
             error = describe_failure(exc)
-            self.calls.append(LLMCall(schema.__name__, attempts=0, error=error))
+            spent = exc.usage or Usage()
+            self.calls.append(
+                LLMCall(
+                    schema.__name__,
+                    attempts=0,
+                    input_tokens=spent.input_tokens,
+                    output_tokens=spent.output_tokens,
+                    cache_write_tokens=spent.cache_creation_input_tokens,
+                    cache_read_tokens=spent.cache_read_input_tokens,
+                    error=error,
+                )
+            )
             raise
         usage = result.usage
         self.calls.append(
-            LLMCall(schema.__name__, result.attempts, usage.input_tokens, usage.output_tokens)
+            LLMCall(
+                schema.__name__,
+                result.attempts,
+                usage.input_tokens,
+                usage.output_tokens,
+                usage.cache_creation_input_tokens,
+                usage.cache_read_input_tokens,
+            )
         )
         self.model = result.model or self.model
         return result
@@ -198,9 +219,20 @@ class LiveProviderFactory:
         return self.meter
 
 
-def llm_usage(calls: list[LLMCall]) -> dict[str, Any]:
-    """Totals over ``calls``: calls, failures, schema retries, tokens, error texts."""
+def llm_usage(calls: list[LLMCall], model: str = "") -> dict[str, Any]:
+    """Totals over ``calls``: calls, failures, schema retries, tokens, estimated cost (``None``
+    when ``model`` has no listed price), error texts."""
+    total = Usage(
+        sum(c.input_tokens for c in calls),
+        sum(c.output_tokens for c in calls),
+        sum(c.cache_write_tokens for c in calls),
+        sum(c.cache_read_tokens for c in calls),
+    )
+    cost = estimate_cost_usd(model, total)
     return {
+        "est_cost_usd": float(cost) if cost is not None else None,
+        "cache_write_tokens": total.cache_creation_input_tokens,
+        "cache_read_tokens": total.cache_read_input_tokens,
         "calls": len(calls),
         "failed": sum(c.error is not None for c in calls),
         "retried": sum(c.attempts > 1 for c in calls),
@@ -1045,6 +1077,8 @@ def run_suite(client: TestClient) -> SuiteResult:
         overflow=overflow,
         provider=meter.name if meter else "fake",
         model=meter.model if meter else FakeProvider().model,
-        llm_per_jd={jd: llm_usage(calls) for jd, calls in llm_per_jd.items()},
-        llm_total=llm_usage(meter.calls) if meter else None,
+        llm_per_jd={
+            jd: llm_usage(calls, meter.model if meter else "") for jd, calls in llm_per_jd.items()
+        },
+        llm_total=llm_usage(meter.calls, meter.model) if meter else None,
     )
