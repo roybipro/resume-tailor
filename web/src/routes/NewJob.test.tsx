@@ -111,7 +111,8 @@ describe("NewJob", () => {
     ).toBeInTheDocument();
     const tailorBody = JSON.parse(String(calls.find((c) => c.url === "/tailor")?.body)) as unknown;
     expect(tailorBody).toEqual({ profile_id: "p1", job_id: "j1", max_pages: 2 });
-    await userEvent.click(screen.getByRole("button", { name: "Continue to export" }));
+    // The button renders once the diff has loaded, after the heading.
+    await userEvent.click(await screen.findByRole("button", { name: "Continue to export" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Tailored resume" })).toBeInTheDocument();
   });
 
