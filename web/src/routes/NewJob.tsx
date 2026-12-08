@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, analyzeJob, getDraft, listProfiles, tailor } from "../api/client";
 import type { AnalyzeResponse, ProfileSummary, Requirement } from "../api/types";
 import { ErrorAlert, wordCount } from "../components/common";
+import { useRemoteConsent } from "../components/RemoteConsent";
 import { useLoad } from "../components/useLoad";
 
 export const MIN_WORDS = 50;
@@ -42,6 +43,7 @@ function TailorPanel({ analysis }: { analysis: AnalyzeResponse }) {
   const [running, setRunning] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const consent = useRemoteConsent();
 
   useEffect(() => {
     if (!running) return;
@@ -59,6 +61,7 @@ function TailorPanel({ analysis }: { analysis: AnalyzeResponse }) {
     setElapsed(0);
     setRunning(true);
     try {
+      if (!(await consent.ensure())) return;
       const result = await tailor({
         profile_id: selected,
         job_id: analysis.job_id,
@@ -67,6 +70,7 @@ function TailorPanel({ analysis }: { analysis: AnalyzeResponse }) {
       navigate(`/tailored/${result.tailored_id}/review`, { state: { report: result.report } });
     } catch (err) {
       setError(errorText(err));
+    } finally {
       setRunning(false);
     }
   }
@@ -134,6 +138,7 @@ function TailorPanel({ analysis }: { analysis: AnalyzeResponse }) {
         {running ? `Tailoring your resume… ${elapsed} s elapsed. This usually takes under a minute.` : ""}
       </div>
       {error && <ErrorAlert>{error}</ErrorAlert>}
+      {consent.dialog}
     </form>
   );
 }
@@ -174,6 +179,7 @@ export default function NewJob() {
   const words = wordCount(text);
   const jdRef = useRef<HTMLTextAreaElement>(null);
   const [jdError, setJdError] = useState(false);
+  const consent = useRemoteConsent();
 
   useEffect(() => {
     if (!draftId) return;
@@ -218,6 +224,7 @@ export default function NewJob() {
     setJdError(false);
     setBusy(true);
     try {
+      if (!(await consent.ensure())) return;
       setAnalysis(await analyzeJob({ jd_text: text, title, company, url }));
     } catch (err) {
       setError(errorText(err));
@@ -280,6 +287,7 @@ export default function NewJob() {
         {busy ? "Analyzing the job description…" : a ? "Analysis complete." : ""}
       </div>
       {error && <ErrorAlert id={jdError ? "jd-error" : undefined}>{error}</ErrorAlert>}
+      {consent.dialog}
 
       {analysis && a && (
         <section aria-labelledby="analysis-heading">

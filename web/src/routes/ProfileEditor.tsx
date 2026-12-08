@@ -6,6 +6,7 @@ import {
   createProfile,
   deleteProfile,
   getProfile,
+  getVersion,
   listVersions,
   replaceProfile,
 } from "../api/client";
@@ -559,6 +560,54 @@ function Editor({
     };
   }, [profileId]);
 
+  const [viewing, setViewing] = useState<{ n: number; data: MasterProfile } | null>(null);
+
+  async function onView(n: number) {
+    if (!profileId) return;
+    if (viewing?.n === n) {
+      setViewing(null);
+      return;
+    }
+    setError(null);
+    try {
+      const v = await getVersion(profileId, n);
+      setViewing({ n, data: v.data });
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? `Could not load version ${n}: ${err.message}`
+          : `Could not load version ${n}.`,
+      );
+    }
+  }
+
+  async function onRestore(n: number) {
+    if (!profileId) return;
+    setSaving(true);
+    setError(null);
+    setMessage(`Restoring version ${n}…`);
+    try {
+      const old = await getVersion(profileId, n);
+      const saved = await replaceProfile(profileId, old.data, `Restored from version ${n}`);
+      setVersion(saved.current_version.version_number);
+      setProfile(withUids(normalizeProfile(saved.current_version.data)));
+      setViewing(null);
+      setMessage(
+        `Restored version ${n} as new version ${saved.current_version.version_number}.`,
+      );
+      setVersions(await listVersions(profileId));
+    } catch (err) {
+      setMessage("");
+      setError(
+        err instanceof ApiError
+          ? `Could not restore version ${n}: ${err.message}`
+          : `Could not restore version ${n}.`,
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
   const setSection = (key: SectionKey, entries: Entry[]) =>
     setProfile((p) => ({ ...p, [key]: entries }) as NormProfile);
 
@@ -784,7 +833,30 @@ function Editor({
                     <span className="muted">
                       {formatDate(v.created_at)}
                       {v.note ? ` · ${v.note}` : ""}
-                    </span>
+                    </span>{" "}
+                    <button
+                      type="button"
+                      className="secondary"
+                      aria-expanded={viewing?.n === v.version_number}
+                      aria-label={`${viewing?.n === v.version_number ? "Hide" : "View"} version ${v.version_number}`}
+                      onClick={() => void onView(v.version_number)}
+                    >
+                      {viewing?.n === v.version_number ? "Hide" : "View"}
+                    </button>{" "}
+                    {v.version_number !== version && (
+                      <button
+                        type="button"
+                        className="secondary"
+                        disabled={saving}
+                        aria-label={`Restore this version (version ${v.version_number})`}
+                        onClick={() => void onRestore(v.version_number)}
+                      >
+                        Restore this version
+                      </button>
+                    )}
+                    {viewing?.n === v.version_number && (
+                      <VersionPreview data={viewing.data} number={v.version_number} />
+                    )}
                   </li>
                 ))}
             </ul>
@@ -798,6 +870,55 @@ function Editor({
       )}
       {profileId && <DeleteProfile profileId={profileId} />}
     </div>
+  );
+}
+
+function VersionPreview({ data, number }: { data: MasterProfile; number: number }) {
+  const headingId = useId();
+  const groups: { title: string; lines: string[] }[] = [
+    {
+      title: "Experience",
+      lines: (data.experience ?? []).flatMap((e) => [
+        `${e.title} at ${e.company}`,
+        ...(e.bullets ?? []).map((b) => `• ${b.text}`),
+      ]),
+    },
+    {
+      title: "Projects",
+      lines: (data.projects ?? []).flatMap((p) => [
+        p.name,
+        ...(p.bullets ?? []).map((b) => `• ${b.text}`),
+      ]),
+    },
+    {
+      title: "Skills",
+      lines: (data.skills ?? []).map((s) => `${s.category}: ${(s.items ?? []).join(", ")}`),
+    },
+    {
+      title: "Education",
+      lines: (data.education ?? []).map((e) => `${e.degree ?? ""} ${e.institution}`.trim()),
+    },
+  ];
+  return (
+    <section aria-labelledby={headingId} className="version-preview card">
+      <h3 id={headingId}>Version {number} (read-only)</h3>
+      <p>
+        <strong>{data.basics?.name}</strong>
+      </p>
+      {data.summary && <p>{data.summary}</p>}
+      {groups
+        .filter((g) => g.lines.length > 0)
+        .map((g) => (
+          <div key={g.title}>
+            <h4>{g.title}</h4>
+            <ul className="plain-list">
+              {g.lines.map((line, i) => (
+                <li key={i}>{line}</li>
+              ))}
+            </ul>
+          </div>
+        ))}
+    </section>
   );
 }
 
@@ -892,7 +1013,7 @@ function LoadingProfile() {
 }
 
 function ExistingProfile({ id }: { id: string }) {
-  const { data, error, loading } = useLoad(() => getProfile(id));
+  const { data, error, loading } = useLoad((signal) => getProfile(id, signal));
   if (loading) return <LoadingProfile />;
   if (error || !data) {
     return (

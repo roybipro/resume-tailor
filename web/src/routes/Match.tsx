@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { ApiError, getJobMatch, listProfiles, tailor } from "../api/client";
 import type { Gap, MatchReport, ProfileSummary, RequirementCoverage } from "../api/types";
 import { ErrorAlert } from "../components/common";
+import { useRemoteConsent } from "../components/RemoteConsent";
 import { useLoad } from "../components/useLoad";
 
 const GROUPS = [
@@ -148,6 +149,7 @@ function ContinuePanel({ jobId, profileId }: { jobId: string; profileId: string 
   const [running, setRunning] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const consent = useRemoteConsent();
 
   useEffect(() => {
     if (!running) return;
@@ -160,10 +162,12 @@ function ContinuePanel({ jobId, profileId }: { jobId: string; profileId: string 
     setElapsed(0);
     setRunning(true);
     try {
+      if (!(await consent.ensure())) return;
       const result = await tailor({ profile_id: profileId, job_id: jobId, max_pages: 1 });
       navigate(`/tailored/${result.tailored_id}/review`, { state: { report: result.report } });
     } catch (err) {
       setError(errorText(err));
+    } finally {
       setRunning(false);
     }
   }
@@ -178,6 +182,7 @@ function ContinuePanel({ jobId, profileId }: { jobId: string; profileId: string 
         {running ? `Tailoring your resume… ${elapsed} s elapsed. This usually takes under a minute.` : ""}
       </div>
       {error && <ErrorAlert>{error}</ErrorAlert>}
+      {consent.dialog}
     </section>
   );
 }

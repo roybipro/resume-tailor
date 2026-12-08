@@ -1,32 +1,42 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
-import { ApiError } from "../api/client";
+import { ApiError, isAbortError } from "../api/client";
 
 export interface LoadState<T> {
   data: T | undefined;
   error: string | null;
   loading: boolean;
+  /** Run the load again (e.g. from a Retry button). */
+  reload: () => void;
 }
 
-/** Load once on mount. Remount (via `key`) to reload for a different input. */
-export function useLoad<T>(load: () => Promise<T>): LoadState<T> {
+/**
+ * Load on mount; the request is aborted on unmount. Remount (via `key`) to reload for a
+ * different input, or call `reload()` to retry the same one.
+ */
+export function useLoad<T>(load: (signal: AbortSignal) => Promise<T>): LoadState<T> {
   const [state, setState] = useState<{ data?: T; error?: string }>({});
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    let active = true;
-    load().then(
-      (data) => active && setState({ data }),
-      (err: unknown) =>
-        active &&
-        setState({ error: err instanceof ApiError ? err.message : "Something went wrong." }),
+    const controller = new AbortController();
+    load(controller.signal).then(
+      (data) => !controller.signal.aborted && setState({ data }),
+      (err: unknown) => {
+        if (controller.signal.aborted || isAbortError(err)) return;
+        setState({ error: err instanceof ApiError ? err.message : "Something went wrong." });
+      },
     );
-    return () => {
-      active = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once per mount
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once per mount / retry
+  }, [attempt]);
+  const reload = useCallback(() => {
+    setState({});
+    setAttempt((n) => n + 1);
   }, []);
   return {
     data: state.data,
     error: state.error ?? null,
     loading: state.data === undefined && state.error === undefined,
+    reload,
   };
 }

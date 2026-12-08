@@ -3,7 +3,9 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import {
   ApiError,
+  atsCheck,
   createCoverLetter,
+  isAbortError,
   docxUrl,
   fetchPdf,
   getTailored,
@@ -12,14 +14,17 @@ import {
   pdfUrl,
 } from "../api/client";
 import type {
+  AtsReport,
   Paper,
   ReportOut,
+  TailoredResume,
   TailoredBullet,
   TemplateInfo,
   TemplateName,
 } from "../api/types";
 import LogApplication from "../components/ApplicationForm";
 import { ErrorAlert } from "../components/common";
+import { useRemoteConsent } from "../components/RemoteConsent";
 import { useLoad } from "../components/useLoad";
 
 const STATUS_LABEL: Record<TailoredBullet["status"], string> = {
@@ -64,8 +69,16 @@ function ReportSummary({ report }: { report: ReportOut }) {
   );
 }
 
-function MatchSummary({ id, jobId }: { id: string; jobId: string }) {
-  const { data } = useLoad(() => getTailoredMatch(id));
+function MatchSummary({
+  id,
+  jobId,
+  profileId,
+}: {
+  id: string;
+  jobId: string;
+  profileId?: string;
+}) {
+  const { data } = useLoad((signal) => getTailoredMatch(id, signal));
   if (!data) return null;
   const musts = data.requirements.filter((r) => r.priority === "must");
   const coveredMusts = musts.filter((r) => r.status === "covered").length;
@@ -79,13 +92,17 @@ function MatchSummary({ id, jobId }: { id: string; jobId: string }) {
       </p>
       <p className="muted">This score is for this tailored resume only.</p>
       <p>
-        <Link to={`/jobs/${encodeURIComponent(jobId)}/match`}>
+        <Link
+          to={`/jobs/${encodeURIComponent(jobId)}/match${profileId ? `?profile=${encodeURIComponent(profileId)}` : ""}`}
+        >
           Check your full profile against this job
         </Link>
       </p>
     </section>
   );
 }
+
+const PREVIEW_DEBOUNCE_MS = 300;
 
 const DEFAULT_TEMPLATES: TemplateInfo[] = [
   {
@@ -103,7 +120,99 @@ const DEFAULT_TEMPLATES: TemplateInfo[] = [
   },
 ];
 
-function PdfPanel({ id }: { id: string }) {
+function AtsPanel({
+  resume,
+  paper,
+  template,
+}: {
+  resume: TailoredResume;
+  paper: Paper;
+  template: TemplateName;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [report, setReport] = useState<AtsReport | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function run() {
+    setBusy(true);
+    setError(null);
+    setReport(null);
+    try {
+      setReport(await atsCheck(resume, template, paper));
+    } catch (err: unknown) {
+      setError(
+        err instanceof ApiError ? err.message : "Could not run the ATS check.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const missing = report?.missing ?? [];
+  const outOfOrder = report?.out_of_order ?? [];
+  return (
+    <div className="ats-check">
+      <p>
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => void run()}
+          disabled={busy}
+        >
+          {busy ? "Checking…" : "Check ATS readability"}
+        </button>
+      </p>
+      <div role="status" className="live-status">
+        {busy
+          ? "Checking ATS readability…"
+          : report
+            ? `ATS check ${report.ok ? "passed" : "found problems"}: ${report.checked - missing.length} of ${report.checked} items read back, ${report.page_count} ${report.page_count === 1 ? "page" : "pages"}.`
+            : ""}
+      </div>
+      {error && <ErrorAlert>{error}</ErrorAlert>}
+      {report && (
+        <section aria-labelledby="ats-heading" className="card">
+          <h3 id="ats-heading">
+            ATS readability: {report.ok ? "Pass" : "Needs attention"}
+          </h3>
+          <p>
+            Text extracted from the PDF the way an applicant tracking system
+            would read it: {report.checked - missing.length} of {report.checked}{" "}
+            names, headings, summary and bullets were recovered (
+            {report.page_count} {report.page_count === 1 ? "page" : "pages"}).
+          </p>
+          {missing.length > 0 && (
+            <>
+              <h4>Not found in the PDF text</h4>
+              <ul>
+                {missing.map((m, i) => (
+                  <li key={`m${i}`}>
+                    <span className="muted">{m.kind}:</span> {m.text}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {outOfOrder.length > 0 && (
+            <>
+              <h4>Read in the wrong order</h4>
+              <ul>
+                {outOfOrder.map((m, i) => (
+                  <li key={`o${i}`}>
+                    <span className="muted">{m.kind}:</span> {m.text}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {report.ok && <p>No problems found.</p>}
+        </section>
+      )}
+    </div>
+  );
+}
+
+function PdfPanel({ id, resume }: { id: string; resume: TailoredResume }) {
   const [paper, setPaper] = useState<Paper>("us-letter");
   const [template, setTemplate] = useState<TemplateName>("classic");
   const [templates, setTemplates] = useState<TemplateInfo[]>(DEFAULT_TEMPLATES);
@@ -127,29 +236,35 @@ function PdfPanel({ id }: { id: string }) {
   useEffect(() => {
     let active = true;
     let created: string | null = null;
-    fetchPdf(id, paper, template).then(
-      (blob) => {
-        if (!active) return;
-        if (typeof URL.createObjectURL === "function") {
-          created = URL.createObjectURL(blob);
-          setBlobUrl(created);
-        }
-        setError(null);
-        setLoading(false);
-      },
-      (err: unknown) => {
-        if (!active) return;
-        setBlobUrl(null);
-        setError(
-          err instanceof ApiError
-            ? `Preview unavailable: ${err.message}`
-            : "Preview unavailable.",
-        );
-        setLoading(false);
-      },
-    );
+    const controller = new AbortController();
+    // Debounce so quickly flipping paper/template does not queue several slow renders.
+    const timer = setTimeout(() => {
+      fetchPdf(id, paper, template, controller.signal).then(
+        (blob) => {
+          if (!active) return;
+          if (typeof URL.createObjectURL === "function") {
+            created = URL.createObjectURL(blob);
+            setBlobUrl(created);
+          }
+          setError(null);
+          setLoading(false);
+        },
+        (err: unknown) => {
+          if (!active || isAbortError(err)) return;
+          setBlobUrl(null);
+          setError(
+            err instanceof ApiError
+              ? `Preview unavailable: ${err.message}`
+              : "Preview unavailable.",
+          );
+          setLoading(false);
+        },
+      );
+    }, PREVIEW_DEBOUNCE_MS);
     return () => {
       active = false;
+      clearTimeout(timer);
+      controller.abort();
       if (created) URL.revokeObjectURL(created);
     };
   }, [id, paper, template]);
@@ -224,6 +339,7 @@ function PdfPanel({ id }: { id: string }) {
           Download DOCX
         </a>
       </p>
+      <AtsPanel resume={resume} paper={paper} template={template} />
       {blobUrl && (
         <object
           data={blobUrl}
@@ -246,15 +362,24 @@ function CoverLetterPanel({ id }: { id: string }) {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const consent = useRemoteConsent();
 
   async function generate() {
     setBusy(true);
     setError(null);
     try {
+      if (!(await consent.ensure())) {
+        setBusy(false);
+        return;
+      }
       const created = await createCoverLetter(id);
       navigate(`/cover-letters/${encodeURIComponent(created.cover_letter_id)}`);
     } catch (err: unknown) {
-      setError(err instanceof ApiError ? err.message : "Could not generate the cover letter.");
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Could not generate the cover letter.",
+      );
       setBusy(false);
     }
   }
@@ -263,8 +388,8 @@ function CoverLetterPanel({ id }: { id: string }) {
     <section aria-labelledby="cover-cta-heading" className="card">
       <h2 id="cover-cta-heading">Cover letter</h2>
       <p>
-        Write a matching cover letter. Every sentence restates a bullet of this resume and is
-        checked against it; nothing new is claimed.
+        Write a matching cover letter. Every sentence restates a bullet of this
+        resume and is checked against it; nothing new is claimed.
       </p>
       <p>
         <button type="button" onClick={() => void generate()} disabled={busy}>
@@ -275,6 +400,7 @@ function CoverLetterPanel({ id }: { id: string }) {
         {busy ? "Generating cover letter…" : ""}
       </div>
       {error && <ErrorAlert>{error}</ErrorAlert>}
+      {consent.dialog}
     </section>
   );
 }
@@ -287,7 +413,7 @@ export default function Tailored() {
 function TailoredView({ id }: { id: string }) {
   const location = useLocation();
   const report = (location.state as { report?: ReportOut } | null)?.report;
-  const { data, error, loading } = useLoad(() => getTailored(id));
+  const { data, error, loading } = useLoad((signal) => getTailored(id, signal));
   const resume = data?.resume;
 
   return (
@@ -319,7 +445,15 @@ function TailoredView({ id }: { id: string }) {
       </div>
       {error && <ErrorAlert>{error}</ErrorAlert>}
       {report && <ReportSummary report={report} />}
-      {data && <MatchSummary id={id} jobId={data.job_id} />}
+      {data && (
+        <MatchSummary
+          id={id}
+          jobId={data.job_id}
+          profileId={
+            (data as { profile_id?: string | null }).profile_id ?? undefined
+          }
+        />
+      )}
 
       {resume && (
         <>
@@ -402,7 +536,7 @@ function TailoredView({ id }: { id: string }) {
           </section>
           <LogApplication tailoredId={id} />
           <CoverLetterPanel id={id} />
-          <PdfPanel id={id} />
+          <PdfPanel id={id} resume={resume} />
         </>
       )}
     </div>

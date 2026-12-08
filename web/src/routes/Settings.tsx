@@ -1,8 +1,9 @@
 import { useId, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { ApiError, deleteAllData } from "../api/client";
+import { ApiError, deleteAllData, getLlmInfo } from "../api/client";
 import { ErrorAlert, LiveStatus } from "../components/common";
+import { useLoad } from "../components/useLoad";
 
 export const CONFIRM_WORD = "DELETE";
 
@@ -15,6 +16,7 @@ export default function Settings() {
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState("");
 
+  const llm = useLoad((signal) => getLlmInfo(signal));
   const armed = typed === CONFIRM_WORD;
 
   async function onSubmit(e: FormEvent) {
@@ -54,6 +56,18 @@ export default function Settings() {
           When you tailor a resume or write a cover letter, the relevant text is sent to the
           language-model provider configured on the backend. That is the only data that leaves
           your machine.
+        </p>
+        <p>
+          <strong>AI provider:</strong>{" "}
+          {llm.data
+            ? llm.data.provider === "anthropic"
+              ? `Anthropic (${llm.data.model ?? "default model"}). Your bullet text, summary and job descriptions are sent to Anthropic over the internet when you analyze, tailor or write; contact details are not.`
+              : llm.data.provider === "ollama"
+                ? `Ollama (${llm.data.model ?? "default model"}), running on your own machine. Nothing is sent over the internet.`
+                : "Built-in offline test provider. Nothing is sent over the internet."
+            : llm.error
+              ? "Could not be determined."
+              : "Loading…"}
         </p>
       </section>
 

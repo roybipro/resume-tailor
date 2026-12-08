@@ -71,7 +71,7 @@ describe("Applications list", () => {
     expect(await axe(container)).toHaveNoViolations();
 
     await userEvent.selectOptions(screen.getByLabelText("Filter by status"), "offer");
-    await waitFor(() => expect(calls.some((c) => c.url === "/applications?status=offer")).toBe(true));
+    await waitFor(() => expect(calls.some((c) => c.url === "/applications?limit=200&status=offer")).toBe(true));
   });
 
   it("shows an empty state", async () => {

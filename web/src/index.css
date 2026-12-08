@@ -549,3 +549,7 @@ ins.diff-ins {
   border: 2px solid #b00020;
   border-radius: 8px;
 }
+
+.consent-notice {
+  border: 2px solid currentColor;
+}
