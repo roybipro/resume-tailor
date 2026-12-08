@@ -13,7 +13,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from alembic import command
-from app.api import jobs
+from app.api import deps
 from app.db.models import LOCAL_USER_ID
 from app.db.models import TailoredResume as TailoredResumeRow
 from app.db.session import engine
@@ -29,15 +29,15 @@ INVENTED = "Spearheaded a quantum blockchain rewrite for 900 enterprise customer
 
 @pytest.fixture
 def api(client: TestClient) -> TestClient:
-    client.app.dependency_overrides[jobs.rate_limit_dep] = lambda: None  # type: ignore[attr-defined]
+    client.app.dependency_overrides[deps.rate_limit_dep] = lambda: None  # type: ignore[attr-defined]
     return client
 
 
 @pytest.fixture
 def db_api(db_client: TestClient) -> TestClient:
     overrides = db_client.app.dependency_overrides  # type: ignore[attr-defined]
-    overrides[jobs.provider_dep] = FakeProvider
-    overrides[jobs.rate_limit_dep] = lambda: None
+    overrides[deps.provider_dep] = FakeProvider
+    overrides[deps.rate_limit_dep] = lambda: None
     return db_client
 
 
@@ -123,7 +123,7 @@ def test_verify_endpoint_is_rate_limited(client: TestClient) -> None:
     def deny() -> None:
         raise HTTPException(status_code=429, detail="Too many requests.")
 
-    client.app.dependency_overrides[jobs.rate_limit_dep] = deny  # type: ignore[attr-defined]
+    client.app.dependency_overrides[deps.rate_limit_dep] = deny  # type: ignore[attr-defined]
     response = client.post("/verify", json={"source_texts": ["a"], "candidate": "a"})
     assert response.status_code == 429
 

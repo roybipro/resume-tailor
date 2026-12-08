@@ -5,7 +5,8 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.api import jobs
+from app.api import deps, jobs
+from app.api.errors import ApiError, llm_http_error
 from app.core.telemetry import InMemoryRunRecorder, LoggingRunRecorder
 from app.db.session import get_db
 from app.jd.prompts import JD_PROMPT_VERSION, neutralize_markers
@@ -183,10 +184,10 @@ def test_error_run_is_recorded_without_message() -> None:
 def api(db_session: Session) -> TestClient:
     app = create_app()
     app.dependency_overrides[get_db] = lambda: db_session
-    app.dependency_overrides[jobs.provider_dep] = lambda: FakeProvider()
+    app.dependency_overrides[deps.provider_dep] = lambda: FakeProvider()
     app.dependency_overrides[jobs.cache_dep] = InMemoryJDCache
-    app.dependency_overrides[jobs.recorder_dep] = InMemoryRunRecorder
-    app.dependency_overrides[jobs.rate_limit_dep] = lambda: None
+    app.dependency_overrides[deps.recorder_dep] = InMemoryRunRecorder
+    app.dependency_overrides[deps.rate_limit_dep] = lambda: None
     return TestClient(app, headers={"X-RT-Client": "test"})
 
 
@@ -211,7 +212,7 @@ def test_api_too_short_is_422(api: TestClient) -> None:
 
 @pytest.mark.db
 def test_api_provider_failure_is_502(api: TestClient) -> None:
-    api.app.dependency_overrides[jobs.provider_dep] = lambda: FakeProvider(script=["x"] * 3)  # type: ignore[attr-defined]
+    api.app.dependency_overrides[deps.provider_dep] = lambda: FakeProvider(script=["x"] * 3)  # type: ignore[attr-defined]
     r = api.post("/jobs/analyze", json={"jd_text": _text("data_scientist.txt")})
     assert r.status_code == 502
 
@@ -273,7 +274,7 @@ def test_empty_grounded_analysis_is_not_cached() -> None:
 
 @pytest.mark.db
 def test_api_empty_analysis_is_502(api: TestClient) -> None:
-    api.app.dependency_overrides[jobs.provider_dep] = lambda: FakeProvider(script=["{}"])  # type: ignore[attr-defined]
+    api.app.dependency_overrides[deps.provider_dep] = lambda: FakeProvider(script=["{}"])  # type: ignore[attr-defined]
     r = api.post("/jobs/analyze", json={"jd_text": _text("data_scientist.txt")})
     assert r.status_code == 502
     assert r.json()["detail"] == "The model did not return a usable analysis. Try again."
@@ -291,7 +292,7 @@ def test_cache_is_bounded_lru() -> None:
 
 
 def test_token_bucket_limiter() -> None:
-    lim = jobs.TokenBucketLimiter(2)
+    lim = deps.TokenBucketLimiter(2)
     assert lim.allow("h", 0.0) and lim.allow("h", 0.0)
     assert not lim.allow("h", 0.0)
     assert lim.allow("other", 0.0)
@@ -300,11 +301,9 @@ def test_token_bucket_limiter() -> None:
 
 @pytest.mark.db
 def test_api_rate_limit_is_429(api: TestClient) -> None:
-    limiter = jobs.TokenBucketLimiter(1)
-    api.app.dependency_overrides[jobs.rate_limit_dep] = lambda: (  # type: ignore[attr-defined]
-        None
-        if limiter.allow("t")
-        else (_ for _ in ()).throw(jobs.HTTPException(status_code=429, detail="x"))
+    limiter = deps.TokenBucketLimiter(1)
+    api.app.dependency_overrides[deps.rate_limit_dep] = lambda: (  # type: ignore[attr-defined]
+        None if limiter.allow("t") else (_ for _ in ()).throw(ApiError(429, "x"))
     )
     body = {"jd_text": _text("data_scientist.txt")}
     assert api.post("/jobs/analyze", json=body).status_code == 200
@@ -316,9 +315,9 @@ def test_api_503_detail_is_fixed(api: TestClient) -> None:
     from app.llm.base import LLMUnavailableError
 
     def boom() -> FakeProvider:
-        raise jobs.HTTPException(status_code=503, detail=jobs.LLM_UNAVAILABLE_DETAIL)
+        raise llm_http_error(LLMUnavailableError("down"))
 
-    api.app.dependency_overrides[jobs.provider_dep] = boom  # type: ignore[attr-defined]
+    api.app.dependency_overrides[deps.provider_dep] = boom  # type: ignore[attr-defined]
     r = api.post("/jobs/analyze", json={"jd_text": _text("data_scientist.txt")})
     assert r.status_code == 503 and "key" not in r.json()["detail"].lower()
     assert issubclass(LLMUnavailableError, Exception)
@@ -354,7 +353,7 @@ def test_api_maps_llm_errors(
         def complete_json(self, **_: Any) -> Any:
             raise make()
 
-    api.app.dependency_overrides[jobs.provider_dep] = Failing  # type: ignore[attr-defined]
+    api.app.dependency_overrides[deps.provider_dep] = Failing  # type: ignore[attr-defined]
     r = api.post("/jobs/analyze", json={"jd_text": _text("data_scientist.txt")})
     assert r.status_code == status
     assert r.headers.get("retry-after") == retry_header

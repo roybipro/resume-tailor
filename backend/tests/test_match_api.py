@@ -2,7 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.api import jobs
+from app.api import deps
 from app.db.models import LOCAL_USER_ID, Job
 from app.llm.fake import FakeProvider
 from app.schemas.match import MatchReport
@@ -16,8 +16,8 @@ JD = (FIXTURES / "jds" / "ml_engineer_intern.txt").read_text("utf-8")
 @pytest.fixture
 def client(db_client: TestClient) -> TestClient:
     overrides = db_client.app.dependency_overrides  # type: ignore[attr-defined]
-    overrides[jobs.provider_dep] = FakeProvider
-    overrides[jobs.rate_limit_dep] = lambda: None
+    overrides[deps.provider_dep] = FakeProvider
+    overrides[deps.rate_limit_dep] = lambda: None
     return db_client
 
 

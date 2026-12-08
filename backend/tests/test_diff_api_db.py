@@ -10,7 +10,7 @@ from sqlalchemy import func, inspect, select, text
 from sqlalchemy.orm import Session
 
 from alembic import command
-from app.api import jobs
+from app.api import deps
 from app.db.models import LOCAL_USER_ID, TailoredDecision
 from app.db.models import TailoredResume as TailoredResumeRow
 from app.db.session import engine
@@ -43,8 +43,8 @@ class Stored:
 @pytest.fixture
 def api(db_client: TestClient) -> TestClient:
     overrides = db_client.app.dependency_overrides  # type: ignore[attr-defined]
-    overrides[jobs.provider_dep] = FakeProvider
-    overrides[jobs.rate_limit_dep] = lambda: None
+    overrides[deps.provider_dep] = FakeProvider
+    overrides[deps.rate_limit_dep] = lambda: None
     return db_client
 
 

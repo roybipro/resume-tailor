@@ -165,13 +165,24 @@ def get_current(db: Session, profile_id: str) -> tuple[Profile, ProfileVersion]:
     return row, version
 
 
-def list_profiles(db: Session) -> list[tuple[Profile, int | None]]:
+def count_profiles(db: Session) -> int:
+    return (
+        db.scalar(select(func.count()).select_from(Profile).where(Profile.user_id == LOCAL_USER_ID))
+        or 0
+    )
+
+
+def list_profiles(
+    db: Session, *, limit: int | None = None, offset: int = 0
+) -> list[tuple[Profile, int | None]]:
     """Profiles (newest first) with their current version number."""
     stmt = (
         select(Profile, ProfileVersion.version_number)
         .outerjoin(ProfileVersion, Profile.current_version_id == ProfileVersion.id)
         .where(Profile.user_id == LOCAL_USER_ID)
         .order_by(Profile.created_at.desc(), Profile.id)
+        .offset(offset)
+        .limit(limit)
     )
     return [(p, n) for p, n in db.execute(stmt).all()]
 

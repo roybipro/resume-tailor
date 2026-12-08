@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.models import LOCAL_USER_ID, Application, Job, ProfileVersion, TailoredResume
@@ -72,11 +72,21 @@ def _base_select() -> Any:
     )
 
 
-def list_applications(db: Session, status: str | None = None) -> list[ApplicationView]:
+def count_applications(db: Session, status: str | None = None) -> int:
+    stmt = select(func.count()).select_from(Application).where(Application.user_id == LOCAL_USER_ID)
+    if status is not None:
+        stmt = stmt.where(Application.status == status)
+    return db.scalar(stmt) or 0
+
+
+def list_applications(
+    db: Session, status: str | None = None, *, limit: int | None = None, offset: int = 0
+) -> list[ApplicationView]:
     stmt = _base_select()
     if status is not None:
         stmt = stmt.where(Application.status == status)
-    return _views(db, stmt.order_by(Application.created_at.desc(), Application.id.desc()))
+    stmt = stmt.order_by(Application.created_at.desc(), Application.id.desc())
+    return _views(db, stmt.offset(offset).limit(limit))
 
 
 def get_application(db: Session, application_id: str) -> ApplicationView:

@@ -18,6 +18,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
@@ -116,6 +117,11 @@ class Upload(Base):
 
 class Job(Base):
     __tablename__ = "jobs"
+    __table_args__ = (
+        Index("ix_jobs_user_created", "user_id", "created_at"),
+        # The JD cache lookup: newest job for (user, cache key).
+        Index("ix_jobs_user_cache_key_created", "user_id", "analysis_cache_key", "created_at"),
+    )
 
     id: Mapped[str] = _pk()
     user_id: Mapped[str] = _user_fk()
@@ -176,6 +182,7 @@ class LlmRun(Base):
 
 class TailoredResume(Base):
     __tablename__ = "tailored_resumes"
+    __table_args__ = (Index("ix_tailored_resumes_user_created", "user_id", "created_at"),)
 
     id: Mapped[str] = _pk()
     user_id: Mapped[str] = _user_fk()
@@ -197,6 +204,7 @@ class TailoredResume(Base):
 
 class Application(Base):
     __tablename__ = "applications"
+    __table_args__ = (Index("ix_applications_user_created", "user_id", "created_at"),)
 
     id: Mapped[str] = _pk()
     user_id: Mapped[str] = _user_fk()
@@ -204,7 +212,10 @@ class Application(Base):
         String(36), ForeignKey("jobs.id", ondelete="CASCADE"), nullable=False, index=True
     )
     tailored_resume_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("tailored_resumes.id", ondelete="SET NULL"), nullable=True
+        String(36),
+        ForeignKey("tailored_resumes.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
     )
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="draft")
     applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -219,6 +230,8 @@ class TailoredDecision(Base):
     __tablename__ = "tailored_decisions"
     __table_args__ = (
         CheckConstraint("decision IN ('accept', 'reject')", name="ck_tailored_decisions_value"),
+        # "Latest decision per target": filtered by resume, grouped by target, ordered by id.
+        Index("ix_tailored_decisions_resume_target_id", "tailored_resume_id", "target_id", "id"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)

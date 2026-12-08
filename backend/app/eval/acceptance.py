@@ -27,7 +27,7 @@ from typing import Any, Literal
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
-from app.api import jobs
+from app.api import deps
 from app.core.config import Settings
 from app.grounding.facts import extract_skills, unsupported_numbers
 from app.grounding.skills_vocab import SkillVocab
@@ -250,17 +250,17 @@ def configure(client: TestClient, provider: str = "fake") -> TestClient:
     name = provider
     overrides = client.app.dependency_overrides  # type: ignore[attr-defined]
     if name == "fake":
-        overrides[jobs.provider_dep] = FakeProvider
+        overrides[deps.provider_dep] = FakeProvider
     else:
         meter = MeteredProvider(get_provider(Settings(llm_provider=name)))
-        overrides[jobs.provider_dep] = LiveProviderFactory(meter)
-    overrides[jobs.rate_limit_dep] = lambda: None
+        overrides[deps.provider_dep] = LiveProviderFactory(meter)
+    overrides[deps.rate_limit_dep] = lambda: None
     return client
 
 
 def provider_meter(client: TestClient) -> MeteredProvider | None:
     """The metered live provider of a configured client; ``None`` for the fake provider."""
-    factory = client.app.dependency_overrides.get(jobs.provider_dep)  # type: ignore[attr-defined]
+    factory = client.app.dependency_overrides.get(deps.provider_dep)  # type: ignore[attr-defined]
     return factory.meter if isinstance(factory, LiveProviderFactory) else None
 
 

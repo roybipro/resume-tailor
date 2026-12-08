@@ -10,7 +10,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from alembic import command
-from app.api import jobs
+from app.api import deps
 from app.cover.engine import check_letter
 from app.cover.schemas import CoverLetter
 from app.db.models import CoverLetter as CoverLetterRow
@@ -38,8 +38,8 @@ class Tailored:
 @pytest.fixture
 def api(db_client: TestClient) -> TestClient:
     overrides = db_client.app.dependency_overrides  # type: ignore[attr-defined]
-    overrides[jobs.provider_dep] = FakeProvider
-    overrides[jobs.rate_limit_dep] = lambda: None
+    overrides[deps.provider_dep] = FakeProvider
+    overrides[deps.rate_limit_dep] = lambda: None
     return db_client
 
 

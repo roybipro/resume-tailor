@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     require_fernet_key: bool = False
     storage_dir: str = "./storage"
     max_upload_mb: int = 5
+    # Stored upload files with no database row (parsed but never committed) older than this are
+    # deleted at startup / by scripts/sweep_uploads.py.
+    upload_orphan_ttl_hours: float = 24
     jd_rate_limit_per_minute: int = 30
     render_max_concurrency: int = 2
     # Extra font directories for Typst (os.pathsep separated), added to the system fonts.

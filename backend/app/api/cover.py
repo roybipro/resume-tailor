@@ -4,11 +4,12 @@ import logging
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.api.jobs import provider_dep, rate_limit_dep, recorder_dep
+from app.api.deps import Db, provider_dep, rate_limit_dep, recorder_dep
+from app.api.errors import ApiError
 from app.api.render import PaperQuery
 from app.api.tailor import verifier_dep
 from app.core.telemetry import InMemoryRunRecorder, RunRecorder
@@ -16,16 +17,15 @@ from app.cover.engine import CoverInvariantError
 from app.cover.render import render_cover_pdf
 from app.cover.schemas import CoverLetter, CoverReport
 from app.db.models import CoverLetter as CoverLetterRow
-from app.db.session import get_db
 from app.llm.base import LLMProvider
 from app.render.typst import RenderBusyError, RenderError, typst_available
 from app.services import cover_letters as service
 from app.services.tailoring import JobNotAnalyzedError, JobNotFoundError, TailoredNotFoundError
+from app.services.telemetry import flush_runs
 from app.verify.verifier import Verifier
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["cover"])
-Db = Annotated[Session, Depends(get_db)]
 
 _NOT_FOUND = "Cover letter not found."
 
@@ -61,17 +61,7 @@ def _get(db: Session, cover_id: str) -> CoverLetterRow:
     try:
         return service.get_cover_letter(db, cover_id)
     except service.CoverLetterNotFoundError as exc:
-        raise HTTPException(status_code=404, detail=_NOT_FOUND) from exc
-
-
-def _flush_runs(buffer: InMemoryRunRecorder, recorder: RunRecorder, db: Session) -> None:
-    """Write buffered runs. Telemetry is best effort: a failure is logged, never raised."""
-    try:
-        for run in buffer.records:
-            recorder.record(run)
-    except Exception:
-        logger.exception("failed to record cover-letter telemetry")
-        db.rollback()
+        raise ApiError(404, _NOT_FOUND, code="cover_letter_not_found") from exc
 
 
 def _filename(row: CoverLetterRow, ext: str) -> str:
@@ -90,32 +80,41 @@ def create_cover_letter(
     verifier: Annotated[Verifier, Depends(verifier_dep)],
     db: Db,
 ) -> CoverLetterResponse:
+    # Short transactions: read the inputs, end the read transaction, run the LLM work without a
+    # connection held, then write the letter (and telemetry) afterwards.
     buffer = InMemoryRunRecorder()
     try:
-        outcome = service.create_cover_letter(
-            db, tailored_id, provider=provider, recorder=buffer, verifier=verifier
-        )
+        inputs = service.load_cover_inputs(db, tailored_id)
     except TailoredNotFoundError as exc:
-        raise HTTPException(status_code=404, detail="Tailored resume not found.") from exc
+        raise ApiError(404, "Tailored resume not found.", code="tailored_not_found") from exc
     except JobNotFoundError as exc:
-        raise HTTPException(status_code=404, detail="Job not found.") from exc
+        raise ApiError(404, "Job not found.", code="job_not_found") from exc
     except JobNotAnalyzedError as exc:
-        raise HTTPException(
-            status_code=409, detail="The job has no analysis yet. Analyze the job first."
+        raise ApiError(
+            409, "The job has no analysis yet. Analyze the job first.", code="job_not_analyzed"
         ) from exc
+    db.commit()  # ends the read-only transaction; the inputs are plain data now
+    try:
+        result = service.run_cover_letter(
+            inputs, provider=provider, recorder=buffer, verifier=verifier
+        )
     except CoverInvariantError as exc:
-        db.rollback()
-        _flush_runs(buffer, recorder, db)
-        raise HTTPException(
-            status_code=500, detail="The cover letter failed an internal grounding check."
+        logger.error("cover letter failed its grounding invariant: %s", exc)
+        flush_runs(buffer.records, recorder, db)
+        raise ApiError(
+            500,
+            "The cover letter failed an internal grounding check.",
+            code="grounding_check_failed",
         ) from exc
+    except Exception:
+        flush_runs(buffer.records, recorder, db)  # keep the telemetry, then propagate
+        raise
+    row = service.store_cover_letter(db, inputs.tailored_id, result)
     db.commit()
     response = CoverLetterResponse(
-        cover_letter_id=outcome.row.id,
-        letter=outcome.result.letter,
-        report=outcome.result.report,
+        cover_letter_id=row.id, letter=result.letter, report=result.report
     )
-    _flush_runs(buffer, recorder, db)
+    flush_runs(buffer.records, recorder, db)
     return response
 
 
@@ -142,13 +141,19 @@ def get_cover_letter(cover_id: str, db: Db) -> CoverLetterOut:
 def export_cover_letter_pdf(cover_id: str, db: Db, paper: PaperQuery = "us-letter") -> Response:
     row = _get(db, cover_id)
     if not typst_available():
-        raise HTTPException(503, "PDF rendering is unavailable: the typst CLI is not installed.")
+        raise ApiError(
+            503,
+            "PDF rendering is unavailable: the typst CLI is not installed.",
+            code="render_unavailable",
+        )
     try:
         pdf = render_cover_pdf(service.stored_letter(row), paper=paper)
     except RenderBusyError as exc:
-        raise HTTPException(503, str(exc)) from exc
+        raise ApiError(503, str(exc), code="render_busy") from exc
     except RenderError as exc:
-        raise HTTPException(422, f"Could not render the cover letter: {exc}") from exc
+        raise ApiError(
+            422, f"Could not render the cover letter: {exc}", code="render_failed"
+        ) from exc
     return Response(
         pdf, media_type="application/pdf", headers={"Content-Disposition": _filename(row, "pdf")}
     )

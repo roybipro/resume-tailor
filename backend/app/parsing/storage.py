@@ -7,12 +7,16 @@ sensitive database columns (``app.db.types``). ``scripts/rotate_fernet_key.py`` 
 both with the primary key.
 """
 
+import logging
 import os
 import re
+import time
 import uuid
 from pathlib import Path
 
 from cryptography.fernet import InvalidToken, MultiFernet
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.crypto import (
@@ -22,6 +26,7 @@ from app.core.crypto import (
     validate_key_config,
     write_temp,
 )
+from app.db.models import Upload
 
 __all__ = [
     "FernetConfigError",
@@ -32,6 +37,7 @@ __all__ = [
     "get_fernets",
     "load_upload",
     "save_upload",
+    "sweep_orphan_uploads",
     "upload_size",
     "uploads_dir",
     "validate_key_config",
@@ -39,6 +45,7 @@ __all__ = [
 ]
 
 _ID_RE = re.compile(r"^[0-9a-f]{32}$")
+logger = logging.getLogger(__name__)
 
 
 class UploadNotFoundError(Exception):
@@ -134,4 +141,49 @@ def delete_all() -> int:
     for path in _uploads_dir().glob("*.bin"):
         path.unlink(missing_ok=True)
         removed += 1
+    return removed
+
+
+def sweep_orphan_uploads(
+    session: Session | None = None, *, ttl_hours: float | None = None, now: float | None = None
+) -> int:
+    """Delete upload files that have no ``uploads`` row and are older than ``ttl_hours``.
+
+    ``/profiles/parse`` stores the file before the user commits a profile, so a parse that is
+    never committed leaves an encrypted file behind. Young files are kept (a commit may still
+    be coming). ``ttl_hours`` defaults to ``RT_UPLOAD_ORPHAN_TTL_HOURS``; a value <= 0 disables
+    the sweep. Without ``session`` a short-lived one is opened, and only when there is an old
+    file to check. Returns how many files were removed.
+    """
+    ttl = get_settings().upload_orphan_ttl_hours if ttl_hours is None else ttl_hours
+    if ttl <= 0:
+        return 0
+    cutoff = (time.time() if now is None else now) - ttl * 3600
+    old: dict[str, Path] = {}
+    for path in _uploads_dir().glob("*.bin"):
+        try:
+            if _ID_RE.match(path.stem) and path.stat().st_mtime < cutoff:
+                old[path.stem] = path
+        except FileNotFoundError:
+            continue
+    if not old:
+        return 0
+    if session is None:
+        from app.db.session import SessionLocal
+
+        with SessionLocal() as own:
+            return _delete_unreferenced(own, old)
+    return _delete_unreferenced(session, old)
+
+
+def _delete_unreferenced(session: Session, old: dict[str, Path]) -> int:
+    known = set(session.scalars(select(Upload.id).where(Upload.id.in_(list(old)))))
+    removed = 0
+    for upload_id, path in old.items():
+        if upload_id in known:
+            continue
+        path.unlink(missing_ok=True)
+        removed += 1
+    if removed:
+        logger.info("removed %d orphaned upload file(s)", removed)
     return removed

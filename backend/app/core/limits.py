@@ -90,7 +90,9 @@ class BodySizeLimitMiddleware:
 
     async def _reject(self, scope: Scope, receive: Receive, send: Send) -> None:
         response = JSONResponse(
-            {"detail": self.detail()}, status_code=413, headers={"Connection": "close"}
+            {"detail": self.detail(), "code": "payload_too_large"},
+            status_code=413,
+            headers={"Connection": "close"},
         )
         await response(scope, receive, send)
 
@@ -125,7 +127,10 @@ class ClientHeaderMiddleware:
                 for name, value in scope["headers"]
             )
             if not present:
-                response = JSONResponse({"detail": "missing X-RT-Client header"}, status_code=403)
+                response = JSONResponse(
+                    {"detail": "missing X-RT-Client header", "code": "missing_client_header"},
+                    status_code=403,
+                )
                 await response(scope, receive, send)
                 return
         await self.app(scope, receive, send)

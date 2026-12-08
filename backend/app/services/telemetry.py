@@ -1,12 +1,20 @@
 """Database-backed run recorder (``llm_runs``). Rows hold metrics only, never prompts or JD text."""
 
+import logging
+from collections.abc import Iterable
+from dataclasses import replace
+
 from sqlalchemy.orm import Session
 
-from app.core.telemetry import RunRecord
+from app.core.telemetry import RunRecord, RunRecorder
 from app.db.models import LOCAL_USER_ID, LlmRun
+
+logger = logging.getLogger(__name__)
 
 
 class DbRunRecorder:
+    """Adds ``llm_runs`` rows to the caller's session; the caller owns the commit."""
+
     def __init__(self, session: Session) -> None:
         self._session = session
 
@@ -30,4 +38,21 @@ class DbRunRecorder:
                 verifier_result=dict(run.verifier_result) if run.verifier_result else None,
             )
         )
-        self._session.commit()
+
+
+def flush_runs(
+    runs: Iterable[RunRecord],
+    recorder: RunRecorder,
+    db: Session,
+    *,
+    job_id: str | None = None,
+) -> None:
+    """Write buffered ``runs`` and commit once. Telemetry is best effort: a failure is logged
+    and rolled back, never raised. ``job_id`` (when given) is stamped on every run."""
+    try:
+        for run in runs:
+            recorder.record(replace(run, job_id=job_id) if job_id is not None else run)
+        db.commit()
+    except Exception:
+        logger.exception("failed to record run telemetry")
+        db.rollback()

@@ -22,7 +22,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api import jobs
+from app.api import deps
 from app.eval import acceptance as acc
 from app.eval import measure
 from app.eval.original import (
@@ -473,8 +473,8 @@ def configure_provider(client: TestClient, provider: str) -> TestClient:
 
     chosen = get_provider(Settings(llm_provider=provider))
     overrides = client.app.dependency_overrides  # type: ignore[attr-defined]
-    overrides[jobs.provider_dep] = lambda: chosen
-    overrides[jobs.rate_limit_dep] = lambda: None
+    overrides[deps.provider_dep] = lambda: chosen
+    overrides[deps.rate_limit_dep] = lambda: None
     return client
 
 

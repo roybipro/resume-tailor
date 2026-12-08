@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.api import jobs
+from app.api import deps, jobs
 from app.db.models import JdDraft
 from tests.conftest import FIXTURES
 
@@ -17,7 +17,7 @@ EXT_ORIGIN = "chrome-extension://" + "a" * 32
 
 @pytest.fixture
 def client(db_client: TestClient) -> TestClient:
-    db_client.app.dependency_overrides[jobs.rate_limit_dep] = lambda: None  # type: ignore[attr-defined]
+    db_client.app.dependency_overrides[deps.rate_limit_dep] = lambda: None  # type: ignore[attr-defined]
     return db_client
 
 
@@ -115,7 +115,7 @@ def test_oversized_raw_draft_rejected_before_sanitising(
 
 
 def test_get_draft_is_rate_limited(db_client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
-    limiter = jobs.TokenBucketLimiter(1)
-    monkeypatch.setattr(jobs, "_default_limiter", lambda: limiter)
+    limiter = deps.TokenBucketLimiter(1)
+    monkeypatch.setattr(deps, "_default_limiter", lambda: limiter)
     assert db_client.get("/jobs/drafts/nope").status_code == 404
     assert db_client.get("/jobs/drafts/nope").status_code == 429

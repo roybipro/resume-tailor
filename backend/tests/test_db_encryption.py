@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from app.api import jobs
+from app.api import deps
 from app.core import crypto
 from app.core.config import get_settings
 from app.db.models import Application, Job, ProfileVersion
@@ -55,8 +55,8 @@ def _migration_module() -> Any:
 @pytest.fixture
 def api(db_client: TestClient) -> TestClient:
     overrides = db_client.app.dependency_overrides  # type: ignore[attr-defined]
-    overrides[jobs.provider_dep] = FakeProvider
-    overrides[jobs.rate_limit_dep] = lambda: None
+    overrides[deps.provider_dep] = FakeProvider
+    overrides[deps.rate_limit_dep] = lambda: None
     return db_client
 
 

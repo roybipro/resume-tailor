@@ -13,13 +13,13 @@ def bare() -> TestClient:
 def test_post_without_client_header_is_403(bare: TestClient) -> None:
     r = bare.post("/jobs/analyze", json={"jd_text": "x"})
     assert r.status_code == 403
-    assert r.json() == {"detail": "missing X-RT-Client header"}
+    assert r.json() == {"detail": "missing X-RT-Client header", "code": "missing_client_header"}
 
 
 def test_delete_without_client_header_is_403(bare: TestClient) -> None:
     r = bare.delete("/me")
     assert r.status_code == 403
-    assert r.json() == {"detail": "missing X-RT-Client header"}
+    assert r.json() == {"detail": "missing X-RT-Client header", "code": "missing_client_header"}
 
 
 def test_empty_client_header_is_403(bare: TestClient) -> None:
