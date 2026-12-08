@@ -97,7 +97,7 @@ P0 = MVP, P1 = v1.1, P2 = v1.2, P3 = v2.
 | Accuracy | 0 unsupported claims reach a downloaded PDF without an explicit user override |
 | ATS compatibility | Re-extracting the PDF text recovers every section heading and bullet |
 | Security | JD text is treated as untrusted data (prompt-injection defense); schema-validated LLM output only |
-| Privacy | Files encrypted at rest; HTTPS everywhere; user can delete all data; user data never used for model training |
+| Privacy | Uploaded files and sensitive DB columns (resume versions, profile name, upload filename, JD text and analysis, tailored resumes, application notes, cover letters) encrypted at rest with one Fernet key, which must be backed up (losing it loses the data); job title/company/URL, IDs, timestamps, statuses and telemetry stay plaintext; HTTPS everywhere; user can delete all data; user data never used for model training |
 | Cost | Under US$0.05 of LLM spend per tailored resume (local embeddings, cached JD analyses) |
 | Portability | LLM provider swappable through one interface; runs fully local with Ollama |
 | Accessibility | WCAG 2.1 AA for the web app |

@@ -60,7 +60,7 @@ All settings are `RT_*` environment variables (or `.env`); `.env.example` lists 
 | `RT_ANTHROPIC_API_KEY` (unset) | API key for the Anthropic provider; `ANTHROPIC_API_KEY` also works |
 | `RT_ANTHROPIC_MODEL` (`claude-haiku-5-5`) | Anthropic model name |
 | `RT_OLLAMA_BASE_URL` (`http://localhost:11434`), `RT_OLLAMA_MODEL` (`llama3.1`) | Ollama server and model |
-| `RT_FERNET_KEY` (unset) | Key for encrypting uploads at rest; see "Encryption key" |
+| `RT_FERNET_KEY` (unset) | Key for encrypting uploads and sensitive DB columns at rest; see "Encryption key" |
 | `RT_FERNET_OLD_KEYS` (empty) | Previous keys, decrypt-only, for rotation |
 | `RT_FERNET_KEY_FILE` (empty = `~/.config/resume-tailor/fernet.key`) | Where the auto-generated dev key is stored |
 | `RT_REQUIRE_FERNET_KEY` (`false`) | Fail at startup instead of auto-generating a key |
@@ -79,18 +79,23 @@ All settings are `RT_*` environment variables (or `.env`); `.env.example` lists 
 
 Three things hold your data; back them up together and keep the key apart from the data:
 
-- **Database:** the Docker volume `resume_tailor_pgdata` (profiles, jobs, tailored resumes). E.g. `docker compose exec db pg_dump -U resume resume_tailor > backup.sql`.
+- **Database:** the Docker volume `resume_tailor_pgdata` (profiles, jobs, tailored resumes; the sensitive columns are encrypted with the Fernet key). E.g. `docker compose exec db pg_dump -U resume resume_tailor > backup.sql`.
 - **Storage directory:** `RT_STORAGE_DIR` (default `backend/storage`), the encrypted uploaded resumes.
-- **Fernet key:** `RT_FERNET_KEY` or the key file (`~/.config/resume-tailor/fernet.key`). Without it the uploads cannot be decrypted.
+- **Fernet key:** `RT_FERNET_KEY` or the key file (`~/.config/resume-tailor/fernet.key`). Without it neither the uploads nor the encrypted database columns can be decrypted: a database backup is useless without the key.
 
 ## Encryption key
 
-Uploaded resumes are encrypted at rest with a Fernet key.
+One Fernet key (`backend/app/core/crypto.py`) encrypts, at rest:
+
+- **Uploaded resume files** in `RT_STORAGE_DIR`.
+- **Database columns** (stored as Fernet tokens in `TEXT`, migration `0009_encrypt_columns`): profile versions (`profile_versions.data`, the whole resume with name/email/phone/history, and `note`), `profiles.name` (defaults to your name), `uploads.filename`, job descriptions (`jobs.jd_text`, `jobs.analysis`, `jd_drafts.jd_text`), tailored resumes (`tailored_resumes.data`, `report`), `applications.notes` and cover letters (`cover_letters.data`, `report`).
+
+**Not encrypted** (needed for listing/filtering/joins, or not personal data): IDs, foreign keys, timestamps, version numbers, statuses, job `title`/`company`/`url` (also on JD drafts), `jobs.jd_hash`/`analysis_cache_key` (SHA-256 hashes), upload content type and size, accept/reject decisions (bullet IDs only), and `llm_runs` telemetry (token counts, cost, exception class names; never prompt text). Someone with database access can therefore see which companies and roles you saved and when, but not your resume, the JD text or your notes. SQL cannot search inside the encrypted columns; the app filters them in Python.
 
 - **Generate:** `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`
 - **Set:** put it in `RT_FERNET_KEY`. Without it, a dev key is auto-generated into `RT_FERNET_KEY_FILE` (default `~/.config/resume-tailor/fernet.key`, mode 0600, never inside `RT_STORAGE_DIR`) and a warning is logged. An older `{RT_STORAGE_DIR}/.fernet.key` is still used if present (with a warning); move it into `RT_FERNET_KEY` and delete it yourself. For any non-dev deployment set `RT_REQUIRE_FERNET_KEY=true`, which makes startup fail instead of auto-generating a key.
-- **Back it up** somewhere separate from the storage directory. **If the key is lost, the uploads cannot be read.** A key that does not match yields a clear "encryption key does not match" error (HTTP 500), not "not found". `DELETE /me` removes uploads but keeps the key.
-- **Rotate:** generate a new key, set `RT_FERNET_KEY=<new>` and `RT_FERNET_OLD_KEYS=<old>` (comma-separated or a JSON list), back up the storage directory, then run `cd backend && uv run python scripts/rotate_fernet_key.py` (add `--dry-run` to preview). It re-encrypts every upload with the new key, is safe to re-run, and exits 1 if some files cannot be decrypted. Once it reports no failures, remove `RT_FERNET_OLD_KEYS`.
+- **Back it up** somewhere separate from the storage directory and the database backups. **If the key is lost, all your data is lost:** the uploads and every encrypted column (profiles, JDs, tailored resumes, notes, cover letters) cannot be read. A key that does not match yields a clear "encryption key ... does not match" error (HTTP 500), not "not found". `DELETE /me` needs no decryption, so it works even with a wrong key; it removes uploads and rows but keeps the key.
+- **Rotate:** generate a new key, set `RT_FERNET_KEY=<new>` and `RT_FERNET_OLD_KEYS=<old>` (comma-separated or a JSON list), back up the storage directory and the database, then run `cd backend && uv run python scripts/rotate_fernet_key.py` (add `--dry-run` to preview; `--skip-files` / `--skip-db` to limit it). It re-encrypts every upload and every encrypted column with the new key (one transaction per table, with the immutability triggers disabled only inside it), is safe to re-run, and exits 1 if some values cannot be decrypted. Upgrading to migration `0009` encrypts existing rows with the key configured at that moment, so set `RT_FERNET_KEY` before `alembic upgrade head`. Once it reports no failures, remove `RT_FERNET_OLD_KEYS`.
 
 ## Fonts (PDF export)
 

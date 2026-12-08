@@ -153,7 +153,7 @@ def test_rotation_script(
 
     again = script.rotate_all()  # idempotent
     assert (again.rotated, again.already_current, again.failed) == (0, 3, 0)
-    assert script.main([]) == 0
+    assert script.main(["--skip-db"]) == 0
     assert "already current: 3" in capsys.readouterr().out
 
 
@@ -163,4 +163,4 @@ def test_rotation_reports_undecryptable_files(monkeypatch: pytest.MonkeyPatch) -
     _set(monkeypatch, FERNET_KEY=Fernet.generate_key().decode())
     script = _rotate_module()
     assert script.rotate_all().failed == 1
-    assert script.main(["--dry-run"]) == 1
+    assert script.main(["--dry-run", "--skip-db"]) == 1

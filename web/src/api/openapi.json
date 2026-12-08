@@ -3652,7 +3652,7 @@
   },
   "info": {
     "title": "Resume Tailor",
-    "version": "0.1.0"
+    "version": "2.0.0-beta"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -4020,13 +4020,7 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Health Health Get",
-                  "type": "object"
-                }
+                "schema": {}
               }
             },
             "description": "Successful Response"

@@ -2,6 +2,10 @@
 
 ``profile_versions`` and ``tailored_resumes`` are immutable: a database trigger (see migration
 ``0001_initial``) rejects UPDATEs, so history can only grow or be deleted with its owner.
+
+Columns typed ``EncryptedText`` / ``EncryptedJSON`` (``app.db.types``) hold resume, JD, note and
+letter content as Fernet tokens (migration ``0009_encrypt_columns``); SQL can only test them for
+``NULL``. Job title/company/URL, hashes, IDs, statuses, timestamps and telemetry stay plaintext.
 """
 
 import uuid
@@ -25,6 +29,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
+from app.db.types import EncryptedJSON, EncryptedText
 
 LOCAL_USER_ID = "00000000-0000-0000-0000-000000000001"
 """The one fixed local user (see docs/PLAN.md: single-user MVP)."""
@@ -60,7 +65,7 @@ class Profile(Base):
 
     id: Mapped[str] = _pk()
     user_id: Mapped[str] = _user_fk()
-    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    name: Mapped[str] = mapped_column(EncryptedText, nullable=False)
     current_version_id: Mapped[str | None] = mapped_column(
         String(36),
         ForeignKey(
@@ -91,8 +96,8 @@ class ProfileVersion(Base):
         String(36), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False, index=True
     )
     version_number: Mapped[int] = mapped_column(Integer, nullable=False)
-    data: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
-    note: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    data: Mapped[dict[str, Any]] = mapped_column(EncryptedJSON, nullable=False)
+    note: Mapped[str] = mapped_column(EncryptedText, nullable=False, default="")
     created_at: Mapped[datetime] = _created_at()
 
 
@@ -102,7 +107,7 @@ class Upload(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     """The storage upload ID (see ``app.parsing.storage``)."""
     user_id: Mapped[str] = _user_fk()
-    filename: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    filename: Mapped[str] = mapped_column(EncryptedText, nullable=False, default="")
     content_type: Mapped[str] = mapped_column(String(100), nullable=False, default="")
     # Stored (encrypted) size in bytes, not the plaintext length.
     size: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
@@ -117,9 +122,9 @@ class Job(Base):
     title: Mapped[str] = mapped_column(String(200), nullable=False, default="")
     company: Mapped[str] = mapped_column(String(200), nullable=False, default="")
     url: Mapped[str | None] = mapped_column(String(2000), nullable=True)
-    jd_text: Mapped[str] = mapped_column(Text, nullable=False)
+    jd_text: Mapped[str] = mapped_column(EncryptedText, nullable=False)
     jd_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
-    analysis: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    analysis: Mapped[dict[str, Any] | None] = mapped_column(EncryptedJSON, nullable=True)
     analysis_cache_key: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     created_at: Mapped[datetime] = _created_at()
 
@@ -134,7 +139,7 @@ class JdDraft(Base):
 
     id: Mapped[str] = _pk()
     user_id: Mapped[str] = _user_fk()
-    jd_text: Mapped[str] = mapped_column(Text, nullable=False)
+    jd_text: Mapped[str] = mapped_column(EncryptedText, nullable=False)
     title: Mapped[str | None] = mapped_column(String(200), nullable=True)
     company: Mapped[str | None] = mapped_column(String(200), nullable=True)
     url: Mapped[str | None] = mapped_column(String(2000), nullable=True)
@@ -183,8 +188,8 @@ class TailoredResume(Base):
         nullable=False,
         index=True,
     )
-    data: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
-    report: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    data: Mapped[dict[str, Any]] = mapped_column(EncryptedJSON, nullable=False)
+    report: Mapped[dict[str, Any] | None] = mapped_column(EncryptedJSON, nullable=True)
     """Tailoring + verification report (migration ``0003_tailored_report``); ``None`` for
     rows stored before it existed."""
     created_at: Mapped[datetime] = _created_at()
@@ -203,7 +208,7 @@ class Application(Base):
     )
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="draft")
     applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    notes: Mapped[str] = mapped_column(EncryptedText, nullable=False, default="")
     created_at: Mapped[datetime] = _created_at()
 
 
@@ -244,6 +249,6 @@ class CoverLetter(Base):
         nullable=False,
         index=True,
     )
-    data: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
-    report: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    data: Mapped[dict[str, Any]] = mapped_column(EncryptedJSON, nullable=False)
+    report: Mapped[dict[str, Any]] = mapped_column(EncryptedJSON, nullable=False)
     created_at: Mapped[datetime] = _created_at()

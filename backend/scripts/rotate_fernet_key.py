@@ -1,20 +1,30 @@
-"""Re-encrypt every stored upload with the primary Fernet key.
+"""Re-encrypt every stored upload and encrypted DB column with the primary Fernet key.
 
-Usage: ``uv run python scripts/rotate_fernet_key.py [--dry-run]``
+Usage: ``uv run python scripts/rotate_fernet_key.py [--dry-run] [--skip-files] [--skip-db]``
 
-Set ``RT_FERNET_KEY`` to the NEW key and ``RT_FERNET_OLD_KEYS`` to the key(s) the files are
-currently encrypted with. Files already readable with the primary key are skipped, so the
-script is idempotent. Files no configured key can decrypt are reported and left untouched
-(exit code 1). Back up the storage directory first.
+Set ``RT_FERNET_KEY`` to the NEW key and ``RT_FERNET_OLD_KEYS`` to the key(s) the data is
+currently encrypted with. Values already readable with the primary key are skipped, so the
+script is idempotent. Values no configured key can decrypt are reported and left untouched
+(exit code 1). Each table is rewritten in its own transaction, with its user triggers (the
+immutability triggers) disabled only inside that transaction. Back up the storage directory
+and the database first.
 """
 
 import argparse
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
-from cryptography.fernet import InvalidToken
+import sqlalchemy as sa
+from cryptography.fernet import Fernet, InvalidToken, MultiFernet
+from sqlalchemy.engine import Connection
+from sqlalchemy.exc import SQLAlchemyError
 
+from app.db import models  # noqa: F401  (registers tables on Base.metadata)
+from app.db.base import Base
+from app.db.types import EncryptedJSON, EncryptedText
 from app.parsing import storage
+
+BATCH = 500
 
 
 @dataclass
@@ -48,21 +58,131 @@ def rotate_all(*, dry_run: bool = False) -> RotationReport:
     return report
 
 
+@dataclass
+class ColumnRotationReport(RotationReport):
+    per_column: dict[str, int] = field(default_factory=dict)
+    """``table.column`` -> values rotated (or that would be, with ``dry_run``)."""
+
+
+def encrypted_columns() -> dict[str, list[str]]:
+    """``table -> [column, ...]`` for every ``EncryptedText``/``EncryptedJSON`` model column."""
+    out: dict[str, list[str]] = {}
+    for table in Base.metadata.sorted_tables:
+        cols = [c.name for c in table.columns if isinstance(c.type, EncryptedText | EncryptedJSON)]
+        if cols:
+            out[table.name] = cols
+    return out
+
+
+def _rotate_token(
+    token: str, primary: Fernet, multi: MultiFernet, report: RotationReport, where: str
+) -> str | None:
+    raw = token.encode("ascii")
+    try:
+        primary.decrypt(raw)
+    except InvalidToken:
+        pass
+    else:
+        report.already_current += 1
+        return None
+    try:
+        new = multi.rotate(raw)
+    except InvalidToken:
+        report.failed += 1
+        print(f"cannot decrypt {where} with any configured key", file=sys.stderr)
+        return None
+    report.rotated += 1
+    return new.decode("ascii")
+
+
+def rotate_table(
+    conn: Connection,
+    table: str,
+    columns: list[str],
+    report: ColumnRotationReport,
+    *,
+    dry_run: bool = False,
+) -> None:
+    """Rotate ``columns`` of ``table`` on ``conn`` (the caller owns the transaction)."""
+    primary, multi = storage.get_fernets()
+    select = sa.text(
+        f"SELECT id, {', '.join(columns)} FROM {table} WHERE id > :last ORDER BY id LIMIT :n"
+    )
+    disabled = False
+    last = ""
+    while True:
+        rows = conn.execute(select, {"last": last, "n": BATCH}).mappings().all()
+        if not rows:
+            break
+        last = rows[-1]["id"]
+        for row in rows:
+            changed = {}
+            for col in columns:
+                if row[col] is None:
+                    continue
+                where = f"{table}.{col} id={row['id']}"
+                new = _rotate_token(row[col], primary, multi, report, where)
+                if new is not None:
+                    changed[col] = new
+                    key = f"{table}.{col}"
+                    report.per_column[key] = report.per_column.get(key, 0) + 1
+            if changed and not dry_run:
+                if not disabled:  # immutability triggers reject UPDATE; this tx only
+                    conn.execute(sa.text(f"ALTER TABLE {table} DISABLE TRIGGER USER"))
+                    disabled = True
+                sets = ", ".join(f"{c} = :{c}" for c in changed)
+                conn.execute(
+                    sa.text(f"UPDATE {table} SET {sets} WHERE id = :id"),
+                    {"id": row["id"], **changed},
+                )
+    if disabled:
+        conn.execute(sa.text(f"ALTER TABLE {table} ENABLE TRIGGER USER"))
+
+
+def rotate_columns(*, dry_run: bool = False) -> ColumnRotationReport:
+    """Rotate every encrypted column, one transaction per table."""
+    from app.db.session import engine
+
+    report = ColumnRotationReport()
+    for table, columns in encrypted_columns().items():
+        with engine.begin() as conn:
+            rotate_table(conn, table, columns, report, dry_run=dry_run)
+    return report
+
+
+def _print(label: str, report: RotationReport, dry_run: bool) -> None:
+    verb = "would rotate" if dry_run else "rotated"
+    print(
+        f"{label}: {verb}: {report.rotated}; already current: {report.already_current}; "
+        f"failed: {report.failed}"
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dry-run", action="store_true", help="report only; change nothing")
+    parser.add_argument("--skip-files", action="store_true", help="do not touch upload files")
+    parser.add_argument("--skip-db", action="store_true", help="do not touch the database")
     args = parser.parse_args(argv)
+    failed = 0
     try:
-        report = rotate_all(dry_run=args.dry_run)
+        if not args.skip_files:
+            files = rotate_all(dry_run=args.dry_run)
+            _print("files", files, args.dry_run)
+            failed += files.failed
+        if not args.skip_db:
+            columns = rotate_columns(dry_run=args.dry_run)
+            _print("db columns", columns, args.dry_run)
+            for name, count in sorted(columns.per_column.items()):
+                print(f"  {name}: {count}")
+            failed += columns.failed
     except storage.FernetConfigError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    verb = "would rotate" if args.dry_run else "rotated"
-    print(
-        f"{verb}: {report.rotated}; already current: {report.already_current}; "
-        f"failed: {report.failed}"
-    )
-    return 1 if report.failed else 0
+    except SQLAlchemyError as exc:
+        print(f"database error: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 2
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

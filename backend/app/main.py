@@ -19,6 +19,7 @@ from app.api.tailor import router as tailor_router
 from app.api.uploads import PARSE_PATH, too_large_detail
 from app.api.uploads import router as uploads_router
 from app.api.verify import router as verify_router
+from app.core import crypto
 from app.core.config import get_settings
 from app.core.limits import MULTIPART_OVERHEAD, BodySizeLimitMiddleware, ClientHeaderMiddleware
 from app.db.session import get_db
@@ -63,6 +64,10 @@ def create_app() -> FastAPI:
                 "(RT_FERNET_KEY / RT_FERNET_OLD_KEYS) does not match the one it was saved with."
             },
         )
+
+    @application.exception_handler(crypto.ColumnDecryptError)
+    def _column_decrypt_error(_request: Request, exc: crypto.ColumnDecryptError) -> JSONResponse:
+        return JSONResponse(status_code=500, content={"detail": str(exc)})
 
     @application.exception_handler(storage.FernetConfigError)
     def _key_config_error(_request: Request, exc: storage.FernetConfigError) -> JSONResponse:
