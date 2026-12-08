@@ -95,7 +95,7 @@ def test_key_file_is_generated_private_and_reused(
 ) -> None:
     with caplog.at_level("WARNING"):
         first = storage.save_upload(b"one")
-    key_path = isolated_storage / ".fernet.key"
+    key_path = isolated_storage.parent / "config" / "fernet.key"
     assert stat.S_IMODE(os.stat(key_path).st_mode) == 0o600
     key = key_path.read_bytes()
     assert key.decode() not in caplog.text
@@ -112,7 +112,7 @@ def test_configured_key_is_used(monkeypatch: pytest.MonkeyPatch, isolated_storag
     monkeypatch.setenv("RT_FERNET_KEY", key)
     get_settings.cache_clear()
     upload_id = storage.save_upload(b"data")
-    assert not (isolated_storage / ".fernet.key").exists()
+    assert not (isolated_storage.parent / "config" / "fernet.key").exists()
     stored = next((isolated_storage / "uploads").glob("*.bin")).read_bytes()
     assert Fernet(key.encode()).decrypt(stored) == b"data"
     assert storage.load_upload(upload_id) == b"data"
@@ -130,7 +130,7 @@ def test_delete_all_removes_uploads_only(isolated_storage: Path) -> None:
     for upload_id in ids:
         with pytest.raises(storage.UploadNotFoundError):
             storage.load_upload(upload_id)
-    assert (isolated_storage / ".fernet.key").exists()
+    assert (isolated_storage.parent / "config" / "fernet.key").exists()
 
 
 # --- streamed (chunked) bodies: no Content-Length ----------------------------------------
@@ -272,10 +272,12 @@ def test_key_file_is_published_complete_via_link(
 
     monkeypatch.setattr(storage.os, "link", checking_link)
     upload_id = storage.save_upload(b"data")
-    key = (isolated_storage / ".fernet.key").read_bytes()
+    key = (isolated_storage.parent / "config" / "fernet.key").read_bytes()
     assert seen == [(key, 0o600)]
     assert len(key) == 44  # a full urlsafe-base64 Fernet key
-    assert [p.name for p in isolated_storage.iterdir() if p.name.endswith(".tmp")] == []
+    assert [
+        p.name for p in (isolated_storage.parent / "config").iterdir() if p.name.endswith(".tmp")
+    ] == []
     assert storage.load_upload(upload_id) == b"data"
 
 
@@ -293,7 +295,9 @@ def test_key_creation_race_uses_the_winning_key(
 
     monkeypatch.setattr(storage.os, "link", racing_link)
     upload_id = storage.save_upload(b"secret")
-    assert (isolated_storage / ".fernet.key").read_bytes() == winner
+    assert (isolated_storage.parent / "config" / "fernet.key").read_bytes() == winner
     stored = (isolated_storage / "uploads" / f"{upload_id}.bin").read_bytes()
     assert Fernet(winner).decrypt(stored) == b"secret"
-    assert [p.name for p in isolated_storage.iterdir() if p.name.endswith(".tmp")] == []
+    assert [
+        p.name for p in (isolated_storage.parent / "config").iterdir() if p.name.endswith(".tmp")
+    ] == []

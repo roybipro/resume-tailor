@@ -24,6 +24,13 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "llama3.1"
     fernet_key: str | None = None
+    # Previous keys, only used to decrypt during rotation (comma-separated or a JSON list).
+    fernet_old_keys: str = ""
+    # Where an auto-generated dev key lives; empty = ~/.config/resume-tailor/fernet.key.
+    # Deliberately outside storage_dir so the key never sits next to the data it protects.
+    fernet_key_file: str = ""
+    # When true, never auto-generate a key: RT_FERNET_KEY must be set (use for any real deploy).
+    require_fernet_key: bool = False
     storage_dir: str = "./storage"
     max_upload_mb: int = 5
     jd_rate_limit_per_minute: int = 30

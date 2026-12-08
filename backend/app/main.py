@@ -1,5 +1,6 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app import __version__
@@ -16,6 +17,7 @@ from app.api.uploads import router as uploads_router
 from app.api.verify import router as verify_router
 from app.core.config import get_settings
 from app.core.limits import MULTIPART_OVERHEAD, BodySizeLimitMiddleware, ClientHeaderMiddleware
+from app.parsing import storage
 
 
 def _upload_body_limit() -> int:
@@ -44,6 +46,22 @@ def create_app() -> FastAPI:
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Content-Type", "Accept", "X-RT-Client"],
     )
+
+    storage.validate_key_config()  # bad/missing key config fails at startup, not on first upload
+
+    @application.exception_handler(storage.UploadDecryptError)
+    def _decrypt_error(_request: Request, _exc: storage.UploadDecryptError) -> JSONResponse:
+        return JSONResponse(
+            status_code=500,
+            content={
+                "detail": "The stored upload could not be decrypted: the encryption key "
+                "(RT_FERNET_KEY / RT_FERNET_OLD_KEYS) does not match the one it was saved with."
+            },
+        )
+
+    @application.exception_handler(storage.FernetConfigError)
+    def _key_config_error(_request: Request, exc: storage.FernetConfigError) -> JSONResponse:
+        return JSONResponse(status_code=500, content={"detail": str(exc)})
 
     application.include_router(uploads_router)
     application.include_router(jobs_router)

@@ -50,6 +50,15 @@ Or use `make db-up`, `make backend-dev`, `make web-dev`, `make test`, `make lint
 
 The web app's **Settings** page ("Settings & privacy") explains what is stored locally and has a "Delete all my data" button (`DELETE /me`); a single profile can be removed from the profile editor (`DELETE /profiles/{id}`, which also deletes its uploaded file).
 
+## Encryption key
+
+Uploaded resumes are encrypted at rest with a Fernet key.
+
+- **Generate:** `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`
+- **Set:** put it in `RT_FERNET_KEY`. Without it, a dev key is auto-generated into `RT_FERNET_KEY_FILE` (default `~/.config/resume-tailor/fernet.key`, mode 0600, never inside `RT_STORAGE_DIR`) and a warning is logged. An older `{RT_STORAGE_DIR}/.fernet.key` is still used if present (with a warning); move it into `RT_FERNET_KEY` and delete it yourself. For any non-dev deployment set `RT_REQUIRE_FERNET_KEY=true`, which makes startup fail instead of auto-generating a key.
+- **Back it up** somewhere separate from the storage directory. **If the key is lost, the uploads cannot be read.** A key that does not match yields a clear "encryption key does not match" error (HTTP 500), not "not found". `DELETE /me` removes uploads but keeps the key.
+- **Rotate:** generate a new key, set `RT_FERNET_KEY=<new>` and `RT_FERNET_OLD_KEYS=<old>` (comma-separated or a JSON list), back up the storage directory, then run `cd backend && uv run python scripts/rotate_fernet_key.py` (add `--dry-run` to preview). It re-encrypts every upload with the new key, is safe to re-run, and exits 1 if some files cannot be decrypted. Once it reports no failures, remove `RT_FERNET_OLD_KEYS`.
+
 ## Fonts (PDF export)
 
 PDFs are rendered by Typst using the machine's system fonts. Latin text uses the template font

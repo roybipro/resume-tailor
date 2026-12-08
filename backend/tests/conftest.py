@@ -137,6 +137,9 @@ def isolated_storage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterato
     storage = tmp_path / "storage"
     monkeypatch.setenv("RT_STORAGE_DIR", str(storage))
     monkeypatch.setenv("RT_FERNET_KEY", "")
+    monkeypatch.setenv("RT_FERNET_OLD_KEYS", "")
+    monkeypatch.setenv("RT_REQUIRE_FERNET_KEY", "false")
+    monkeypatch.setenv("RT_FERNET_KEY_FILE", str(tmp_path / "config" / "fernet.key"))
     get_settings.cache_clear()
     yield storage
     get_settings.cache_clear()
