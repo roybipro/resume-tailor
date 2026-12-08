@@ -1,6 +1,10 @@
-from fastapi import FastAPI, Request
+from typing import Annotated
+
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app import __version__
@@ -17,6 +21,7 @@ from app.api.uploads import router as uploads_router
 from app.api.verify import router as verify_router
 from app.core.config import get_settings
 from app.core.limits import MULTIPART_OVERHEAD, BodySizeLimitMiddleware, ClientHeaderMiddleware
+from app.db.session import get_db
 from app.parsing import storage
 
 
@@ -75,8 +80,15 @@ def create_app() -> FastAPI:
     application.include_router(cover_router)
 
     @application.get("/health")
-    def health() -> dict[str, str]:
-        return {"status": "ok", "version": __version__}
+    def health(db: Annotated[Session, Depends(get_db)]) -> JSONResponse:
+        try:
+            db.execute(text("SELECT 1"))
+        except Exception:  # noqa: BLE001 - any DB failure means unhealthy
+            return JSONResponse(
+                status_code=503,
+                content={"status": "error", "db": "error", "version": __version__},
+            )
+        return JSONResponse({"status": "ok", "db": "ok", "version": __version__})
 
     return application
 

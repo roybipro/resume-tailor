@@ -12,7 +12,9 @@ web-dev:
 test:
 	cd backend && uv run pytest -q
 	cd web && npm test
+	cd extension && npm test
 
 lint:
 	cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy app
 	cd web && npm run lint && npm run typecheck
+	cd extension && npm run lint && npm run typecheck

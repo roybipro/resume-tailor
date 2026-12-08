@@ -4,6 +4,8 @@ Generate a job-specific, ATS-friendly resume from a verified master profile and 
 
 > Status: `v2.0.0-beta` (prerelease). Everything is tested offline with a deterministic fake LLM provider; a live-model run is opt-in and has not been made yet. See [docs/PLAN.md](docs/PLAN.md) for milestones and status, [docs/EVAL.md](docs/EVAL.md) for results against the PRD metrics, and [docs/AGENT_LOG.md](docs/AGENT_LOG.md) for progress.
 
+> **Status: local-only.** There is no authentication and no hosting story. The API binds to localhost; do not expose it on a network (no port forwarding, no `--host 0.0.0.0`, no reverse proxy). Your resume data and the optional LLM key live on your machine.
+
 ## Quick start
 
 Prerequisites: [uv](https://docs.astral.sh/uv/), Node 20.19+, Docker, [Typst](https://typst.app/) (needed for PDF export from M5).
@@ -30,14 +32,11 @@ The API has no login, so it only answers requests whose `Host` is in `RT_ALLOWED
 
 Copy `.env.example` to `.env` to override any `RT_*` setting. For the Anthropic provider put `RT_ANTHROPIC_API_KEY=...` in `.env` (an exported `ANTHROPIC_API_KEY` also works). The default LLM provider is `fake`; no API key is needed to run or test.
 
-Tests and checks:
+Tests and checks: `make test` (backend pytest, web and extension vitest) and `make lint` (ruff check, `ruff format --check`, mypy, plus lint and typecheck for web and extension). Coverage: `cd backend && uv run pytest -q --cov=app` (CI requires 90%), `npm run test:coverage` in `web/` and `extension/`.
 
-```bash
-cd backend && uv run pytest -q && uv run ruff check . && uv run mypy app
-cd web && npm run lint && npm run typecheck && npm test
-```
+Interactive API docs (Swagger UI) are served by FastAPI at <http://localhost:8010/docs>. `GET /health` checks the database and returns `{"status":"ok","db":"ok","version":...}` (HTTP 503 with `"db":"error"` if Postgres is unreachable).
 
-Web app routes: `/` dashboard, `/onboarding` upload, `/profiles/:id` profile editor, `/jobs/new` analyze a JD and tailor, `/tailored/:id` preview and PDF export. The dev server proxies `/api` to the backend.
+Web app routes: `/` dashboard, `/onboarding` upload, `/profiles/new` and `/profiles/:id` profile editor, `/jobs/new` analyze a JD, `/jobs/:jobId/match` match against a profile, `/tailored/:id` preview and PDF export, `/tailored/:id/review` review and verify, `/applications` and `/applications/:id` application tracker, `/cover-letters/:id` cover letter, `/settings` settings and privacy. The dev server proxies `/api` to the backend.
 
 After changing backend schemas, regenerate the web types:
 
@@ -49,6 +48,40 @@ cd ../web && npm run gen:api                            # writes web/src/api/sch
 Or use `make db-up`, `make backend-dev`, `make web-dev`, `make test`, `make lint`.
 
 The web app's **Settings** page ("Settings & privacy") explains what is stored locally and has a "Delete all my data" button (`DELETE /me`); a single profile can be removed from the profile editor (`DELETE /profiles/{id}`, which also deletes its uploaded file).
+
+## Configuration
+
+All settings are `RT_*` environment variables (or `.env`); `.env.example` lists them with comments. Defaults in parentheses.
+
+| Variable | Meaning |
+| --- | --- |
+| `RT_DATABASE_URL` (`postgresql+psycopg://resume:resume@localhost:5434/resume_tailor`) | Postgres connection URL |
+| `RT_LLM_PROVIDER` (`fake`) | `fake`, `anthropic` or `ollama` |
+| `RT_ANTHROPIC_API_KEY` (unset) | API key for the Anthropic provider; `ANTHROPIC_API_KEY` also works |
+| `RT_ANTHROPIC_MODEL` (`claude-haiku-5-5`) | Anthropic model name |
+| `RT_OLLAMA_BASE_URL` (`http://localhost:11434`), `RT_OLLAMA_MODEL` (`llama3.1`) | Ollama server and model |
+| `RT_FERNET_KEY` (unset) | Key for encrypting uploads at rest; see "Encryption key" |
+| `RT_FERNET_OLD_KEYS` (empty) | Previous keys, decrypt-only, for rotation |
+| `RT_FERNET_KEY_FILE` (empty = `~/.config/resume-tailor/fernet.key`) | Where the auto-generated dev key is stored |
+| `RT_REQUIRE_FERNET_KEY` (`false`) | Fail at startup instead of auto-generating a key |
+| `RT_STORAGE_DIR` (`./storage`) | Directory for encrypted uploads |
+| `RT_MAX_UPLOAD_MB` (`5`) | Maximum upload size |
+| `RT_JD_RATE_LIMIT_PER_MINUTE` (`30`) | Rate limit for job-description analysis requests |
+| `RT_RENDER_MAX_CONCURRENCY` (`2`) | Simultaneous PDF renders |
+| `RT_FONT_PATHS` (empty) | Extra Typst font directories; see "Fonts" |
+| `RT_CORS_ORIGINS` (`["http://localhost:5174"]`) | Allowed web origins (JSON list) |
+| `RT_ALLOWED_HOSTS` (`["localhost","127.0.0.1","[::1]"]`) | Accepted `Host` headers (JSON list) |
+| `RT_NLI_MODEL` (`cross-encoder/nli-deberta-v3-xsmall`) | NLI model for the verifier; used only with the `ml` extra and a locally cached model |
+| `RT_NLI_THRESHOLD` (`0.5`) | Entailment score required to treat a claim as supported |
+| `RT_VERIFIER_MODE` (`revert`) | `revert` unsupported bullets to source text, or `flag` them for review |
+
+## Backups
+
+Three things hold your data; back them up together and keep the key apart from the data:
+
+- **Database:** the Docker volume `resume_tailor_pgdata` (profiles, jobs, tailored resumes). E.g. `docker compose exec db pg_dump -U resume resume_tailor > backup.sql`.
+- **Storage directory:** `RT_STORAGE_DIR` (default `backend/storage`), the encrypted uploaded resumes.
+- **Fernet key:** `RT_FERNET_KEY` or the key file (`~/.config/resume-tailor/fernet.key`). Without it the uploads cannot be decrypted.
 
 ## Encryption key
 
