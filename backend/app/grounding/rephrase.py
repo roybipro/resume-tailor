@@ -18,10 +18,24 @@ may never appear unless the source itself uses them, and are never reachable via
 :func:`summary_problems` applies the same rule per sentence: each summary sentence must be
 such a rephrase of ONE sentence of one cited source (or of the profile summary), so a summary
 is extractive and can never combine or inflate claims.
+
+**Agency** (:func:`agency_problems`): dropping words may not move a claim from someone else,
+or from shared work, onto the bullet's author. In the source, a word is *dependent* when it
+follows a contribution hedge (:data:`HEDGE_WORDS`, ``worked with``, ``member of``, ``part
+of``, ``co-``) in the same clause, or when it is inside a relative clause about people
+(``who``/``whom``/``whose``, or ``that``/``which`` after a people noun such as ``team``).
+A clause ends at punctuation; a hedge (not a relative clause) also ends at ``and``/``but``
+followed by a past-tense verb ("Helped design X and documented Y": "documented" is the
+author's own). The same scan runs on the rephrase: every clause-leading word of the rephrase
+that is the author's own there (outside a hedge / relative clause of the rephrase) must be
+justified by a word that is the author's own in the source. So "Helped design the API" ->
+"Designed the API", "Assisted the team that led X" -> "Led X" and "Co-led X" -> "Led X" are
+rejected, while keeping the hedge ("Supported design of the API") passes.
 """
 
 import re
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 
 from app.grounding.check import check_text_grounded
 from app.grounding.facts import unsupported_numbers
@@ -93,7 +107,55 @@ NUMBER_WORDS: frozenset[str] = frozenset(
 deliberately absent: it is not a grounded number but a limiting cue ("with zero errors"), so it
 must come from the source (see :mod:`app.verify.relations`)."""
 
+HEDGE_WORDS: frozenset[str] = frozenset(
+    {
+        "help", "helped", "helping", "helps",
+        "assist", "assisted", "assisting", "assists",
+        "support", "supported", "supporting", "supports",
+        "contribute", "contributed", "contributes", "contributing", "contribution",
+        "contributions", "contributor",
+        "participate", "participated", "participates", "participating", "participation",
+        "collaborate", "collaborated", "collaborates", "collaborating", "collaboration",
+        "collaboratively",
+        "partnered", "partnering", "alongside",
+        "cowrote", "coauthored", "codeveloped", "codesigned",
+    }
+)  # fmt: skip
+"""Contribution hedges: what follows them in the clause is shared work, not the author's own."""
+
+_HEDGE_PAIRS: dict[str, frozenset[str]] = {
+    "work": frozenset({"with", "alongside"}),
+    "worked": frozenset({"with", "alongside"}),
+    "working": frozenset({"with", "alongside"}),
+    "together": frozenset({"with"}),
+    "member": frozenset({"of"}),
+    "part": frozenset({"of"}),
+}
+"""Two-word hedges: the first word is a hedge when the second follows it."""
+
+PEOPLE_NOUNS: frozenset[str] = frozenset(
+    {
+        "team", "teams", "group", "groups", "squad", "squads", "org", "organization",
+        "department", "engineers", "engineer", "developers", "developer", "people",
+        "colleagues", "colleague", "teammates", "peers", "staff", "manager", "managers",
+        "lead", "leads", "leader", "leaders", "architect", "architects", "designers",
+        "designer", "scientists", "researchers", "analysts", "consultants", "contractors",
+        "vendor", "vendors", "partners", "others", "members", "someone",
+    }
+)  # fmt: skip
+"""Antecedents that make ``that``/``which`` start a relative clause about other people."""
+
+_IRREGULAR_PAST: frozenset[str] = frozenset(
+    {
+        "built", "wrote", "rewrote", "led", "ran", "drove", "made", "won", "grew", "taught",
+        "gave", "took", "brought", "sold", "began", "oversaw", "spoke", "chose", "kept",
+        "held", "met", "sent", "spent", "found", "shipped",
+    }
+)  # fmt: skip
+"""Unambiguous past forms that end a hedge after ``and`` (``cut``/``set`` are left out)."""
+
 _TOKEN = re.compile(r"[A-Za-z0-9]+")
+_SCAN = re.compile(r"[A-Za-z0-9]+|[,;:.!?()\[\]\u2013\u2014]|\s-\s")
 _NUMERIC = re.compile(r"\d+[a-z]{0,2}")
 _SENTENCE_SPLIT = re.compile(r"(?<=[.!?;])\s+")
 _SUFFIXES: tuple[tuple[str, str], ...] = (
@@ -170,7 +232,8 @@ def rephrase_problems(
     * numbers and skills grounded in the source (:func:`check_text_grounded`);
     * with ``keep_numbers``, every number of the source is kept;
     * no scope/seniority word the source does not use;
-    * every other content word justified by the source or the closed synonym table.
+    * every other content word justified by the source or the closed synonym table;
+    * no hedged / other people's claim presented as the author's own (:func:`agency_problems`).
     """
     problems = check_text_grounded(text, [source], vocab)
     if keep_numbers:
@@ -181,6 +244,7 @@ def rephrase_problems(
     scope, new = unjustified_words(text, source, vocab)
     problems += [f"scope word '{w}' is not in the source" for w in scope]
     problems += [f"word '{w}' is not in the source" for w in new]
+    problems += agency_problems(text, source, vocab)
     return problems
 
 
@@ -205,6 +269,86 @@ def unjustified_words(text: str, source: str, vocab: SkillVocab) -> tuple[list[s
         if word.casefold() not in {w.casefold() for w in target}:
             target.append(word)
     return scope, new
+
+
+@dataclass(frozen=True)
+class _Word:
+    word: str
+    lead: bool
+    """First content word of a clause (after punctuation, ``and``/``but``/``then``)."""
+    cue: str | None
+    """Why the word is not the author's own claim (hedge or relative clause), else None."""
+
+
+def _agency_scan(text: str, vocab: SkillVocab) -> list[_Word]:
+    """Content words of ``text`` (skills masked) with their clause-lead and agency status."""
+    chars = list(text)
+    for start, end, _ in vocab.spans(text):
+        chars[start:end] = " " * (end - start)
+    masked = "".join(chars)
+    items = [(m.group(0), m.start(), m.end()) for m in _SCAN.finditer(masked)]
+    words: list[_Word] = []
+    hedge: str | None = None
+    relative: str | None = None
+    lead = True
+    for i, (item, start, end) in enumerate(items):
+        if not item[0].isalnum():
+            hedge = relative = None
+            lead = True
+            continue
+        low = item.casefold()
+        following = items[i + 1][0].casefold() if i + 1 < len(items) else ""
+        if low in {"and", "but", "then"}:
+            past = following.endswith("ed") or following in _IRREGULAR_PAST
+            if relative is None and past:
+                hedge = None
+            lead = True
+            continue
+        if low in {"who", "whom", "whose"} or (
+            low in {"that", "which"} and i > 0 and items[i - 1][0].casefold() in PEOPLE_NOUNS
+        ):
+            if relative is None:
+                before = f"{items[i - 1][0]} " if i > 0 else ""
+                relative = f"said of others ('{before}{item}')"
+            continue
+        compound = masked[start - 1 : start] == "-"  # "customer-support" is a noun
+        is_hedge = not compound and (
+            low in HEDGE_WORDS
+            or following in _HEDGE_PAIRS.get(low, frozenset())
+            or (low == "co" and masked[end : end + 1] == "-")
+        )
+        if low in FUNCTION_WORDS or low in NUMBER_WORDS or _NUMERIC.fullmatch(low):
+            continue
+        cue = relative or (None if is_hedge else hedge)
+        words.append(_Word(item, lead, cue))
+        lead = False
+        if is_hedge and relative is None and hedge is None:
+            hedge = f"under '{item}-'" if low == "co" else f"under '{item}'"
+    return words
+
+
+def agency_problems(text: str, source: str, vocab: SkillVocab) -> list[str]:
+    """Clause-leading words of ``text`` that are the author's own claim in ``text`` but, in
+    ``source``, only appear under a contribution hedge or in a relative clause about other
+    people (see the module docstring). Words the source does not have at all are left to
+    :func:`unjustified_words`."""
+    scanned = _agency_scan(source, vocab)
+    own = {f for w in scanned if w.cue is None for f in _forms(w.word.casefold())}
+    dependent = [w for w in scanned if w.cue is not None]
+    problems: list[str] = []
+    for word in _agency_scan(text, vocab):
+        if not word.lead or word.cue is not None or _justified(word.word, own):
+            continue
+        match = next((d for d in dependent if _justified(word.word, word_forms([d.word]))), None)
+        if match is None:
+            continue
+        problem = (
+            f"'{word.word}' overstates ownership: in the source it is {match.cue} "
+            "(keep the contribution wording)"
+        )
+        if problem not in problems:
+            problems.append(problem)
+    return problems
 
 
 def split_sentences(text: str) -> list[str]:

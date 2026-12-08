@@ -10,9 +10,11 @@ Checks, in order (all always run, so the verdict lists every problem):
     every skill the vocabulary finds in the candidate is found in a source.
 ``rephrase``
     closed-vocabulary rephrase: in ``rephrase`` mode every content word is justified by the
-    source or the closed synonym table and no scope/seniority word is new
-    (:func:`app.grounding.rephrase.unjustified_words`); in ``extractive`` mode every sentence is
-    such a rephrase of ONE source sentence (:func:`app.grounding.rephrase.summary_problems`).
+    source or the closed synonym table, no scope/seniority word is new
+    (:func:`app.grounding.rephrase.unjustified_words`) and no hedged or other people's claim
+    becomes the author's own (:func:`app.grounding.rephrase.agency_problems`); in
+    ``extractive`` mode every sentence is such a rephrase of ONE source sentence
+    (:func:`app.grounding.rephrase.summary_problems`).
 ``relations``
     numbers keep their from/to roles and their direction, and no negation is added or dropped
     (:mod:`app.verify.relations`).
@@ -30,7 +32,7 @@ from pydantic import BaseModel, Field
 
 from app.core.config import Settings, get_settings
 from app.grounding.facts import extract_skills, unsupported_numbers
-from app.grounding.rephrase import summary_problems, unjustified_words
+from app.grounding.rephrase import agency_problems, summary_problems, unjustified_words
 from app.grounding.skills_vocab import SkillVocab
 from app.verify.nli import (
     EntailmentMethod,
@@ -145,6 +147,7 @@ class Verifier:
             scope, new = unjustified_words(candidate, texts[0], vocab)
             rephrase = [f"scope word '{w}' is not in the source" for w in scope]
             rephrase += [f"word '{w}' is not in the source" for w in new]
+            rephrase += agency_problems(candidate, texts[0], vocab)
         else:
             rephrase = summary_problems(candidate, texts, vocab)
 

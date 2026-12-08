@@ -118,3 +118,118 @@ def test_summary_is_extractive(sample_profile: MasterProfile, vocab: SkillVocab)
     mixed = profile_summary + " Led a team of 10 at Google."
     [problem] = summary_problems(mixed, sources, vocab)
     assert "Led a team of 10" in problem
+
+
+# --- Agency / scope inflation by deletion ------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("source", "text", "word"),
+    [
+        # dropping the hedge turns someone else's (or shared) work into the bullet's own claim
+        ("Assisted the team that led the Kubernetes migration", "Led the Kubernetes migration",
+         "Led"),
+        ("Helped design the billing API", "Designed the billing API", "Designed"),
+        ("Supported senior engineers who architected the data platform",
+         "Architected the data platform", "Architected"),
+        ("Co-led the Kubernetes migration", "Led the Kubernetes migration", "Led"),
+        ("Participated in the redesign of the checkout flow", "Redesigned the checkout flow",
+         "Redesigned"),
+        ("Worked with the SRE team to migrate billing to Postgres",
+         "Migrated billing to Postgres", "Migrated"),
+        ("Collaborated with designers to launch the mobile app", "Launched the mobile app",
+         "Launched"),
+        # a verb said of other people (relative clause), with no hedge word at all
+        ("Joined the team that led the Kubernetes migration", "Led the Kubernetes migration",
+         "Led"),
+        ("Reported to the manager who owned the product roadmap", "Owned the product roadmap",
+         "Owned"),
+        ("Member of the group that shipped the mobile app", "Shipped the mobile app", "Shipped"),
+        # a later clause is checked too; a relative clause continues past "and"
+        ("Wrote the runbook, and supported engineers who architected the data platform",
+         "Wrote the runbook and architected the data platform", "architected"),
+        ("Assisted the team that designed and launched the mobile app",
+         "Launched the mobile app", "Launched"),
+        # several hedged verbs: each one is reported
+        ("Helped design and build the billing API", "Designed and built the billing API",
+         "Designed"),
+    ],
+)  # fmt: skip
+def test_agency_inflation_by_deletion_rejected(
+    vocab: SkillVocab, source: str, text: str, word: str
+) -> None:
+    problems = rephrase_problems(text, source, vocab)
+    assert any(p.startswith(f"'{word}' overstates ownership") for p in problems), problems
+
+
+@pytest.mark.parametrize(
+    ("source", "text"),
+    [
+        # the hedge is kept, or swapped within its closed synonym group
+        ("Helped design the billing API", "Helped design the billing API"),
+        ("Helped design the billing API", "Supported design of the billing API"),
+        ("Assisted the team that led the Kubernetes migration",
+         "Assisted the team that led the Kubernetes migration"),
+        ("Co-led the Kubernetes migration", "Co-led the Kubernetes migration"),
+        ("Helped design the billing API and docs", "Helped design the API and docs"),
+        # the hedge governs only its own clause: the author's other claims stay their own
+        ("Helped design the billing API and documented its endpoints",
+         "Documented the billing API endpoints"),
+        ("As part of the Kubernetes migration, rewrote the deploy scripts",
+         "Rewrote the deploy scripts"),
+        ("Rewrote the deploy scripts as part of the Kubernetes migration",
+         "Rewrote the deploy scripts"),
+        ("Built a tool that helped support agents resolve tickets",
+         "Built a tool for support agents"),
+        # a hedge word inside a hyphenated compound noun is not a hedge
+        ("Wrote customer-support macros and docs", "Wrote docs and macros for customer support"),
+        # a relative clause about a thing (not people) is the author's own result
+        ("Built a dashboard that reduced triage time 40%",
+         "Reduced triage time 40% with a dashboard"),
+        # the author's own verb is kept, objects that came from a relative clause are fine
+        ("Mentored 3 interns who built the onboarding tool",
+         "Mentored 3 interns on the onboarding tool"),
+        # the source's own leading verb, with reordering
+        ("Led a team of 4 to write a C++ chess engine",
+         "Led a team of 4 to build a C++ chess engine"),
+    ],
+)  # fmt: skip
+def test_agency_preserving_rephrases_pass(vocab: SkillVocab, source: str, text: str) -> None:
+    assert rephrase_problems(text, source, vocab) == []
+
+
+def test_achieved_for_contributed_is_a_new_word(vocab: SkillVocab) -> None:
+    problems = rephrase_problems(
+        "Achieved a 30% latency reduction", "Contributed to a 30% latency reduction", vocab
+    )
+    assert "word 'Achieved' is not in the source" in problems
+
+
+def test_agency_inflation_in_summary_rejected(vocab: SkillVocab) -> None:
+    sources = ["Helped design the billing API.", "Assisted the team that led the migration."]
+    assert summary_problems("Helped design the billing API.", sources, vocab) == []
+    [problem] = summary_problems("Led the migration.", sources, vocab)
+    assert "overstates ownership" in problem
+
+
+def test_dropped_negation_is_a_verifier_relation(vocab: SkillVocab) -> None:
+    """Negation drops are owned by :mod:`app.verify.relations` (not duplicated here)."""
+    from app.verify.verifier import Verifier
+
+    verdict = Verifier().verify(
+        "Responsible for on-call rotations", ["Not responsible for on-call rotations"], vocab=vocab
+    )
+    failed = {c.name: c.problems for c in verdict.checks if not c.passed}
+    assert "negation 'not' from the source is dropped" in failed["relations"]
+
+
+def test_verifier_rephrase_check_catches_relative_clause_ownership(vocab: SkillVocab) -> None:
+    from app.verify.verifier import Verifier
+
+    verdict = Verifier().verify(
+        "Owned the product roadmap",
+        ["Reported to the manager who owned the product roadmap"],
+        vocab=vocab,
+    )
+    failed = {c.name: c.problems for c in verdict.checks if not c.passed}
+    assert any("'Owned' overstates ownership" in p for p in failed["rephrase"])
