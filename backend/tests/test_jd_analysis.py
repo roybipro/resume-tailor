@@ -179,7 +179,7 @@ def api(db_session: Session) -> TestClient:
     app.dependency_overrides[jobs.cache_dep] = InMemoryJDCache
     app.dependency_overrides[jobs.recorder_dep] = InMemoryRunRecorder
     app.dependency_overrides[jobs.rate_limit_dep] = lambda: None
-    return TestClient(app)
+    return TestClient(app, headers={"X-RT-Client": "test"})
 
 
 @pytest.mark.db
@@ -212,9 +212,14 @@ def test_api_provider_failure_is_502(api: TestClient) -> None:
 def test_live_anthropic_jd_analysis() -> None:  # pragma: no cover - opt-in, never run by default
     import os
 
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        pytest.skip("ANTHROPIC_API_KEY not set")
     from app.core.config import Settings
+
+    if not (
+        os.environ.get("ANTHROPIC_API_KEY")
+        or os.environ.get("RT_ANTHROPIC_API_KEY")
+        or Settings().anthropic_api_key
+    ):
+        pytest.skip("ANTHROPIC_API_KEY / RT_ANTHROPIC_API_KEY not set")
     from app.llm.registry import get_provider
 
     a = analyze_jd(

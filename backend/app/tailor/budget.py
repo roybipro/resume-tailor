@@ -21,6 +21,7 @@ entries reserved as the only shown evidence for a JD requirement, see
 relevant first; such drops are flagged on the :class:`DropStep` (``protected=True``).
 """
 
+import logging
 import math
 from collections.abc import Callable, Mapping
 from collections.abc import Set as AbstractSet
@@ -28,6 +29,8 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from app.schemas.tailored import TailoredEntry, TailoredResume, TailoredSection
+
+log = logging.getLogger(__name__)
 
 PageCounter = Callable[[TailoredResume], int]
 """Renders the resume and returns its page count (>= 1). Supplied by the PDF renderer."""
@@ -261,6 +264,22 @@ class PageBudget:
                     return FitResult(current, applied, True, estimate_lines(current))
             return FitResult(current, applied, False, estimate_lines(current))
 
+        try:
+            return self._fit_with_counter(resume, steps, page_counter)
+        except Exception as exc:
+            # Imported lazily: the renderer is optional and must not be a hard dependency here.
+            from app.render.typst import RenderBusyError, RenderError
+
+            if not isinstance(exc, RenderError | RenderBusyError):
+                raise
+            log.warning(
+                "page counter failed (%s); falling back to the line estimate", type(exc).__name__
+            )
+            return self.fit(resume, None, relevance=relevance, slack=slack, protected=protected)
+
+    def _fit_with_counter(
+        self, resume: TailoredResume, steps: list[DropStep], page_counter: PageCounter
+    ) -> FitResult:
         def pages_after(k: int) -> tuple[TailoredResume, int]:
             candidate = apply_drops(resume, steps[:k])
             return candidate, page_counter(candidate)

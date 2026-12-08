@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app import __version__
 from app.api.applications import router as applications_router
@@ -14,7 +15,7 @@ from app.api.uploads import PARSE_PATH, too_large_detail
 from app.api.uploads import router as uploads_router
 from app.api.verify import router as verify_router
 from app.core.config import get_settings
-from app.core.limits import MULTIPART_OVERHEAD, BodySizeLimitMiddleware
+from app.core.limits import MULTIPART_OVERHEAD, BodySizeLimitMiddleware, ClientHeaderMiddleware
 
 
 def _upload_body_limit() -> int:
@@ -31,12 +32,17 @@ def create_app() -> FastAPI:
         max_bytes=_upload_body_limit,
         detail=too_large_detail,
     )
+    # State-changing requests need a custom header, which forces a CORS preflight for any
+    # cross-site caller; CORS then refuses it. Inside CORS so the 403 carries CORS headers.
+    application.add_middleware(ClientHeaderMiddleware)
+    # Reject unexpected Host headers (DNS rebinding).
+    application.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_credentials=False,  # no cookies or auth; never grant credentialed cross-origin access
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Content-Type", "Accept"],
+        allow_headers=["Content-Type", "Accept", "X-RT-Client"],
     )
 
     application.include_router(uploads_router)

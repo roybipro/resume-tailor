@@ -462,8 +462,8 @@ def evaluate_jd(
 
 def configure_provider(client: TestClient, provider: str) -> TestClient:
     """``fake`` is the offline provider. ``anthropic`` / ``ollama`` use the app's own settings
-    (``RT_ANTHROPIC_MODEL``, ``RT_OLLAMA_*``, ``ANTHROPIC_API_KEY``) and fail fast if they are
-    unavailable."""
+    (``RT_ANTHROPIC_MODEL``, ``RT_OLLAMA_*``, ``RT_ANTHROPIC_API_KEY`` or ``ANTHROPIC_API_KEY``)
+    and fail fast if they are unavailable."""
     if provider not in PROVIDERS:
         raise ValueError(f"unknown provider '{provider}' (expected one of {', '.join(PROVIDERS)})")
     if provider == "fake":

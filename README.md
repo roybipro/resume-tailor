@@ -24,7 +24,11 @@ npm install
 npm run dev
 ```
 
-Copy `.env.example` to `.env` to override any `RT_*` setting. The default LLM provider is `fake`; no API key is needed to run or test.
+The database listens on `127.0.0.1:5434` only (not on your LAN). Its default password is `resume`; to change it, set `RT_DB_PASSWORD` before the first `docker compose up` (an existing volume keeps its old password) and use the same password in `RT_DATABASE_URL`.
+
+The API has no login, so it only answers requests whose `Host` is in `RT_ALLOWED_HOSTS` (default: localhost, 127.0.0.1, [::1]) and rejects POST/PUT/PATCH/DELETE without an `X-RT-Client` header (the web app and extension send it); custom API clients must send it too.
+
+Copy `.env.example` to `.env` to override any `RT_*` setting. For the Anthropic provider put `RT_ANTHROPIC_API_KEY=...` in `.env` (an exported `ANTHROPIC_API_KEY` also works). The default LLM provider is `fake`; no API key is needed to run or test.
 
 Tests and checks:
 
@@ -107,7 +111,7 @@ Results: [docs/EVAL.md](docs/EVAL.md). The script exits non-zero only if an MVP-
 - [Agent log](docs/AGENT_LOG.md)
 - [Evaluation results](docs/EVAL.md)
 - [Research write-up](docs/RESEARCH.md)
-- [MVP acceptance results](docs/ACCEPTANCE.md) (regenerate with `cd backend && uv run python scripts/acceptance_report.py`); opt-in live run against a real model: `RT_ACCEPTANCE_PROVIDER=anthropic uv run --extra anthropic python scripts/acceptance_report.py` (needs `ANTHROPIC_API_KEY`, writes `docs/ACCEPTANCE_LIVE.md`), live tests: `uv run --extra anthropic pytest -m live`
+- [MVP acceptance results](docs/ACCEPTANCE.md) (regenerate with `cd backend && uv run python scripts/acceptance_report.py`); opt-in live run against a real model: `RT_ACCEPTANCE_PROVIDER=anthropic uv run --extra anthropic python scripts/acceptance_report.py` (needs `RT_ANTHROPIC_API_KEY` or `ANTHROPIC_API_KEY`, writes `docs/ACCEPTANCE_LIVE.md`), live tests: `uv run --extra anthropic pytest -m live`
 
 ## License
 

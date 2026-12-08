@@ -255,7 +255,9 @@ def acceptance_client(provider: str = "fake") -> Iterator[TestClient]:
     application = create_app()
     application.dependency_overrides[get_db] = lambda: session
     try:
-        with TestClient(application) as client:
+        with TestClient(
+            application, base_url="http://localhost", headers={"X-RT-Client": "eval"}
+        ) as client:
             yield configure(client, provider)
     finally:
         session.close()

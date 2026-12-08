@@ -191,3 +191,49 @@ def test_registry_picks_provider() -> None:
     assert ollama.name == "ollama" and ollama.model == "m1"
     with pytest.raises(LLMUnavailableError):
         get_provider(Settings(llm_provider="nope"))
+
+
+def _fake_sdk(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    calls: list[dict[str, Any]] = []
+
+    def ctor(**kwargs: Any) -> Any:
+        calls.append(kwargs)
+        return SimpleNamespace(messages=None)
+
+    monkeypatch.setitem(sys.modules, "anthropic", SimpleNamespace(Anthropic=ctor))
+    return calls
+
+
+def test_anthropic_provider_passes_configured_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.llm.registry import get_provider
+
+    calls = _fake_sdk(monkeypatch)
+    settings = Settings(
+        _env_file=None,  # type: ignore[call-arg]
+        llm_provider="anthropic",
+        anthropic_api_key="sk-test-123",  # type: ignore[arg-type]
+    )
+    assert "sk-test-123" not in repr(settings)
+    get_provider(settings)
+    assert calls[0]["api_key"] == "sk-test-123"
+
+
+def test_anthropic_provider_without_key_leaves_sdk_env_lookup(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.llm.registry import get_provider
+
+    calls = _fake_sdk(monkeypatch)
+    get_provider(Settings(_env_file=None, llm_provider="anthropic"))  # type: ignore[call-arg]
+    assert "api_key" not in calls[0]
+
+
+def test_anthropic_client_failure_message_names_both_vars(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def boom(**kwargs: Any) -> Any:
+        raise RuntimeError("no key")
+
+    monkeypatch.setitem(sys.modules, "anthropic", SimpleNamespace(Anthropic=boom))
+    with pytest.raises(LLMUnavailableError, match="RT_ANTHROPIC_API_KEY.*ANTHROPIC_API_KEY"):
+        AnthropicProvider("claude-test")

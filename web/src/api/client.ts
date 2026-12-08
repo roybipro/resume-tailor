@@ -75,7 +75,9 @@ async function toApiError(res: Response): Promise<ApiError> {
 async function send(path: string, init?: RequestInit): Promise<Response> {
   let res: Response;
   try {
-    res = await fetch(`${API_BASE}${path}`, init);
+    const headers = new Headers(init?.headers);
+    headers.set("X-RT-Client", "web");
+    res = await fetch(`${API_BASE}${path}`, { ...init, headers });
   } catch {
     throw new ApiError(
       0,

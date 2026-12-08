@@ -234,3 +234,20 @@ def test_tailor_accepts_template_and_uses_it_for_page_budget(
     assert bad.status_code == 422
     if typst_available():
         assert seen == ["compact"]
+
+
+def test_tailor_survives_render_failure_during_fitting(
+    client: TestClient, sample_profile_data: dict[str, object]
+) -> None:
+    from app.api import tailor as tailor_api
+    from app.render.typst import RenderError
+
+    def broken(resume: object) -> int:
+        raise RenderError("typst exploded")
+
+    profile_id = _profile_id(client, sample_profile_data)
+    job_id = _job_id(client)
+    overrides = client.app.dependency_overrides  # type: ignore[attr-defined]
+    overrides[tailor_api.page_counter_dep] = lambda: broken
+    response = client.post("/tailor", json={"profile_id": profile_id, "job_id": job_id})
+    assert response.status_code == 200, response.text

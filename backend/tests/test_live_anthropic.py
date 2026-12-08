@@ -14,12 +14,18 @@ from pydantic import BaseModel
 
 from app.core.config import Settings
 from app.eval import acceptance as acc
-from app.llm.anthropic_provider import AnthropicProvider
 from app.llm.base import Message
 
 pytestmark = [
     pytest.mark.live,
-    pytest.mark.skipif(not os.environ.get("ANTHROPIC_API_KEY"), reason="ANTHROPIC_API_KEY not set"),
+    pytest.mark.skipif(
+        not (
+            os.environ.get("ANTHROPIC_API_KEY")
+            or os.environ.get("RT_ANTHROPIC_API_KEY")
+            or Settings().anthropic_api_key
+        ),
+        reason="ANTHROPIC_API_KEY / RT_ANTHROPIC_API_KEY not set",
+    ),
     pytest.mark.skipif(
         importlib.util.find_spec("anthropic") is None,
         reason="anthropic package missing (uv sync --extra anthropic)",
@@ -35,7 +41,9 @@ class Capital(BaseModel):
 
 
 def test_live_structured_json_call() -> None:
-    provider = AnthropicProvider(Settings().anthropic_model)
+    from app.llm.registry import get_provider
+
+    provider = get_provider(Settings(llm_provider="anthropic"))
     result = provider.complete_json(
         system="Answer the question.",
         messages=[Message("user", "What is the capital of France?")],

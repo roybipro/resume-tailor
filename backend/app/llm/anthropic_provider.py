@@ -31,7 +31,14 @@ INSTALL_HINT = (
 class AnthropicProvider(JSONProvider):
     name = "anthropic"
 
-    def __init__(self, model: str, *, client: Any | None = None, timeout: float = 120.0) -> None:
+    def __init__(
+        self,
+        model: str,
+        *,
+        client: Any | None = None,
+        timeout: float = 120.0,
+        api_key: str | None = None,
+    ) -> None:
         self.model = model
         if client is None:
             try:
@@ -39,12 +46,15 @@ class AnthropicProvider(JSONProvider):
             except ImportError as exc:
                 raise LLMUnavailableError(INSTALL_HINT) from exc
             try:
-                # The SDK reads ANTHROPIC_API_KEY from the environment itself.
-                client = anthropic.Anthropic(timeout=timeout)
+                # Without an explicit key the SDK reads ANTHROPIC_API_KEY from the environment.
+                kwargs: dict[str, Any] = {"timeout": timeout}
+                if api_key:
+                    kwargs["api_key"] = api_key
+                client = anthropic.Anthropic(**kwargs)
             except Exception as exc:
                 raise LLMUnavailableError(
                     f"Could not create the Anthropic client ({type(exc).__name__}); "
-                    "is ANTHROPIC_API_KEY set?"
+                    "is RT_ANTHROPIC_API_KEY (or ANTHROPIC_API_KEY) set?"
                 ) from exc
         self._client = client
 

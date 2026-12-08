@@ -126,3 +126,34 @@ def test_impossible_budget_still_keeps_floor(sample_profile_data: dict[str, Any]
 def test_page_budget_rejects_other_sizes() -> None:
     with pytest.raises(ValueError):
         PageBudget(3)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("error", ["render", "busy"])
+def test_fit_falls_back_to_estimate_when_renderer_fails(
+    sample_profile_data: dict[str, Any], error: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    from app.render.typst import RenderBusyError, RenderError
+
+    profile = _big_profile(sample_profile_data)
+    resume = build_resume(profile, _everything(profile))
+
+    def broken(candidate: TailoredResume) -> int:
+        raise RenderError("boom") if error == "render" else RenderBusyError("busy")
+
+    with caplog.at_level("WARNING"):
+        result = PageBudget(1).fit(resume, broken)
+    expected = PageBudget(1).fit(resume, None)
+    assert result.fits == expected.fits
+    assert [s.id for s in result.dropped] == [s.id for s in expected.dropped]
+    assert any("falling back" in r.message for r in caplog.records)
+
+
+def test_fit_does_not_swallow_other_counter_errors(sample_profile_data: dict[str, Any]) -> None:
+    profile = _big_profile(sample_profile_data)
+    resume = build_resume(profile, _everything(profile))
+
+    def broken(candidate: TailoredResume) -> int:
+        raise ValueError("bug")
+
+    with pytest.raises(ValueError):
+        PageBudget(1).fit(resume, broken)

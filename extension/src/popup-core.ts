@@ -59,7 +59,7 @@ export async function postDraft(backendUrl: string, payload: DraftPayload): Prom
   try {
     res = await fetch(`${backendUrl}/jobs/drafts`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-RT-Client": "extension" },
       body: JSON.stringify(payload),
     });
   } catch {

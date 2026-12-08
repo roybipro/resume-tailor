@@ -15,6 +15,8 @@ TEST_DATABASE_URL = os.getenv("RT_TEST_DATABASE_URL") or DEFAULT_TEST_DATABASE_U
 # Point the app at the dedicated test database before any app module reads its settings, so the
 # dev database is never touched by the test suite.
 os.environ["RT_DATABASE_URL"] = TEST_DATABASE_URL
+# The Starlette TestClient sends Host: testserver.
+os.environ["RT_ALLOWED_HOSTS"] = '["localhost", "127.0.0.1", "[::1]", "testserver"]'
 
 from alembic.config import Config  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -25,6 +27,7 @@ from app.main import create_app  # noqa: E402
 from app.schemas.profile import MasterProfile  # noqa: E402
 
 FIXTURES = Path(__file__).parent / "fixtures"
+CLIENT_HEADERS = {"X-RT-Client": "test"}
 
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -32,7 +35,7 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 
 @pytest.fixture
 def client() -> Iterator[TestClient]:
-    with TestClient(create_app()) as test_client:
+    with TestClient(create_app(), headers=CLIENT_HEADERS) as test_client:
         yield test_client
 
 
@@ -68,7 +71,7 @@ def db_client(db_session: Session) -> Iterator[TestClient]:
     """TestClient whose ``get_db`` yields the rolled-back-per-test ``db_session``."""
     application = create_app()
     application.dependency_overrides[get_db] = lambda: db_session
-    with TestClient(application) as test_client:
+    with TestClient(application, headers=CLIENT_HEADERS) as test_client:
         yield test_client
 
 
