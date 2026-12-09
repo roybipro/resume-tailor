@@ -47,7 +47,7 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
-      - uses: typst-community/setup-typst@v4
+      - uses: typst-community/setup-typst@v5
         if: env.HAS_KEY == 'yes'
       - name: Install fonts
         if: env.HAS_KEY == 'yes'
