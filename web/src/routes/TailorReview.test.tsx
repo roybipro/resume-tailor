@@ -21,6 +21,7 @@ const safe: Item = {
   flags: [],
   decision: null,
   effective_text: "Designed the API with Flask",
+  edited: false,
 };
 const flagged: Item = {
   bullet_id: "b2",
@@ -35,6 +36,7 @@ const flagged: Item = {
   flags: ["skills: Docker not in source"],
   decision: null,
   effective_text: "Shipped the second thing",
+  edited: false,
 };
 const same: Item = {
   bullet_id: "b3",
@@ -46,11 +48,15 @@ const same: Item = {
   flags: [],
   decision: null,
   effective_text: "Kept the third thing",
+  edited: false,
 };
 
 function diff(items: Item[]): DiffOut {
   const count = (s: string) => items.filter((i) => i.status === s).length;
-  const changed = items.filter((i) => i.status === "rephrased" || i.status === "flagged");
+  const changed = items.filter(
+    (i) => !i.edited && (i.status === "rephrased" || i.status === "flagged"),
+  );
+  const edited = items.filter((i) => i.edited);
   return {
     tailored_id: "t1",
     summary: null,
@@ -70,7 +76,10 @@ function diff(items: Item[]): DiffOut {
       accepted: changed.filter((i) => i.decision === "accept").length,
       rejected: changed.filter((i) => i.decision === "reject").length,
       undecided: changed.filter((i) => i.decision === null).length,
+      edited: edited.length,
+      edit_warnings: edited.filter((i) => (i.edit_warnings ?? []).length > 0).length,
     },
+    edit_count: edited.length,
   };
 }
 
@@ -101,7 +110,8 @@ describe("TailorReview", () => {
     expect(within(second).getByText("The export will use your original text.")).toBeInTheDocument();
 
     const third = screen.getByText("Source: b3").closest("li")!;
-    expect(within(third).queryByRole("button")).toBeNull();
+    // Unchanged bullets have no accept/reject, only free-text editing.
+    expect(within(third).getAllByRole("button").map((b) => b.textContent)).toEqual(["Edit text"]);
     expect(await axe(container)).toHaveNoViolations();
   });
 
@@ -225,5 +235,149 @@ describe("TailorReview", () => {
     expect(
       screen.getByRole("button", { name: "Accept change: Built the API with Flask (item 2)" }),
     ).toBeInTheDocument();
+  });
+});
+
+const MY_TEXT = "Built the API with Flask and Terraform for 900 users";
+const editedWithWarnings: Item = {
+  ...safe,
+  edited: true,
+  edited_text: MY_TEXT,
+  edit_warnings: [
+    "numbers: number '900' is not in the source",
+    "skills: skill 'Terraform' is not in the source",
+  ],
+  effective_text: MY_TEXT,
+  ops: [
+    { op: "equal", text: "Built the API with Flask" },
+    { op: "insert", text: " and Terraform for 900 users" },
+  ],
+};
+
+function editBody(call: { body: BodyInit | null | undefined } | undefined) {
+  return JSON.parse(String(call?.body)) as { text: string };
+}
+
+describe("TailorReview bullet editing", () => {
+  it("edits a bullet with the keyboard, saves, shows grounding warnings and restores focus", async () => {
+    const after = diff([editedWithWarnings, flagged, same]);
+    const { calls } = mockFetch([
+      { path: "/tailored/t1/diff", body: initial },
+      { method: "PUT", path: "/tailored/t1/bullets/b1/edit", body: after },
+    ]);
+    const { container } = renderApp("/tailored/t1/review");
+    const edit = await screen.findByRole("button", { name: "Edit text: Built the API with Flask" });
+    edit.focus();
+    await userEvent.keyboard("{Enter}");
+
+    const field = screen.getByRole("textbox", { name: "Your text for: Built the API with Flask" });
+    expect(field).toHaveFocus();
+    expect(field).toHaveValue(safe.effective_text);
+    expect(field).toHaveAccessibleDescription(/checked against your original bullet/);
+    expect(await axe(container)).toHaveNoViolations();
+
+    await userEvent.clear(field);
+    await userEvent.type(field, `  ${MY_TEXT}  `);
+    await userEvent.click(screen.getByRole("button", { name: "Save your text: Built the API with Flask" }));
+
+    await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
+    const put = calls.find((c) => c.method === "PUT");
+    expect(put?.url).toBe("/tailored/t1/bullets/b1/edit");
+    expect(editBody(put)).toEqual({ text: MY_TEXT });
+
+    const li = screen.getByText("Source: b1").closest("li")!;
+    expect(li).toHaveClass("is-flagged");
+    expect(within(li).getByText("Edited by you")).toBeInTheDocument();
+    expect(li).toHaveTextContent(
+      "Not backed by your original bullet: numbers: number '900' is not in the source; skills: skill 'Terraform' is not in the source",
+    );
+    expect(within(li).getByText(/Your text is exported as written/)).toBeInTheDocument();
+    expect(li.querySelector("ins")).toHaveTextContent("added: and Terraform for 900 users");
+    // Accept/reject is replaced by edit + revert for an edited bullet.
+    expect(within(li).queryByRole("button", { name: /Accept change/ })).toBeNull();
+    expect(
+      within(li).getByRole("button", { name: "Revert to generated text: Built the API with Flask" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Saved your text for b1. Warning: numbers: number '900' is not in the source",
+    );
+    expect(screen.getByText(/Edited by you: 1 \(with warnings: 1\) · Edits saved: 1/)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Edit text: Built the API with Flask" })).toHaveFocus(),
+    );
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("Escape and Cancel close the editor without saving and return focus", async () => {
+    const { calls } = mockFetch([{ path: "/tailored/t1/diff", body: initial }]);
+    renderApp("/tailored/t1/review");
+    await userEvent.click(await screen.findByRole("button", { name: "Edit text: Kept the third thing" }));
+    const field = screen.getByRole("textbox", { name: "Your text for: Kept the third thing" });
+    await userEvent.type(field, " changed");
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("textbox")).toBeNull();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Edit text: Kept the third thing" })).toHaveFocus(),
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("Edit cancelled.");
+
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByRole("textbox")).toHaveValue("Kept the third thing");
+    await userEvent.click(screen.getByRole("button", { name: "Cancel editing: Kept the third thing" }));
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(calls.filter((c) => c.method !== "GET")).toHaveLength(0);
+  });
+
+  it("rejects empty text with an inline, described error and sends nothing", async () => {
+    const { calls } = mockFetch([{ path: "/tailored/t1/diff", body: initial }]);
+    renderApp("/tailored/t1/review");
+    await userEvent.click(await screen.findByRole("button", { name: "Edit text: Built the API with Flask" }));
+    const field = screen.getByRole("textbox");
+    await userEvent.clear(field);
+    await userEvent.type(field, "   ");
+    await userEvent.keyboard("{Enter}"); // newline in the textarea, not a submit
+    await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveAccessibleDescription(/Enter the text for this bullet, or cancel\./);
+    expect(field).toHaveFocus();
+    expect(calls.filter((c) => c.method !== "GET")).toHaveLength(0);
+  });
+
+  it("keeps the editor open and shows an alert when saving fails", async () => {
+    mockFetch([
+      { path: "/tailored/t1/diff", body: initial },
+      { method: "PUT", path: "/tailored/t1/bullets/b1/edit", status: 404, body: { detail: "Bullet not found in this resume." } },
+    ]);
+    renderApp("/tailored/t1/review");
+    await userEvent.click(await screen.findByRole("button", { name: "Edit text: Built the API with Flask" }));
+    await userEvent.type(screen.getByRole("textbox"), " today");
+    await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not save: Bullet not found in this resume.");
+    expect(screen.getByRole("textbox")).toHaveValue(`${safe.effective_text} today`);
+  });
+
+  it("reverts an edited bullet to the generated text", async () => {
+    const { calls } = mockFetch([
+      { path: "/tailored/t1/diff", body: diff([editedWithWarnings, flagged, same]) },
+      { method: "DELETE", path: "/tailored/t1/bullets/b1/edit", body: { ...initial, edit_count: 1 } },
+    ]);
+    renderApp("/tailored/t1/review");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Revert to generated text: Built the API with Flask" }),
+    );
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Reverted b1 to the generated text."));
+    expect(calls.find((c) => c.method === "DELETE")?.url).toBe("/tailored/t1/bullets/b1/edit");
+    const li = screen.getByText("Source: b1").closest("li")!;
+    expect(within(li).queryByText("Edited by you")).toBeNull();
+    expect(within(li).getByText("Rephrased")).toBeInTheDocument();
+    expect(within(li).getByRole("button", { name: "Edit text: Built the API with Flask" })).toHaveFocus();
+  });
+
+  it("the summary has no edit button", async () => {
+    const summary: Item = { ...same, bullet_id: "summary", source_bullet_id: "summary", original_text: "Engineer." };
+    mockFetch([{ path: "/tailored/t1/diff", body: { ...initial, summary } }]);
+    renderApp("/tailored/t1/review");
+    const li = (await screen.findByText("Summary", { selector: "strong" })).closest("li")!;
+    expect(within(li).queryByRole("button")).toBeNull();
   });
 });

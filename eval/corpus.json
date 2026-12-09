@@ -1,6 +1,14 @@
 {
   "version": 1,
   "description": "Evaluation corpus: 20 synthetic JDs. Fixture entries take golden must-have skills from backend/tests/fixtures/jds/expected.json; eval entries carry golden_must_haves inline. Golden labels are canonical names from backend/app/grounding/skills_vocab.py, taken from each JD's Qualifications section (skills required, not 'Preferred' and not responsibility-only mentions), matching the convention of expected.json. Labelled by an agent, not a human.",
+  "personas": {
+    "profiles": {
+      "student": "eval/profiles/student.json",
+      "switcher": "eval/profiles/switcher.json",
+      "researcher": "eval/profiles/researcher.json"
+    },
+    "rule": "Each JD is paired with one persona master profile (PRD personas) by a fixed rule on the corpus category and the JD's title line only, decided before any persona eval run and not changed after: (1) category 'research' -> researcher (research is the researcher persona's defining context, so it takes precedence over seniority); (2) otherwise a title containing one of the whole words Intern, Junior, New Grad, Graduate or Entry-level (case-insensitive) -> student (internships and junior roles); (3) otherwise -> switcher (roles with no junior marker, which ask for 2+ years: the early-career engineer persona). Rule (3) is a catch-all: senior titles (5+ years) and domains far from the switcher's backend-to-ML move (embedded, games, iOS, security) fit no persona well and are paired by the rule anyway."
+  },
   "categories": [
     "backend",
     "frontend",
@@ -18,67 +26,78 @@
       "id": "backend_engineer_junior",
       "source": "fixture",
       "path": "backend/tests/fixtures/jds/backend_engineer_junior.txt",
-      "category": "backend"
+      "category": "backend",
+      "persona": "student"
     },
     {
       "id": "computer_vision_engineer",
       "source": "fixture",
       "path": "backend/tests/fixtures/jds/computer_vision_engineer.txt",
-      "category": "ml"
+      "category": "ml",
+      "persona": "switcher"
     },
     {
       "id": "data_engineer",
       "source": "fixture",
       "path": "backend/tests/fixtures/jds/data_engineer.txt",
-      "category": "data"
+      "category": "data",
+      "persona": "switcher"
     },
     {
       "id": "data_scientist",
       "source": "fixture",
       "path": "backend/tests/fixtures/jds/data_scientist.txt",
-      "category": "data"
+      "category": "data",
+      "persona": "switcher"
     },
     {
       "id": "devops_engineer",
       "source": "fixture",
       "path": "backend/tests/fixtures/jds/devops_engineer.txt",
-      "category": "infra"
+      "category": "infra",
+      "persona": "switcher"
     },
     {
       "id": "frontend_engineer_junior",
       "source": "fixture",
       "path": "backend/tests/fixtures/jds/frontend_engineer_junior.txt",
-      "category": "frontend"
+      "category": "frontend",
+      "persona": "student"
     },
     {
       "id": "fullstack_engineer",
       "source": "fixture",
       "path": "backend/tests/fixtures/jds/fullstack_engineer.txt",
-      "category": "fullstack"
+      "category": "fullstack",
+      "persona": "switcher"
     },
     {
       "id": "ml_engineer_intern",
       "source": "fixture",
       "path": "backend/tests/fixtures/jds/ml_engineer_intern.txt",
-      "category": "ml"
+      "category": "ml",
+      "persona": "student"
     },
     {
       "id": "ml_platform_engineer_senior",
       "source": "fixture",
       "path": "backend/tests/fixtures/jds/ml_platform_engineer_senior.txt",
-      "category": "infra"
+      "category": "infra",
+      "persona": "switcher"
     },
     {
       "id": "nlp_research_intern",
       "source": "fixture",
       "path": "backend/tests/fixtures/jds/nlp_research_intern.txt",
-      "category": "research"
+      "category": "research",
+      "persona": "researcher"
     },
     {
       "id": "analytics_engineer",
       "source": "eval",
       "path": "eval/jds/analytics_engineer.txt",
       "category": "data",
+      "persona": "switcher",
       "golden_must_haves": [
         "SQL",
         "dbt",
@@ -91,6 +110,7 @@
       "source": "eval",
       "path": "eval/jds/backend_engineer_python.txt",
       "category": "backend",
+      "persona": "switcher",
       "golden_must_haves": [
         "Python",
         "PostgreSQL",
@@ -104,6 +124,7 @@
       "source": "eval",
       "path": "eval/jds/data_analyst.txt",
       "category": "data",
+      "persona": "switcher",
       "golden_must_haves": [
         "SQL",
         "Python",
@@ -116,6 +137,7 @@
       "source": "eval",
       "path": "eval/jds/embedded_engineer.txt",
       "category": "systems",
+      "persona": "switcher",
       "golden_must_haves": [
         "C",
         "C++"
@@ -126,6 +148,7 @@
       "source": "eval",
       "path": "eval/jds/game_developer.txt",
       "category": "systems",
+      "persona": "switcher",
       "golden_must_haves": [
         "C++"
       ]
@@ -135,6 +158,7 @@
       "source": "eval",
       "path": "eval/jds/ios_developer.txt",
       "category": "mobile",
+      "persona": "switcher",
       "golden_must_haves": [
         "iOS",
         "Swift",
@@ -148,6 +172,7 @@
       "source": "eval",
       "path": "eval/jds/mlops_engineer.txt",
       "category": "infra",
+      "persona": "switcher",
       "golden_must_haves": [
         "Machine Learning",
         "Python",
@@ -164,6 +189,7 @@
       "source": "eval",
       "path": "eval/jds/research_scientist_llm.txt",
       "category": "research",
+      "persona": "researcher",
       "golden_must_haves": [
         "Machine Learning",
         "NLP",
@@ -176,6 +202,7 @@
       "source": "eval",
       "path": "eval/jds/security_engineer.txt",
       "category": "security",
+      "persona": "switcher",
       "golden_must_haves": [
         "Python",
         "AWS"
@@ -186,6 +213,7 @@
       "source": "eval",
       "path": "eval/jds/site_reliability_engineer.txt",
       "category": "infra",
+      "persona": "switcher",
       "golden_must_haves": [
         "Linux",
         "Prometheus",

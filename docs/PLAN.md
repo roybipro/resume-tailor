@@ -22,9 +22,9 @@ Source of truth for *what* to build: [PRD.md](PRD.md). This file covers *how*: a
   - Run the first live acceptance with a key: `cd backend && ANTHROPIC_API_KEY=... RT_ACCEPTANCE_PROVIDER=anthropic uv run --extra anthropic python scripts/acceptance_report.py` writes `docs/ACCEPTANCE_LIVE.md`. Then run `uv run --extra anthropic pytest -m live`.
 - **Known follow-ups:**
   - The real NLI model and real-LLM runs are unverified (no model downloads or API key in the build environment). The 8000-token thinking headroom and effort `low` are untuned.
-  - There is no free-text editing of tailored bullets.
+  - Tailored bullets can be edited as free text on the review screen (append-only `tailored_edits`, re-verified, flagged but never reverted, counted per resume). The Tailored resume page's text view still shows the generated text; its PDF preview and downloads use the edits. The summary is not editable.
   - DOCX names its CJK font explicitly (`w:eastAsia` = Noto Sans CJK SC, matching the PDF fallback, with a Microsoft YaHei `altName` in the font table). Emoji still use Word's own glyph fallback, and the DOCX has not been checked by eye in Word.
-  - The extension e2e does not cover the toolbar click's active-tab targeting (the harness redirects that query).
+  - The extension e2e covers active-tab targeting through `chrome.action.openPopup()` (the same popup bubble a toolbar click opens, with no harness override of `chrome.tabs.query`), but not the physical toolbar-button click itself, which Playwright cannot reach.
 - **Local test DBs:** parallel worktrees should set `RT_TEST_DATABASE_URL` to their own database (e.g. `resume_tailor_test_m9`) because branches can carry different migration heads. The extension e2e uses `resume_tailor_test_d` by default (`E2E_DATABASE_URL`).
 - **Issues:** milestone Mn is GitHub issue #(n+1). GitHub milestones: MVP, v1.1, v1.2, v2.
 - **Local ports:** Postgres+pgvector on 5434 (`docker compose up -d db`), backend on 8010, web on 5174 (`/api` proxied to backend).

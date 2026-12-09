@@ -1,4 +1,5 @@
-"""Accept/reject decisions on stored tailored resumes (FR-9).
+"""Accept/reject decisions on stored tailored resumes (FR-9), and the exportable view that also
+applies the user's bullet edits (:mod:`app.services.edits`).
 
 Decisions are append-only rows; the latest per target wins. Functions flush but never commit.
 """
@@ -12,8 +13,10 @@ from sqlalchemy.orm import Session
 from app.db.models import LOCAL_USER_ID, ProfileVersion, TailoredDecision
 from app.db.models import TailoredResume as TailoredResumeRow
 from app.schemas.tailored import TailoredResume
+from app.services.edits import latest_edits
 from app.services.tailoring import stored_resume
 from app.tailor.decisions import Decision, apply_decisions, target_ids
+from app.tailor.edits import apply_edits
 from app.verify.policy import export_view
 
 
@@ -64,12 +67,14 @@ def original_summary(db: Session, row: TailoredResumeRow) -> str | None:
 
 
 def decided_resume(db: Session, row: TailoredResumeRow) -> TailoredResume:
-    """The stored resume with the user's latest decisions applied (may still hold flagged text)."""
-    return apply_decisions(
+    """The stored resume with the user's latest decisions, then their bullet edits, applied
+    (may still hold unaccepted flagged text; user edits are always accepted)."""
+    decided = apply_decisions(
         stored_resume(row),
         latest_decisions(db, row.id),
         original_summary=original_summary(db, row),
     )
+    return apply_edits(decided, latest_edits(db, row.id))
 
 
 def exportable_resume(db: Session, row: TailoredResumeRow) -> TailoredResume:

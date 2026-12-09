@@ -12,7 +12,9 @@ from app.eval.original import (
     ORIGINAL_EXPERIENCE_BULLETS,
     ORIGINAL_PROJECT_BULLETS,
     ORIGINAL_PROJECTS,
+    cap_skills,
     describe,
+    fixed_count_original,
     generic_one_page,
 )
 from app.eval.unchanged import resume_from_profile
@@ -21,7 +23,13 @@ from app.jd.heuristic import analyze_heuristic
 from app.schemas.jd import JDAnalysis, Requirement
 from app.schemas.profile import MasterProfile
 from app.schemas.tailored import TailoredBullet, TailoredResume
+from app.tailor.selection import MAX_SKILL_ITEMS
 from tests.conftest import FIXTURES
+
+_HAS_TYPST = shutil.which("typst") is not None
+
+PERSONAS = ("student", "switcher", "researcher")
+PERSONA_DIR = FIXTURES.parents[2] / "eval" / "profiles"
 
 
 @pytest.fixture(scope="module")
@@ -30,11 +38,31 @@ def master() -> MasterProfile:
     return assign_missing_ids(MasterProfile.model_validate(data))
 
 
+def _persona(name: str) -> MasterProfile:
+    data = json.loads((PERSONA_DIR / f"{name}.json").read_text("utf-8"))
+    return assign_missing_ids(MasterProfile.model_validate(data))
+
+
 # ---- original resume -------------------------------------------------------------------------
 
 
+@pytest.mark.skipif(not _HAS_TYPST, reason="the typst CLI is not on PATH")
 def test_original_is_a_verbatim_subset_of_the_master(master: MasterProfile) -> None:
+    _assert_verbatim_subset(master, generic_one_page(master))
+
+
+@pytest.mark.skipif(not _HAS_TYPST, reason="the typst CLI is not on PATH")
+@pytest.mark.parametrize("persona", PERSONAS)
+def test_persona_original_is_a_strict_verbatim_subset(persona: str) -> None:
+    master = _persona(persona)
     original = generic_one_page(master)
+    _assert_verbatim_subset(master, original)
+    # Strict: the master profile holds bullets the original leaves out (US-3 superset).
+    assert len(list(original.iter_bullets())) < len(list(master.iter_bullets()))
+    assert generic_one_page(master) == original  # deterministic, no JD input
+
+
+def _assert_verbatim_subset(master: MasterProfile, original: MasterProfile) -> None:
     master_bullets = master.bullet_index()
     owners = master.bullet_owner_index()
     original_owners = original.bullet_owner_index()
@@ -50,8 +78,11 @@ def test_original_is_a_verbatim_subset_of_the_master(master: MasterProfile) -> N
         master_entries = {e.id: e for e in getattr(master, kind)}
         for entry in getattr(original, kind):
             source = master_entries[entry.id]
-            other = {"bullets"} if hasattr(entry, "bullets") else set()
+            other = {"bullets"} if hasattr(entry, "bullets") else {"items"}
             assert entry.model_dump(exclude=other) == source.model_dump(exclude=other)
+            if kind == "skills":  # capped: a prefix of the group's items, in profile order
+                assert entry.items == source.items[: len(entry.items)]
+    assert sum(len(g.items) for g in original.skills) <= MAX_SKILL_ITEMS
     assert original.basics == master.basics
     assert original.summary is None
 
@@ -84,6 +115,75 @@ def test_original_fits_one_page(master: MasterProfile, template: str) -> None:
 
     resume = resume_from_profile(generic_one_page(master))
     assert count_pages(render_pdf(resume, template=template)) == 1
+
+
+@pytest.mark.skipif(not _HAS_TYPST, reason="the typst CLI is not on PATH")
+@pytest.mark.parametrize("persona", PERSONAS)
+def test_persona_original_fits_one_page_in_the_default_template(persona: str) -> None:
+    from app.render.typst import count_pages, render_pdf
+
+    resume = resume_from_profile(generic_one_page(_persona(persona)))
+    assert count_pages(render_pdf(resume, template="classic")) == 1
+
+
+@pytest.mark.skipif(not _HAS_TYPST, reason="the typst CLI is not on PATH")
+@pytest.mark.parametrize("persona", PERSONAS)
+def test_fit_step_only_trims_the_fixed_count_original(persona: str) -> None:
+    master = _persona(persona)
+    fixed = fixed_count_original(master)
+    fitted = generic_one_page(master)
+    fixed_ids = {b.id for _, _, b in fixed.iter_bullets()}
+    assert {b.id for _, _, b in fitted.iter_bullets()} <= fixed_ids
+    assert fitted.education == fixed.education  # never trimmed
+    assert {e.id for e in fitted.experience} == {e.id for e in fixed.experience}
+    assert all(e.bullets for e in [*fitted.experience, *fitted.projects])
+
+
+# ---- fit-to-one-page rules (page count injected, no rendering) --------------------------------
+
+
+def _bullets(profile: MasterProfile) -> dict[str, int]:
+    return {e.id: len(e.bullets) for e in [*profile.experience, *profile.projects]}
+
+
+def test_fit_trims_oldest_project_bullets_first_then_experience(master: MasterProfile) -> None:
+    fixed = fixed_count_original(master)
+    total = sum(_bullets(fixed).values())
+
+    def pages_until(n_bullets: int):  # type: ignore[no-untyped-def]
+        return lambda p: 2 if sum(_bullets(p).values()) > n_bullets else 1
+
+    # One trim: the last bullet of the oldest project (proj_scholar is older than proj_infra).
+    one = generic_one_page(master, pages=pages_until(total - 1))
+    assert _bullets(one)["proj_scholar"] == ORIGINAL_PROJECT_BULLETS - 1
+    assert _bullets(one)["proj_infra"] == ORIGINAL_PROJECT_BULLETS
+    one_bullets = [
+        b.id for b in one.projects[[p.id for p in one.projects].index("proj_scholar")].bullets
+    ]
+    source = next(p for p in fixed.projects if p.id == "proj_scholar")
+    assert one_bullets == [b.id for b in source.bullets[:-1]]  # the last bullet goes
+    # Projects go down to one bullet each before any experience bullet is dropped.
+    three = generic_one_page(master, pages=pages_until(total - 3))
+    counts = _bullets(three)
+    assert counts["proj_scholar"] == counts["proj_infra"] == 1
+    assert counts["exp_bluefin"] == ORIGINAL_EXPERIENCE_BULLETS - 1  # oldest experience
+    assert counts["exp_northwind"] == ORIGINAL_EXPERIENCE_BULLETS
+
+
+def test_fit_caps_skills_and_publications_and_raises_when_it_cannot_fit(
+    master: MasterProfile,
+) -> None:
+    groups = cap_skills(master.skills, cap=7)
+    assert sum(len(g.items) for g in groups) == 7
+    assert [i for g in groups for i in g.items] == [i for g in master.skills for i in g.items][:7]
+    researcher = _persona("researcher")
+    assert len(researcher.publications) > 2
+    fitted = generic_one_page(researcher, pages=lambda p: 1)
+    kept = [p.id for p in fitted.publications]
+    newest = sorted(researcher.publications, key=lambda p: -int(p.year or 0))[:2]
+    assert sorted(kept) == sorted(p.id for p in newest)
+    with pytest.raises(ValueError, match="one page"):
+        generic_one_page(master, pages=lambda p: 2)
 
 
 # ---- measurement -----------------------------------------------------------------------------

@@ -3,6 +3,11 @@
 Builds on :mod:`app.eval.acceptance`: every JD goes through the HTTP API (analyze, tailor, PDF
 download) with the chosen provider. Nothing here raises on a missed target: results carry the
 numbers, and :func:`summarize` turns them into pass/fail rows against the MVP and v1.2 targets.
+
+Each JD is tailored from the persona master profile it is paired with in ``eval/corpus.json``
+(``persona`` per JD, chosen by the rule in ``personas.rule``); the original resume is that
+persona's generic one-page subset (:mod:`app.eval.original`). For comparison every JD is also
+run the previous way, from the single ``profile_large.json`` master profile.
 """
 
 import json
@@ -20,16 +25,22 @@ from sqlalchemy.orm import Session
 from app.api import jobs
 from app.eval import acceptance as acc
 from app.eval import measure
-from app.eval.original import describe, generic_one_page
+from app.eval.original import (
+    ORIGINAL_TEMPLATE,
+    classic_page_count,
+    describe,
+    fixed_count_original,
+    generic_one_page,
+)
 from app.eval.unchanged import resume_from_profile
 from app.grounding.ids import assign_missing_ids
 from app.grounding.skills_vocab import SkillVocab
-from app.match.coverage import score_tailored
 from app.render.ats import AtsReport, ats_check, docx_ats_check
-from app.render.typst import count_pages
+from app.render.typst import count_pages, render_pdf
 from app.schemas.jd import JDAnalysis
 from app.schemas.profile import MasterProfile
 from app.schemas.tailored import check_citations
+from app.tailor.selection import MAX_SKILL_ITEMS
 
 REPO_DIR = acc.BACKEND_DIR.parent
 CORPUS_PATH = REPO_DIR / "eval" / "corpus.json"
@@ -59,13 +70,42 @@ class CorpusEntry:
     category: str
     golden: tuple[str, ...]
     text: str
+    persona: str = ""
+    """The persona master profile this JD is paired with (``eval/corpus.json``)."""
+
+
+def _manifest(path: Path) -> dict[str, Any]:
+    data: dict[str, Any] = json.loads(path.read_text("utf-8"))
+    return data
+
+
+def persona_paths(path: Path = CORPUS_PATH) -> dict[str, str]:
+    """Persona name -> master profile path (relative to the repo), from the corpus manifest."""
+    return dict(_manifest(path)["personas"]["profiles"])
+
+
+def persona_rule(path: Path = CORPUS_PATH) -> str:
+    """The written pairing rule (JD -> persona) recorded in the corpus manifest."""
+    return str(_manifest(path)["personas"]["rule"])
+
+
+def load_persona_profiles(
+    path: Path = CORPUS_PATH, repo_dir: Path = REPO_DIR
+) -> dict[str, dict[str, Any]]:
+    """Every persona master profile named in the manifest, as raw JSON (``POST /profiles``)."""
+    return {
+        name: json.loads((repo_dir / rel).read_text("utf-8"))
+        for name, rel in persona_paths(path).items()
+    }
 
 
 def load_corpus(
     path: Path = CORPUS_PATH, repo_dir: Path = REPO_DIR, only: Sequence[str] | None = None
 ) -> list[CorpusEntry]:
-    """Read ``eval/corpus.json``. Fixture entries take golden labels from ``expected.json``."""
-    manifest = json.loads(path.read_text("utf-8"))
+    """Read ``eval/corpus.json``. Fixture entries take golden labels from ``expected.json``.
+    Every entry must name a persona listed in the manifest's ``personas.profiles``."""
+    manifest = _manifest(path)
+    personas = set(manifest["personas"]["profiles"])
     fixture_golden = acc.golden()
     entries: list[CorpusEntry] = []
     for item in manifest["jds"]:
@@ -74,6 +114,9 @@ def load_corpus(
         golden = item.get("golden_must_haves") or fixture_golden.get(item["id"])
         if not golden:
             raise ValueError(f"no golden must-haves for {item['id']}")
+        persona = item.get("persona")
+        if persona not in personas:
+            raise ValueError(f"{item['id']}: persona {persona!r} is not one of {sorted(personas)}")
         text = (repo_dir / item["path"]).read_text("utf-8")
         entries.append(
             CorpusEntry(
@@ -83,6 +126,7 @@ def load_corpus(
                 category=item["category"],
                 golden=tuple(golden),
                 text=text,
+                persona=persona,
             )
         )
     return entries
@@ -137,6 +181,21 @@ def tie_reason(original: float | None, tailored: float | None, ceiling: float | 
     return (
         "below the master-profile ceiling: the one-page tailored resume omits evidence "
         "that the full master profile contains"
+    )
+
+
+def not_improved_reason(
+    original: float | None, tailored: float | None, ceiling: float | None = None
+) -> str:
+    """Why the tailored resume is not higher than the original (empty when it is higher)."""
+    if original is None or tailored is None:
+        return "no scorable must-have in the JD analysis (counted as not higher)"
+    if tailored > original:
+        return ""
+    if tailored == original:
+        return tie_reason(original, tailored, ceiling)
+    return "the one-page tailored selection left out evidence the original shows" + (
+        f" (master-profile ceiling {ceiling:.1f}%)" if ceiling is not None else ""
     )
 
 
@@ -200,9 +259,10 @@ class JDResult:
     untagged_original: float | None
     """Ablation: same original and tailored resumes, bullet text and listed skills only."""
     untagged_tailored: float | None
-    previous_original: float | None
-    """Previous method: ``profile_sample.json`` vs the app's tailored score, no tags."""
-    previous_tailored: float | None
+    single_original: float | None
+    """Previous setup, same scorer: the generic one-page subset of ``profile_large.json``."""
+    single_tailored: float | None
+    """Previous setup: tailored from ``profile_large.json`` (max_pages=1) for the same JD."""
     precision: float
     recall: float
     missing_skills: list[str]
@@ -216,6 +276,16 @@ class JDResult:
     """The original without listed skills (no skills section, no project technologies)."""
     unresolved_sources: list[str] = field(default_factory=list)
     """Tailored ``source_bullet_id`` values not in the master profile (no tags counted)."""
+    single_ceiling: float | None = None
+    """Previous setup: the whole ``profile_large.json`` measured the same way."""
+    single_unsupported: int = 0
+    """Unsupported-claim problems of the previous-setup tailored resume (should stay 0)."""
+    fixed_original: float | None = None
+    """Sensitivity: the untrimmed fixed-count original (before the fit-to-one-page step)."""
+
+    @property
+    def persona(self) -> str:
+        return self.entry.persona
 
     @property
     def outcome(self) -> Outcome:
@@ -226,8 +296,12 @@ class JDResult:
         return coverage_outcome(self.untagged_original, self.untagged_tailored)
 
     @property
-    def previous_outcome(self) -> Outcome:
-        return coverage_outcome(self.previous_original, self.previous_tailored)
+    def fixed_outcome(self) -> Outcome:
+        return coverage_outcome(self.fixed_original, self.tailored_coverage)
+
+    @property
+    def single_outcome(self) -> Outcome:
+        return coverage_outcome(self.single_original, self.single_tailored)
 
     @property
     def unsupported_total(self) -> int:
@@ -269,54 +343,85 @@ def ats_outcomes(client: TestClient, run: acc.PipelineRun) -> dict[str, AtsOutco
     return out
 
 
-def _must_have_coverage(client: TestClient, url: str) -> float | None:
-    response = client.get(url)
-    if response.status_code != 200:
-        raise AssertionError(f"GET {url} -> {response.status_code}: {response.text[:200]}")
-    value = response.json()["must_have_coverage"]
-    return None if value is None else float(value)
-
-
-def _unchanged_coverage(profile: dict[str, Any], analysis: JDAnalysis) -> float | None:
-    """Must-have coverage of a stored profile shown as an unchanged resume (``score_tailored``)."""
-    master = assign_missing_ids(MasterProfile.model_validate(profile["current_version"]["data"]))
-    return score_tailored(resume_from_profile(master), analysis).must_have_coverage
-
-
 def stored_master(profile: dict[str, Any]) -> MasterProfile:
     """The stored profile's data with every ID assigned."""
     return assign_missing_ids(MasterProfile.model_validate(profile["current_version"]["data"]))
 
 
+@dataclass(frozen=True)
+class _Coverage:
+    original: float | None
+    tailored: float | None
+    ceiling: float | None
+    ceiling_gaps: list[str]
+
+
+_ORIGINALS: dict[str, MasterProfile] = {}
+
+
+def original_of(profile: dict[str, Any]) -> MasterProfile:
+    """The generic one-page original of a stored profile (fitting renders PDFs, so it is
+    computed once per profile content)."""
+    key = json.dumps(profile["current_version"]["data"], sort_keys=True)
+    if key not in _ORIGINALS:
+        _ORIGINALS[key] = generic_one_page(stored_master(profile))
+    return _ORIGINALS[key]
+
+
+def _coverage(run: acc.PipelineRun, profile: dict[str, Any]) -> _Coverage:
+    """Original (generic one-page subset of ``profile``), tailored and ceiling coverage, all
+    with the one measurement scorer (:mod:`app.eval.measure`) and ``profile``'s vocabulary."""
+    analysis = JDAnalysis.model_validate(run.analysis)
+    full = stored_master(profile)
+    original = resume_from_profile(original_of(profile))
+    ceiling = measure.measure_report(resume_from_profile(full), analysis, full)
+    return _Coverage(
+        original=measure.must_have_coverage(original, analysis, full),
+        tailored=measure.must_have_coverage(run.resume, analysis, full),
+        ceiling=ceiling.must_have_coverage,
+        ceiling_gaps=measure.uncovered_must_haves(ceiling),
+    )
+
+
+def _unsupported(run: acc.PipelineRun) -> tuple[list[str], list[str]]:
+    master = MasterProfile.model_validate(run.profile["current_version"]["data"])
+    return acc.bullet_problems(run.resume, master), check_citations(run.resume, master)
+
+
 def evaluate_jd(
     client: TestClient,
     entry: CorpusEntry,
-    sample_profile: dict[str, Any],
     master_profile: dict[str, Any],
+    single_profile: dict[str, Any],
 ) -> JDResult:
-    """Run one JD end to end and gather every metric input."""
+    """Run one JD end to end and gather every metric input.
+
+    ``master_profile`` is the JD's persona master profile (the measured setup: timings, claims,
+    ATS and coverage); ``single_profile`` is ``profile_large.json``, run the same way for the
+    previous single-profile comparison only."""
     run = acc.run_pipeline(client, master_profile, entry.id, text=entry.text, max_pages=1)
-    master = MasterProfile.model_validate(master_profile["current_version"]["data"])
-    unsupported = acc.bullet_problems(run.resume, master)
-    citations = check_citations(run.resume, master)
+    unsupported, citations = _unsupported(run)
 
     # One scorer for all three (app.eval.measure): what each resume shows plus the tags of the
     # profile bullets it contains. The original is the generic one-page subset of the master.
     analysis = JDAnalysis.model_validate(run.analysis)
     full = stored_master(master_profile)
-    original_resume = resume_from_profile(generic_one_page(full))
-    original = measure.must_have_coverage(original_resume, analysis, full)
-    tailored = measure.must_have_coverage(run.resume, analysis, full)
-    ceiling_report = measure.measure_report(resume_from_profile(full), analysis, full)
-    ceiling = ceiling_report.must_have_coverage
+    cov = _coverage(run, master_profile)
+    original_resume = resume_from_profile(original_of(master_profile))
+    # Sensitivity: the fixed-count original before the fit-to-one-page step (may overflow).
+    fixed_original = measure.must_have_coverage(
+        resume_from_profile(fixed_count_original(full)), analysis, full
+    )
     untagged_original = measure.must_have_coverage(original_resume, analysis, full, tags=False)
     bullets_only_original = measure.must_have_coverage(
         measure.bullets_only(original_resume), analysis, full
     )
     untagged_tailored = measure.must_have_coverage(run.resume, analysis, full, tags=False)
-    # Previous method, kept for comparison: profile_sample.json vs the app's tailored score.
-    previous_original = _unchanged_coverage(sample_profile, analysis)
-    previous_tailored = _must_have_coverage(client, f"/tailored/{run.tailored_id}/match")
+
+    # Previous setup, kept for comparison: the same JD tailored from profile_large.json.
+    single_run = acc.run_pipeline(client, single_profile, entry.id, text=entry.text, max_pages=1)
+    single = _coverage(single_run, single_profile)
+    single_unsupported = sum(len(p) for p in _unsupported(single_run))
 
     vocab = SkillVocab.default()
     expected = {vocab.canonical(s) or s for s in entry.golden}
@@ -332,13 +437,13 @@ def evaluate_jd(
         pdf_s=run.pdf_s,
         unsupported=unsupported,
         citation_problems=citations,
-        original_coverage=original,
-        tailored_coverage=tailored,
-        ceiling_coverage=ceiling,
+        original_coverage=cov.original,
+        tailored_coverage=cov.tailored,
+        ceiling_coverage=cov.ceiling,
         untagged_original=untagged_original,
         untagged_tailored=untagged_tailored,
-        previous_original=previous_original,
-        previous_tailored=previous_tailored,
+        single_original=single.original,
+        single_tailored=single.tailored,
         precision=precision,
         recall=recall,
         missing_skills=sorted(expected - got),
@@ -346,9 +451,12 @@ def evaluate_jd(
         ats=ats,
         pages=count_pages(run.pdf),
         bullets=sum(1 for _ in run.resume.iter_bullets()),
-        ceiling_gaps=measure.uncovered_must_haves(ceiling_report),
+        ceiling_gaps=cov.ceiling_gaps,
         bullets_only_original=bullets_only_original,
+        fixed_original=fixed_original,
         unresolved_sources=measure.unresolved_sources(run.resume, full),
+        single_ceiling=single.ceiling,
+        single_unsupported=single_unsupported,
     )
 
 
@@ -374,23 +482,51 @@ def configure_provider(client: TestClient, provider: str) -> TestClient:
 class EvalResult:
     provider: str
     results: list[JDResult] = field(default_factory=list)
-    original: str = ""
-    """What the original resume contains (:func:`app.eval.original.describe`)."""
+    originals: dict[str, str] = field(default_factory=dict)
+    """Persona -> what its original resume contains (:func:`app.eval.original.describe`)."""
+    single_original: str = ""
+    """What the previous setup's original (subset of ``profile_large.json``) contains."""
+    rule: str = ""
+    """The JD -> persona pairing rule from the corpus manifest."""
+    original_pages: dict[str, int] = field(default_factory=dict)
+    """Persona -> pages of its original in the default template (``classic``)."""
+    other_template_pages: dict[str, dict[str, int]] = field(default_factory=dict)
+    """Persona -> template -> pages of its original in the other templates (reported only)."""
+    fixed_pages: dict[str, int] = field(default_factory=dict)
+    """Persona -> pages of the untrimmed fixed-count original in the default template."""
 
 
 def run_eval(
     client: TestClient, entries: Sequence[CorpusEntry], provider: str = "fake"
 ) -> EvalResult:
-    """Evaluate every entry. The tailored resume is built from ``profile_large.json``
-    (max_pages=1); the original is its generic one-page subset (:mod:`app.eval.original`).
-    ``profile_sample.json`` is only used for the previous-method comparison."""
+    """Evaluate every entry. The tailored resume is built from the JD's persona master profile
+    (max_pages=1); the original is that profile's generic one-page subset
+    (:mod:`app.eval.original`). ``profile_large.json`` is run the same way for the previous
+    single-profile comparison."""
     configure_provider(client, provider)
-    sample = acc.create_profile(client, acc.profile_sample())
-    master = acc.create_profile(client, acc.profile_large())
+    raw = load_persona_profiles()
+    needed = sorted({e.persona for e in entries})
+    personas = {name: acc.create_profile(client, raw[name]) for name in needed}
+    single = acc.create_profile(client, acc.profile_large())
     return EvalResult(
         provider=provider,
-        results=[evaluate_jd(client, e, sample, master) for e in entries],
-        original=describe(generic_one_page(stored_master(master))),
+        results=[evaluate_jd(client, e, personas[e.persona], single) for e in entries],
+        originals={name: describe(original_of(p)) for name, p in personas.items()},
+        single_original=describe(original_of(single)),
+        rule=persona_rule(),
+        original_pages={name: classic_page_count(original_of(p)) for name, p in personas.items()},
+        other_template_pages={
+            name: {
+                t: count_pages(render_pdf(resume_from_profile(original_of(p)), template=t))
+                for t in TEMPLATES
+                if t != ORIGINAL_TEMPLATE
+            }
+            for name, p in personas.items()
+        },
+        fixed_pages={
+            name: classic_page_count(fixed_count_original(stored_master(p)))
+            for name, p in personas.items()
+        },
     )
 
 
@@ -414,14 +550,16 @@ def _status(ok: bool) -> Status:
 
 
 def coverage_counts(
-    results: Sequence[JDResult], method: Literal["current", "untagged", "previous"] = "current"
+    results: Sequence[JDResult],
+    method: Literal["current", "untagged", "single", "fixed"] = "current",
 ) -> dict[str, int]:
     counts = {"higher": 0, "tie": 0, "lower": 0, "n/a": 0}
     for r in results:
         outcome = {
             "current": r.outcome,
             "untagged": r.untagged_outcome,
-            "previous": r.previous_outcome,
+            "single": r.single_outcome,
+            "fixed": r.fixed_outcome,
         }[method]
         counts[outcome] += 1
     return counts
@@ -449,9 +587,13 @@ def summarize(
     fixtures = [r.outcome for r in results if r.entry.source == "fixture"]
     counts = coverage_counts(results)
     fixture_higher = sum(o == "higher" for o in fixtures)
-    previous = coverage_counts(results, "previous")
-    previous_fixtures = sum(
-        r.previous_outcome == "higher" for r in results if r.entry.source == "fixture"
+    single = coverage_counts(results, "single")
+    single_fixtures = sum(
+        r.single_outcome == "higher" for r in results if r.entry.source == "fixture"
+    )
+    fixed = coverage_counts(results, "fixed")
+    fixed_fixtures = sum(
+        r.fixed_outcome == "higher" for r in results if r.entry.source == "fixture"
     )
     coverage_result = (
         _counts_text(counts, n)
@@ -461,8 +603,10 @@ def summarize(
             if fixtures
             else "none in this run (MVP row cannot pass)"
         )
-        + f". Previous method: {_counts_text(previous, n)}"
-        + (f"; fixtures {previous_fixtures}/{len(fixtures)}" if fixtures else "")
+        + f". Previous single profile (`profile_large.json`): {_counts_text(single, n)}"
+        + (f"; fixtures {single_fixtures}/{len(fixtures)}" if fixtures else "")
+        + f". Sensitivity, untrimmed fixed-count original: {_counts_text(fixed, n)}"
+        + (f"; fixtures {fixed_fixtures}/{len(fixtures)}" if fixtures else "")
     )
 
     formats = [f for r in results for f in r.ats.values()]
@@ -545,12 +689,17 @@ def summarize(
 
 
 def _tracked_edits(tracked: dict[str, Any] | None) -> str:
-    base = "N/A offline; tracked in app (rejected suggestions in `tailored_decisions`)"
+    base = (
+        "N/A offline; tracked in app (bullet edits in `tailored_edits`, rejected suggestions "
+        "in `tailored_decisions`)"
+    )
     if not tracked or not tracked.get("tailored_resumes"):
         return base + "; no resumes in the database"
     return (
-        f"{base}; database: {tracked['rejects']} rejects over {tracked['tailored_resumes']} "
-        f"tailored resumes ({tracked['rejects_per_resume']:.2f} per resume)"
+        f"{base}; database: {tracked.get('edits', 0)} edits and {tracked['rejects']} rejects "
+        f"over {tracked['tailored_resumes']} tailored resumes "
+        f"({tracked.get('edits_per_resume', 0.0):.2f} edits, "
+        f"{tracked['rejects_per_resume']:.2f} rejects per resume)"
     )
 
 
@@ -567,15 +716,98 @@ def exit_code(rows: Sequence[MetricRow]) -> int:
     return 1 if any(r.prd and r.mvp == "FAIL" for r in rows) else 0
 
 
+@dataclass
+class PersonaSummary:
+    """Coverage outcomes of the JDs paired with one persona, against the PRD thresholds applied
+    to that subset (informational: the PRD targets themselves apply to the whole corpus)."""
+
+    persona: str
+    outcomes: list[Outcome]
+    fixture_outcomes: list[Outcome]
+    single_outcomes: list[Outcome]
+    single_fixture_outcomes: list[Outcome]
+    fixed_outcomes: list[Outcome] = field(default_factory=list)
+    """Sensitivity: outcomes against the untrimmed fixed-count original."""
+    fixed_fixture_outcomes: list[Outcome] = field(default_factory=list)
+
+    @property
+    def n(self) -> int:
+        return len(self.outcomes)
+
+    @property
+    def fixtures(self) -> int:
+        return len(self.fixture_outcomes)
+
+    @property
+    def counts(self) -> dict[str, int]:
+        return _count_outcomes(self.outcomes)
+
+    @property
+    def single_counts(self) -> dict[str, int]:
+        return _count_outcomes(self.single_outcomes)
+
+    @property
+    def fixture_higher(self) -> int:
+        return self.fixture_outcomes.count("higher")
+
+    @property
+    def single_fixture_higher(self) -> int:
+        return self.single_fixture_outcomes.count("higher")
+
+    @property
+    def mvp(self) -> Status:
+        """At least 80% of the subset's fixture JDs higher (``N/A`` without fixture JDs)."""
+        if not self.fixture_outcomes:
+            return "N/A"
+        return _status(rate_pass(self.fixture_outcomes, MVP_COVERAGE_FRACTION))
+
+    @property
+    def v12(self) -> Status:
+        return _status(rate_pass(self.outcomes, V12_COVERAGE_FRACTION))
+
+
+def _count_outcomes(outcomes: Iterable[Outcome]) -> dict[str, int]:
+    counts = {"higher": 0, "tie": 0, "lower": 0, "n/a": 0}
+    for o in outcomes:
+        counts[o] += 1
+    return counts
+
+
+def persona_summaries(results: Sequence[JDResult]) -> list[PersonaSummary]:
+    """One :class:`PersonaSummary` per persona present, in first-appearance order."""
+    out = []
+    for persona in dict.fromkeys(r.persona for r in results):
+        group = [r for r in results if r.persona == persona]
+        fixtures = [r for r in group if r.entry.source == "fixture"]
+        out.append(
+            PersonaSummary(
+                persona=persona,
+                outcomes=[r.outcome for r in group],
+                fixture_outcomes=[r.outcome for r in fixtures],
+                single_outcomes=[r.single_outcome for r in group],
+                single_fixture_outcomes=[r.single_outcome for r in fixtures],
+                fixed_outcomes=[r.fixed_outcome for r in group],
+                fixed_fixture_outcomes=[r.fixed_outcome for r in fixtures],
+            )
+        )
+    return out
+
+
 # ---- tracked-in-app metrics ------------------------------------------------------------------
 
 
 def tracked_in_app(session: Session) -> dict[str, Any]:
     """Counts of in-app signals (offline stand-ins for edits per resume and callback rate)."""
-    from app.db.models import Application, TailoredDecision
+    from app.db.models import Application, TailoredDecision, TailoredEdit
     from app.db.models import TailoredResume as TailoredRow
 
     resumes = session.scalar(select(func.count()).select_from(TailoredRow)) or 0
+    edits = (
+        session.scalar(
+            select(func.count()).select_from(TailoredEdit).where(TailoredEdit.text.is_not(None))
+        )
+        or 0
+    )
     rejects = (
         session.scalar(
             select(func.count())
@@ -589,6 +821,8 @@ def tracked_in_app(session: Session) -> dict[str, Any]:
     )
     return {
         "tailored_resumes": resumes,
+        "edits": edits,
+        "edits_per_resume": edits / resumes if resumes else 0.0,
         "rejects": rejects,
         "rejects_per_resume": rejects / resumes if resumes else 0.0,
         "applications": {str(k): int(v) for k, v in statuses.items()},
@@ -599,26 +833,58 @@ def tracked_in_app(session: Session) -> dict[str, Any]:
 
 LIMITATIONS = [
     "**Synthetic data.** The 20 JDs are invented (10 in `backend/tests/fixtures/jds/`, 10 in "
-    "`eval/jds/`), and both resumes are one fictional person: the tailored resume is selected "
-    "from `profile_large.json` (the master profile) and the original is a fixed generic "
-    "one-page subset of it (`app/eval/original.py`). The comparison therefore measures how much "
-    "JD-specific selection beats one generic selection from the same profile, not how real "
-    "users' own resumes behave; a real original may be worded differently from the master "
-    "profile or contain things it lacks. Rows where the JD yields no scorable must-have are "
-    "`n/a` and count as not higher.",
+    "`eval/jds/`). Each JD is tailored from one of three synthetic persona master profiles "
+    "(`eval/profiles/`), and its original resume is a fixed generic one-page subset of the same "
+    "profile (`app/eval/original.py`). The comparison therefore measures how much JD-specific "
+    "selection beats one generic selection from the same profile, not how real users' own "
+    "resumes behave; a real original may be worded differently from the master profile or "
+    "contain things it lacks. Rows where the JD yields no scorable must-have are `n/a` and count "
+    "as not higher.",
+    "**Persona profiles.** `student.json`, `switcher.json` and `researcher.json` were written by "
+    "an agent from the PRD personas (final-year student; early-career engineer switching domain; "
+    "researcher / PhD applicant), by their author's account (commit 60d63dd) without reading any "
+    "eval JD or label; they were not edited after the eval was run. A check (tested) finds no "
+    "5-word sequence shared between any persona "
+    "profile and any corpus JD. Realism caveats: each holds about 61 bullets over 5 experience "
+    "entries and 10 projects, several times a one-page resume and more than many real users "
+    "would keep, which gives tailoring more to choose from; the companies, dates and "
+    "publications are fictional, the style is one author's, and the bullet skill tags (counted "
+    "as evidence, see Tag counting) were assigned by the same author. The original keeps each "
+    "entry's first bullets in the order that author wrote them; if the author tended to put the "
+    "strongest, best-tagged bullets first, the original gets them for free and ties rise, a bias "
+    "in the original's favour that this eval does not measure.",
+    "**Pairing rule.** Each JD is paired with exactly one persona by a rule on its corpus "
+    "category and title only, written into `eval/corpus.json` (`personas.rule`, `persona` per "
+    "JD) before any persona run and not changed after: research category -> researcher; "
+    "otherwise a title with Intern, Junior, New Grad, Graduate or Entry-level -> student; "
+    "otherwise -> switcher. The last branch is a catch-all, so most JDs go to the switcher, "
+    "including senior roles and domains far from its backend-to-ML move (embedded, games, iOS, "
+    "security) that fit no persona well. Per-persona subsets are small, so their rates are "
+    "noisy; the PRD targets are judged on the whole corpus.",
     "**Original resume construction.** The original is derived from the master profile without "
-    "looking at any JD: no summary (it is not coverage evidence, and with it the default "
-    "template runs onto a second page); the 3 most recent experience entries (by end date, ongoing "
-    "first) with their first 3 bullets; the 2 most recent projects with their first 2 bullets; "
-    "every skill group (the tailored resume lists all of them too); education with its first "
-    "bullet; publications. Bullets keep the profile's own order, i.e. the candidate's own "
-    "priority. It renders on one page and every bullet is copied verbatim from the master "
-    "profile (both are tested). The counts (3/3, 2/2, 1) are a judgement of a typical student "
-    "one-page resume, chosen once and not tuned per JD; a different but equally reasonable "
-    "choice would move individual rows. The previous original, `profile_sample.json`, was not a "
-    "subset of the master profile (two of its bullets and one project are not in it), so it is "
-    "no longer used as the original. Switching to the subset did not remove the ties: they come "
-    "from must-haves the master profile itself does not evidence.",
+    "looking at any JD, in two steps (`app/eval/original.py`). Fixed counts: no summary (it is "
+    "not coverage evidence and costs page space); the 3 most recent experience entries (by end "
+    "date, ongoing first) with their first 3 bullets; the 2 most recent projects with their "
+    "first 2 bullets; every skill group; education with its first bullet; publications. Then "
+    "fit to one page: listed skills capped at "
+    f"{MAX_SKILL_ITEMS} in profile order (the tailored resume's cap), at most the 2 most recent "
+    "publications, then, while the default (classic) template renders more than one page, the "
+    "last bullet of the oldest entry with more than one bullet is dropped, projects before "
+    "experience (whole entries only as a last resort; education is never trimmed). Bullets keep "
+    "the profile's own order, i.e. the candidate's own priority, and every bullet is copied "
+    "verbatim from the master profile (tested). The counts (3/3, 2/2, 1) were chosen once, for "
+    "`profile_large.json`, and are not tuned per JD or per persona; a different but equally "
+    "reasonable choice would move individual rows. The fit-to-one-page step was added after "
+    "the first persona run showed the fixed-count original overflowing one page in the "
+    "default template for all three personas (education or publications spilled over) and "
+    "listing more skills than the tailored resume may. The trim order follows what a person "
+    "cuts first and was not adjusted after it was implemented, but the step itself was chosen "
+    "after seeing the first run, and it can only remove evidence from the original, so it "
+    "favours the tailored resume. {fit_results}",
+    "**Previous setup.** The `Single profile` columns rerun every JD the previous way in the "
+    "same run: tailored from `profile_large.json`, original its generic one-page subset, same "
+    "scorer. They are computed, not copied from an earlier report. The older comparison with "
+    "`profile_sample.json` (not a subset of any master profile) is no longer reported.",
     "**Fake provider.** With `--provider fake`, JD analysis is heuristic and tailoring is "
     "extractive, with no network latency and no rephrasing, so timings exclude LLM latency and "
     "the unsupported-claims count says nothing about a live model's rewording. Run with "
@@ -642,8 +908,7 @@ LIMITATIONS = [
     "bullet does not support, and the skills section is not extended with tag-only skills. "
     "With a live LLM a rewritten bullet that cites a tagged source still gets the tag's credit "
     "even if the rewrite drops the word. The `No tags` columns show the same comparison without "
-    "tags, and the `Previous` columns the old method (`profile_sample.json` vs the app's "
-    "`/tailored/{id}/match` score, no tags).",
+    "tags.",
     "**Unsupported-claims scope.** The count sums two checks. Bullets: every number and every "
     "known tool/skill in a tailored bullet must appear in its source bullet "
     "(`acceptance.bullet_problems`). Summary and citations: `check_citations` verifies each "
@@ -689,7 +954,7 @@ def coverage_analysis(results: Sequence[JDResult]) -> list[str]:
         "original resume already reaches the master profile's coverage: tailoring cannot add "
         "must-have evidence the profile does not contain (typically requirements such as years "
         "of experience, degrees, statistics or domain knowledge, which no skill bullet backs; "
-        "listed per tie above)."
+        "listed per JD above)."
     )
     if at_ceiling:
         by_bullets = [
@@ -703,17 +968,16 @@ def coverage_analysis(results: Sequence[JDResult]) -> list[str]:
         lines.append(
             f"- Of those {len(at_ceiling)}, the original's bullets alone (no skills section, no "
             f"project technologies) reach the ceiling on {len(by_bullets)}; on "
-            f"{len(needs_skills)} the listed skills, shown in full on both resumes, are needed"
+            f"{len(needs_skills)} the listed skills are needed"
             + (": " + ", ".join(r.entry.id for r in needs_skills) + "." if needs_skills else ".")
         )
         lines.append(
-            "- Interpretation (not measured): on these JDs the master profile holds no evidence "
-            "beyond the generic one-page original, so a broader master profile or JDs closer to "
-            "it, rather than a different measurement, would be needed to break the ties."
+            "- Interpretation (not measured): on these JDs the persona's master profile holds no "
+            "must-have evidence beyond its generic one-page original."
         )
     methods = (
         ("scoring without tags", "untagged_outcome"),
-        ("previous method", "previous_outcome"),
+        ("previous single-profile setup (`profile_large.json`)", "single_outcome"),
     )
     for label, attr in methods:
         changed = [r for r in scorable if getattr(r, attr) != r.outcome]
@@ -750,6 +1014,12 @@ def _clip(text: str, limit: int = 70) -> str:
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
 
+def _pages(pages: int | None) -> str:
+    if pages is None:
+        return "pages not measured"
+    return f"{pages} page{'s' if pages != 1 else ''} in the default template"
+
+
 def _fmt(value: float | None) -> str:
     return "n/a" if value is None else f"{value:.1f}"
 
@@ -774,9 +1044,19 @@ def render_report(
         + (" (offline, deterministic; no LLM API key)" if result.provider == "fake" else ""),
         f"- Corpus: {len(res)} job descriptions ({fixtures} from `backend/tests/fixtures/jds/`, "
         f"{len(res) - fixtures} from `eval/jds/`), listed in `eval/corpus.json`",
-        "- Tailored resume: selected from `profile_large.json` (master profile), max_pages=1. "
-        "Original resume: its fixed generic one-page subset (`app/eval/original.py`, no JD "
-        f"input): {result.original or 'n/a'}",
+        "- Tailored resume: selected from the JD's persona master profile (`eval/profiles/`), "
+        "max_pages=1. Original resume: that profile's fixed generic one-page subset "
+        "(`app/eval/original.py`, no JD input). Pairing rule (`eval/corpus.json`): "
+        f"{result.rule or 'n/a'}",
+        *(
+            f"- Original, {name} ({_pages(result.original_pages.get(name))}"
+            + "".join(f", {t} {n}" for t, n in result.other_template_pages.get(name, {}).items())
+            + "; untrimmed "
+            f"fixed-count original: {_pages(result.fixed_pages.get(name))}): {desc}"
+            for name, desc in result.originals.items()
+        ),
+        "- Previous setup, rerun for comparison: tailored from `profile_large.json`, original its "
+        f"generic one-page subset: {result.single_original or 'n/a'}",
         "- Coverage: one measurement scorer for original, tailored and master profile "
         "(`app/eval/measure.py`: what the resume shows plus the skill tags of the bullets it "
         "contains); see Limitations",
@@ -820,6 +1100,11 @@ def render_report(
     for r in res:
         for problem in [*r.unsupported, *r.citation_problems]:
             lines.append(f"- {r.entry.id}: {problem}")
+    lines += [
+        "",
+        "Previous-setup resumes (`profile_large.json`, comparison only), same two checks: "
+        f"{sum(r.single_unsupported for r in res)} problems across {len(res)} resumes.",
+    ]
 
     counts = coverage_counts(res)
     lines += ["", "## Must-have coverage: original vs tailored", ""]
@@ -828,40 +1113,46 @@ def render_report(
             "JD",
             "Category",
             "Source",
+            "Persona",
             "Original %",
             "Tailored %",
             "Master profile %",
             "Tailored > original",
             "No tags: orig / tailored",
-            "Previous: orig / tailored",
+            "Untrimmed orig % (sensitivity)",
+            "Single profile: orig / tailored / master",
         ],
         [
             [
                 r.entry.id,
                 r.entry.category,
                 r.entry.source,
+                r.persona,
                 _fmt(r.original_coverage),
                 _fmt(r.tailored_coverage),
                 _fmt(r.ceiling_coverage),
                 _OUTCOME_CELL[r.outcome],
                 f"{_fmt(r.untagged_original)} / {_fmt(r.untagged_tailored)} "
                 f"({_OUTCOME_CELL[r.untagged_outcome]})",
-                f"{_fmt(r.previous_original)} / {_fmt(r.previous_tailored)} "
-                f"({_OUTCOME_CELL[r.previous_outcome]})",
+                f"{_fmt(r.fixed_original)} ({_OUTCOME_CELL[r.fixed_outcome]})",
+                f"{_fmt(r.single_original)} / {_fmt(r.single_tailored)} / "
+                f"{_fmt(r.single_ceiling)} ({_OUTCOME_CELL[r.single_outcome]})",
             ]
             for r in res
         ],
     )
     untagged = coverage_counts(res, "untagged")
-    previous = coverage_counts(res, "previous")
+    single = coverage_counts(res, "single")
     lines += [
         "",
         f"Higher: {counts['higher']}, ties: {counts['tie']}, lower: {counts['lower']}, "
         f"not scorable (counted as not higher): {counts['n/a']}. These decide the targets.",
         "",
         f"- Without tags (same original and tailored resumes): {_counts_text(untagged, len(res))}.",
-        f"- Previous method (`profile_sample.json` as the original, no tags): "
-        f"{_counts_text(previous, len(res))}.",
+        "- Sensitivity, untrimmed fixed-count original (before the fit-to-one-page step; may "
+        f"run past one page): {_counts_text(coverage_counts(res, 'fixed'), len(res))}.",
+        "- Previous single-profile setup (`profile_large.json` for every JD, rerun in this run, "
+        f"same scorer): {_counts_text(single, len(res))}.",
         f"- Tailored bullets citing a source ID not in the master profile (no tags counted): "
         f"{sum(len(r.unresolved_sources) for r in res)}"
         + "".join(
@@ -871,26 +1162,61 @@ def render_report(
         )
         + ".",
     ]
-    ties = [r for r in res if r.outcome == "tie"]
-    if ties:
-        lines += ["", "Ties (reported separately, not counted as higher):", ""]
+
+    lines += ["", "### Per persona", ""]
+    lines += [
+        "The PRD thresholds applied to each persona's subset (informational; the targets are "
+        "judged on the whole corpus above). MVP line: higher on at least 80% (8 of 10) of the "
+        "subset's fixture JDs; v1.2 line: higher on at least 90% of the subset.",
+        "",
+    ]
+    lines += _table(
+        [
+            "Persona",
+            "JDs",
+            "Higher",
+            "Ties",
+            "Lower",
+            "n/a",
+            "Fixture JDs higher",
+            "MVP line",
+            "v1.2 line",
+            "Untrimmed original: higher / fixtures",
+            "Single profile, same JDs: higher / fixtures",
+        ],
+        [
+            [
+                ps.persona,
+                ps.n,
+                ps.counts["higher"],
+                ps.counts["tie"],
+                ps.counts["lower"],
+                ps.counts["n/a"],
+                f"{ps.fixture_higher}/{ps.fixtures}",
+                ps.mvp,
+                ps.v12,
+                f"{ps.fixed_outcomes.count('higher')}/{ps.n} / "
+                f"{ps.fixed_fixture_outcomes.count('higher')}/{ps.fixtures}",
+                f"{ps.single_counts['higher']}/{ps.n} / {ps.single_fixture_higher}/{ps.fixtures}",
+            ]
+            for ps in persona_summaries(res)
+        ],
+    )
+
+    not_improved = [r for r in res if r.outcome != "higher"]
+    if not_improved:
+        lines += ["", "Not improved (ties, lower and n/a; not counted as higher):", ""]
         lines += [
-            f"- {r.entry.id}: {_fmt(r.original_coverage)}% both; "
-            f"{tie_reason(r.original_coverage, r.tailored_coverage, r.ceiling_coverage)}"
+            f"- {r.entry.id} ({r.persona}): original {_fmt(r.original_coverage)}%, tailored "
+            f"{_fmt(r.tailored_coverage)}%, master profile {_fmt(r.ceiling_coverage)}%; "
+            f"{not_improved_reason(r.original_coverage, r.tailored_coverage, r.ceiling_coverage)}"
             + (
-                "; those not fully covered: " + "; ".join(f'"{_clip(t)}"' for t in r.ceiling_gaps)
+                "; not fully covered by the master profile: "
+                + "; ".join(f'"{_clip(t)}"' for t in r.ceiling_gaps)
                 if r.ceiling_gaps
                 else ""
             )
-            for r in ties
-        ]
-    lower = [r for r in res if r.outcome == "lower"]
-    if lower:
-        lines += ["", "Lower than the original:", ""]
-        lines += [
-            f"- {r.entry.id}: original {_fmt(r.original_coverage)}%, "
-            f"tailored {_fmt(r.tailored_coverage)}%"
-            for r in lower
+            for r in not_improved
         ]
     lines += ["", *coverage_analysis(res)]
 
@@ -936,5 +1262,12 @@ def render_report(
     )
 
     lines += ["", "## Limitations", ""]
-    lines += [f"- {item}" for item in LIMITATIONS]
+    fixed = coverage_counts(res, "fixed")
+    fit_results = (
+        f"Targets are decided on the one-page original: {_counts_text(counts, len(res))}. With "
+        f"the untrimmed fixed-count original instead: {_counts_text(fixed, len(res))}. The fit "
+        f"step changed the number of JDs where the tailored resume is higher by "
+        f"{counts['higher'] - fixed['higher']:+d} of {len(res)}."
+    )
+    lines += [f"- {item.replace('{fit_results}', fit_results)}" for item in LIMITATIONS]
     return "\n".join(lines) + "\n"

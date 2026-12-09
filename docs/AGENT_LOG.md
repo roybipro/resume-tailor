@@ -70,3 +70,7 @@ Every delegated task is recorded here: who did it, on which model, on which bran
 | 2026-12-05 | v2-F | docs/RESEARCH.md | Writer | Sonnet (Agent tool, worktree) | `docs/research-writeup` | #46 | Done |
 | 2026-12-05 | v2-F | Fact-check against code and EVAL.md | Reviewer (ecc:code-reviewer) | Sonnet (Agent tool) | `docs/research-writeup` | #46 | 1 blocker (stale timings) + 2 should-fix; fixed by writer; lead corrected AC3 label wording and the claims-scope note |
 | 2026-12-05 | v2-G | PLAN status, agent log, README, release `v2.0.0-beta` | Lead | Opus | `docs/v2-beta-status` | #47 | Done |
+| 2026-12-08 | v2.1-H | Persona master-profile spec, written blind to every JD and label | Architect | Opus (Agent tool) | `chore/eval-master-profiles` | #51 | Done; 3 personas, 184 bullets |
+| 2026-12-08 | v2.1-H | Transcribe the spec into `eval/profiles/*.json` | Light worker | Haiku (Agent tool) | `chore/eval-master-profiles` | #51 | Done; all validation checks pass |
+| 2026-12-08 | v2.1-H | Persona pairing, per-persona report, one-page fit of the original (added after run 1 overflowed) | Architect | Opus (Agent tool, resumed once) | `chore/eval-master-profiles` | #51 | Done; coverage still FAIL (7/20, fixtures 2/10) |
+| 2026-12-08 | v2.1-H | Fairness review | Reviewer (ecc:code-reviewer) | Sonnet (Agent tool) | `chore/eval-master-profiles` | #51 | 0 blockers; 2 should-fix (disclose post-hoc fit step and bullet-order bias), 3 nits; fixed by lead |
