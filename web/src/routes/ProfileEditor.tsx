@@ -4,7 +4,9 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   ApiError,
   createProfile,
+  deleteProfile,
   getProfile,
+  getVersion,
   listVersions,
   replaceProfile,
 } from "../api/client";
@@ -558,6 +560,54 @@ function Editor({
     };
   }, [profileId]);
 
+  const [viewing, setViewing] = useState<{ n: number; data: MasterProfile } | null>(null);
+
+  async function onView(n: number) {
+    if (!profileId) return;
+    if (viewing?.n === n) {
+      setViewing(null);
+      return;
+    }
+    setError(null);
+    try {
+      const v = await getVersion(profileId, n);
+      setViewing({ n, data: v.data });
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? `Could not load version ${n}: ${err.message}`
+          : `Could not load version ${n}.`,
+      );
+    }
+  }
+
+  async function onRestore(n: number) {
+    if (!profileId) return;
+    setSaving(true);
+    setError(null);
+    setMessage(`Restoring version ${n}…`);
+    try {
+      const old = await getVersion(profileId, n);
+      const saved = await replaceProfile(profileId, old.data, `Restored from version ${n}`);
+      setVersion(saved.current_version.version_number);
+      setProfile(withUids(normalizeProfile(saved.current_version.data)));
+      setViewing(null);
+      setMessage(
+        `Restored version ${n} as new version ${saved.current_version.version_number}.`,
+      );
+      setVersions(await listVersions(profileId));
+    } catch (err) {
+      setMessage("");
+      setError(
+        err instanceof ApiError
+          ? `Could not restore version ${n}: ${err.message}`
+          : `Could not restore version ${n}.`,
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
   const setSection = (key: SectionKey, entries: Entry[]) =>
     setProfile((p) => ({ ...p, [key]: entries }) as NormProfile);
 
@@ -783,7 +833,30 @@ function Editor({
                     <span className="muted">
                       {formatDate(v.created_at)}
                       {v.note ? ` · ${v.note}` : ""}
-                    </span>
+                    </span>{" "}
+                    <button
+                      type="button"
+                      className="secondary"
+                      aria-expanded={viewing?.n === v.version_number}
+                      aria-label={`${viewing?.n === v.version_number ? "Hide" : "View"} version ${v.version_number}`}
+                      onClick={() => void onView(v.version_number)}
+                    >
+                      {viewing?.n === v.version_number ? "Hide" : "View"}
+                    </button>{" "}
+                    {v.version_number !== version && (
+                      <button
+                        type="button"
+                        className="secondary"
+                        disabled={saving}
+                        aria-label={`Restore this version (version ${v.version_number})`}
+                        onClick={() => void onRestore(v.version_number)}
+                      >
+                        Restore this version
+                      </button>
+                    )}
+                    {viewing?.n === v.version_number && (
+                      <VersionPreview data={viewing.data} number={v.version_number} />
+                    )}
                   </li>
                 ))}
             </ul>
@@ -795,7 +868,122 @@ function Editor({
           </p>
         </section>
       )}
+      {profileId && <DeleteProfile profileId={profileId} />}
     </div>
+  );
+}
+
+function VersionPreview({ data, number }: { data: MasterProfile; number: number }) {
+  const headingId = useId();
+  const groups: { title: string; lines: string[] }[] = [
+    {
+      title: "Experience",
+      lines: (data.experience ?? []).flatMap((e) => [
+        `${e.title} at ${e.company}`,
+        ...(e.bullets ?? []).map((b) => `• ${b.text}`),
+      ]),
+    },
+    {
+      title: "Projects",
+      lines: (data.projects ?? []).flatMap((p) => [
+        p.name,
+        ...(p.bullets ?? []).map((b) => `• ${b.text}`),
+      ]),
+    },
+    {
+      title: "Skills",
+      lines: (data.skills ?? []).map((s) => `${s.category}: ${(s.items ?? []).join(", ")}`),
+    },
+    {
+      title: "Education",
+      lines: (data.education ?? []).map((e) => `${e.degree ?? ""} ${e.institution}`.trim()),
+    },
+  ];
+  return (
+    <section aria-labelledby={headingId} className="version-preview card">
+      <h3 id={headingId}>Version {number} (read-only)</h3>
+      <p>
+        <strong>{data.basics?.name}</strong>
+      </p>
+      {data.summary && <p>{data.summary}</p>}
+      {groups
+        .filter((g) => g.lines.length > 0)
+        .map((g) => (
+          <div key={g.title}>
+            <h4>{g.title}</h4>
+            <ul className="plain-list">
+              {g.lines.map((line, i) => (
+                <li key={i}>{line}</li>
+              ))}
+            </ul>
+          </div>
+        ))}
+    </section>
+  );
+}
+
+function DeleteProfile({ profileId }: { profileId: string }) {
+  const navigate = useNavigate();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const openRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const headingId = useId();
+
+  useEffect(() => {
+    if (confirming) cancelRef.current?.focus();
+  }, [confirming]);
+
+  function cancel() {
+    setConfirming(false);
+    setError(null);
+    // The confirm buttons unmount; return focus to the control that opened them.
+    setTimeout(() => openRef.current?.focus(), 0);
+  }
+
+  async function onDelete() {
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteProfile(profileId);
+      navigate("/");
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? `Could not delete the profile: ${err.message}`
+          : "Could not delete the profile. Please try again.",
+      );
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section aria-labelledby={headingId} className="danger-zone">
+      <h2 id={headingId}>Delete profile</h2>
+      {!confirming ? (
+        <button ref={openRef} type="button" className="danger" onClick={() => setConfirming(true)}>
+          Delete profile
+        </button>
+      ) : (
+        <div role="group" aria-labelledby={`${headingId}-q`}>
+          <p id={`${headingId}-q`}>
+            <strong>Delete this profile?</strong> This permanently removes all of its versions, the
+            tailored resumes and applications built from it, and the uploaded resume file. It
+            cannot be undone.
+          </p>
+          <div className="button-row">
+            <button ref={cancelRef} type="button" className="secondary" onClick={cancel} disabled={busy}>
+              Cancel
+            </button>
+            <button type="button" className="danger" onClick={() => void onDelete()} disabled={busy}>
+              {busy ? "Deleting…" : "Yes, delete profile"}
+            </button>
+          </div>
+        </div>
+      )}
+      {error && <ErrorAlert>{error}</ErrorAlert>}
+    </section>
   );
 }
 
@@ -825,7 +1013,7 @@ function LoadingProfile() {
 }
 
 function ExistingProfile({ id }: { id: string }) {
-  const { data, error, loading } = useLoad(() => getProfile(id));
+  const { data, error, loading } = useLoad((signal) => getProfile(id, signal));
   if (loading) return <LoadingProfile />;
   if (error || !data) {
     return (

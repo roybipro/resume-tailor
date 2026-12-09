@@ -54,6 +54,8 @@ describe("popup flow", () => {
     await flush();
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("http://localhost:8010/jobs/drafts");
+    expect(init.method).toBe("POST");
+    expect(new Headers(init.headers).get("X-RT-Client")).toBe("extension");
     expect(JSON.parse(init.body as string)).toEqual({
       jd_text: longText,
       title: "Backend Engineer",

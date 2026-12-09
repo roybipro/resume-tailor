@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = "==3.12.*"
 
 [[package]]
@@ -1214,7 +1214,7 @@ wheels = [
 
 [[package]]
 name = "resume-tailor-backend"
-version = "0.1.0"
+version = "2.0.0b0"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },

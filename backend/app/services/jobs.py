@@ -16,8 +16,11 @@ class DbJDCache:
     row by :func:`create_job`, so the cache entry and the job are one atomic write.
     """
 
-    def __init__(self, session: Session) -> None:
+    def __init__(self, session: Session, *, end_read: bool = False) -> None:
         self._session = session
+        self._end_read = end_read
+        """End the read transaction after each lookup so a following slow (LLM) call does not
+        hold a database connection open."""
 
     def get(self, key: str) -> JDAnalysis | None:
         data = self._session.scalars(
@@ -30,10 +33,27 @@ class DbJDCache:
             .order_by(Job.created_at.desc())
             .limit(1)
         ).first()
+        if self._end_read:
+            self._session.commit()
         return JDAnalysis.model_validate(data) if data else None
 
     def set(self, key: str, value: JDAnalysis) -> None:
         return None
+
+
+def find_cached_job(session: Session, key: str, url: str | None) -> Job | None:
+    """The newest analyzed job with this cache key and the same ``url``, if any."""
+    return session.scalars(
+        select(Job)
+        .where(
+            Job.user_id == LOCAL_USER_ID,
+            Job.analysis_cache_key == key,
+            Job.analysis.is_not(None),
+            Job.url.is_(None) if url is None else Job.url == url,
+        )
+        .order_by(Job.created_at.desc(), Job.id.desc())
+        .limit(1)
+    ).first()
 
 
 def create_job(

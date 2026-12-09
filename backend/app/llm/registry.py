@@ -12,7 +12,10 @@ def get_provider(settings: Settings) -> LLMProvider:
     if choice == "anthropic":
         from app.llm.anthropic_provider import AnthropicProvider
 
-        return AnthropicProvider(settings.anthropic_model)
+        key = settings.anthropic_api_key
+        return AnthropicProvider(
+            settings.anthropic_model, api_key=key.get_secret_value() if key else None
+        )
     if choice == "ollama":
         from app.llm.ollama_provider import OllamaProvider
 

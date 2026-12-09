@@ -99,11 +99,16 @@ def create_profile(
     name: str | None = None,
     note: str = "Initial version",
     user_id: str = LOCAL_USER_ID,
+    upload_id: str | None = None,
 ) -> tuple[Profile, ProfileVersion]:
     """Create a profile with version 1 from ``profile`` (missing IDs are assigned)."""
     # Parser output uses deterministic content IDs, so use assign_missing_ids directly.
     final = assign_missing_ids(profile)
-    row = Profile(user_id=user_id, name=name or profile.basics.name or DEFAULT_PROFILE_NAME)
+    row = Profile(
+        user_id=user_id,
+        name=name or profile.basics.name or DEFAULT_PROFILE_NAME,
+        upload_id=upload_id,
+    )
     db.add(row)
     db.flush()
     version = ProfileVersion(
@@ -161,13 +166,24 @@ def get_current(db: Session, profile_id: str) -> tuple[Profile, ProfileVersion]:
     return row, version
 
 
-def list_profiles(db: Session) -> list[tuple[Profile, int | None]]:
+def count_profiles(db: Session) -> int:
+    return (
+        db.scalar(select(func.count()).select_from(Profile).where(Profile.user_id == LOCAL_USER_ID))
+        or 0
+    )
+
+
+def list_profiles(
+    db: Session, *, limit: int | None = None, offset: int = 0
+) -> list[tuple[Profile, int | None]]:
     """Profiles (newest first) with their current version number."""
     stmt = (
         select(Profile, ProfileVersion.version_number)
         .outerjoin(ProfileVersion, Profile.current_version_id == ProfileVersion.id)
         .where(Profile.user_id == LOCAL_USER_ID)
         .order_by(Profile.created_at.desc(), Profile.id)
+        .offset(offset)
+        .limit(limit)
     )
     return [(p, n) for p, n in db.execute(stmt).all()]
 
@@ -238,8 +254,15 @@ def apply_profile_ops(
     return _append_version(db, row, _finalize(updated), note)
 
 
-def delete_profile(db: Session, profile_id: str) -> None:
+def delete_profile(db: Session, profile_id: str) -> str | None:
+    """Delete a profile and its dependants; return the upload ID whose file must be removed.
+
+    The caller deletes the stored file (``storage.delete_upload``) only after the transaction
+    commits, so a failed commit never loses it. ``None`` means no file is left orphaned (no
+    upload, or another profile still uses it).
+    """
     row = get_profile(db, profile_id)
+    upload_id = row.upload_id
     # Versions and the tailored resumes built from them cascade in the DB, but
     # ``applications.tailored_resume_id`` is ON DELETE SET NULL, so delete those applications
     # explicitly first (they would otherwise survive pointing at nothing).
@@ -250,15 +273,26 @@ def delete_profile(db: Session, profile_id: str) -> None:
     )
     db.execute(delete(Application).where(Application.tailored_resume_id.in_(resume_ids)))
     db.execute(delete(Profile).where(Profile.id == row.id))
+    orphaned: str | None = None
+    if upload_id is not None:
+        still_used = db.execute(
+            select(func.count()).select_from(Profile).where(Profile.upload_id == upload_id)
+        ).scalar_one()
+        if not still_used:
+            db.execute(delete(Upload).where(Upload.id == upload_id))
+            orphaned = upload_id
     db.expire_all()
+    return orphaned
 
 
-def delete_all_user_data(db: Session, user_id: str = LOCAL_USER_ID) -> None:
-    """Remove every row owned by the user (the user row stays).
+def delete_all_user_data(db: Session, user_id: str = LOCAL_USER_ID) -> list[str]:
+    """Remove every row owned by the user (the user row stays); return their upload IDs.
 
-    Stored upload files are not touched here: the caller must call ``storage.delete_all()``
-    only after the transaction commits, so a failed commit never loses files.
+    Stored upload files are not touched here: the caller must pass the returned IDs to
+    ``storage.delete_uploads()`` only after the transaction commits, so a failed commit never
+    loses files and no file without one of the user's ``Upload`` rows is ever deleted.
     """
+    upload_ids = list(db.scalars(select(Upload.id).where(Upload.user_id == user_id)))
     for model in (
         Application,
         CoverLetter,
@@ -274,3 +308,4 @@ def delete_all_user_data(db: Session, user_id: str = LOCAL_USER_ID) -> None:
         db.execute(delete(model).where(model.user_id == user_id))
     db.flush()
     db.expire_all()
+    return upload_ids

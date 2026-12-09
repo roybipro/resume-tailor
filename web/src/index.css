@@ -551,3 +551,14 @@ ins.diff-ins {
 .dropped-list {
   padding-left: 1.25rem;
 }
+
+.danger-zone {
+  margin-top: 2rem;
+  padding: 1rem 1.25rem;
+  border: 2px solid #b00020;
+  border-radius: 8px;
+}
+
+.consent-notice {
+  border: 2px solid currentColor;
+}

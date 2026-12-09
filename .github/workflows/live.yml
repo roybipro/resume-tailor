@@ -1,0 +1,86 @@
+name: Live LLM checks
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "43 4 * * 1"
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: resume
+          POSTGRES_PASSWORD: resume
+          POSTGRES_DB: resume_tailor
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -U resume -d resume_tailor"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      RT_DATABASE_URL: postgresql+psycopg://resume:resume@localhost:5434/resume_tailor
+      RT_TEST_DATABASE_URL: postgresql+psycopg://resume:resume@localhost:5434/resume_tailor
+      # Secrets cannot be used in job-level `if`, so expose presence (not the value) here; the
+      # key itself is set only on the steps that call the API.
+      HAS_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' && 'yes' || 'no' }}
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Skip notice
+        if: env.HAS_KEY != 'yes'
+        run: echo "ANTHROPIC_API_KEY secret is not set; skipping live checks."
+        working-directory: .
+      - uses: actions/checkout@v4
+        if: env.HAS_KEY == 'yes'
+      - uses: astral-sh/setup-uv@v5
+        if: env.HAS_KEY == 'yes'
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - uses: typst-community/setup-typst@v4
+        if: env.HAS_KEY == 'yes'
+      - name: Install fonts
+        if: env.HAS_KEY == 'yes'
+        run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk fonts-noto-color-emoji
+        working-directory: .
+      - name: Install dependencies
+        if: env.HAS_KEY == 'yes'
+        run: uv sync --frozen --extra anthropic
+      - name: Migrate database
+        if: env.HAS_KEY == 'yes'
+        run: uv run alembic upgrade head
+      - name: Live tests
+        if: env.HAS_KEY == 'yes'
+        env:
+          RT_ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          RT_ACCEPTANCE_PROVIDER: anthropic
+        run: uv run pytest -m live -q
+      - name: Eval report
+        if: env.HAS_KEY == 'yes'
+        env:
+          RT_ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: uv run python scripts/eval_report.py --provider anthropic --out live-eval.md
+      - name: Acceptance report
+        if: env.HAS_KEY == 'yes'
+        env:
+          RT_ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          RT_ACCEPTANCE_PROVIDER: anthropic
+        run: uv run python scripts/acceptance_report.py
+      - uses: actions/upload-artifact@v4
+        if: env.HAS_KEY == 'yes' && always()
+        with:
+          name: live-reports
+          path: |
+            backend/live-eval.md
+            docs/ACCEPTANCE_LIVE.md
+          if-no-files-found: ignore

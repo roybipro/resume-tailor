@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.api.jobs import rate_limit_dep
+from app.api.deps import rate_limit_dep
 from app.api.tailor import verifier_dep
 from app.db.models import TailoredResume as TailoredResumeRow
 from app.db.session import get_db

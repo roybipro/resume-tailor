@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, field_validator
 from sqlalchemy.orm import Session
 
+from app.api.pagination import PageParams, set_total_count
 from app.db.session import get_db
 from app.schemas.common import LongText, RequiredId, StrictModel
 from app.schemas.tailored import TailoredResume
@@ -121,9 +122,15 @@ def create_application(body: ApplicationCreate, db: Db) -> ApplicationDetail:
 
 @router.get("", response_model=list[ApplicationOut])
 def list_applications(
-    db: Db, status: Annotated[ApplicationStatus | None, Query()] = None
+    db: Db,
+    page: PageParams,
+    response: Response,
+    status: Annotated[ApplicationStatus | None, Query()] = None,
 ) -> list[ApplicationOut]:
-    return [_out(v) for v in service.list_applications(db, status)]
+    set_total_count(response, service.count_applications(db, status))
+    return [
+        _out(v) for v in service.list_applications(db, status, limit=page.limit, offset=page.offset)
+    ]
 
 
 @router.get("/{application_id}", response_model=ApplicationDetail)

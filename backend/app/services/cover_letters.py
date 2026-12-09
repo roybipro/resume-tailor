@@ -1,7 +1,8 @@
 """Cover letter service (FR-13): load a stored tailored resume's EXPORTABLE view, its profile
 version and job analysis, run the cover engine, store the result as an immutable row.
 
-Functions flush but never commit: the caller (API layer) owns the transaction.
+Functions flush but never commit: the caller (API layer) owns the transaction. Loading, the
+LLM run and storing are separate steps so the API can end its transaction between them.
 """
 
 from dataclasses import dataclass
@@ -18,9 +19,11 @@ from app.db.models import CoverLetter as CoverLetterRow
 from app.llm.base import LLMProvider
 from app.schemas.jd import JDAnalysis
 from app.schemas.profile import MasterProfile
+from app.schemas.tailored import TailoredResume
 from app.services.decisions import exportable_resume
 from app.services.edits import latest_edits
 from app.services.tailoring import JobNotAnalyzedError, get_job, get_tailored
+from app.tailor.edits import BulletEdit
 from app.verify.verifier import Verifier
 
 
@@ -29,21 +32,22 @@ class CoverLetterNotFoundError(Exception):
 
 
 @dataclass(frozen=True)
-class CoverOutcome:
-    row: CoverLetterRow
-    result: CoverResult
+class CoverInputs:
+    """Plain data (no ORM objects) so the DB transaction can end before the LLM work."""
+
+    tailored_id: str
+    profile: MasterProfile
+    resume: TailoredResume
+    analysis: JDAnalysis
+    job_id: str
+    job_title: str
+    company: str
+    edits: dict[str, BulletEdit]
+    """The user's active bullet edits (plain data); the letter cites these, not generated text."""
 
 
-def create_cover_letter(
-    db: Session,
-    tailored_id: str,
-    *,
-    provider: LLMProvider,
-    recorder: RunRecorder,
-    verifier: Verifier | None = None,
-) -> CoverOutcome:
-    """Raises ``TailoredNotFoundError``, ``JobNotFoundError``, ``JobNotAnalyzedError`` or
-    ``CoverInvariantError`` (a bug: the grounding invariant failed)."""
+def load_cover_inputs(db: Session, tailored_id: str) -> CoverInputs:
+    """Raises ``TailoredNotFoundError``, ``JobNotFoundError`` or ``JobNotAnalyzedError``."""
     tailored = get_tailored(db, tailored_id)
     job = get_job(db, tailored.job_id)
     if not job.analysis:
@@ -51,30 +55,55 @@ def create_cover_letter(
     version = db.get(ProfileVersion, tailored.profile_version_id)
     if version is None:  # FK cascade makes this unreachable; keep the type checker honest
         raise CoverLetterNotFoundError(tailored_id)
-    profile = MasterProfile.model_validate(version.data)
     analysis = JDAnalysis.model_validate(job.analysis)
-    result = generate_cover_letter(
-        profile,
-        exportable_resume(db, tailored),
-        analysis,
+    return CoverInputs(
+        tailored_id=tailored.id,
+        profile=MasterProfile.model_validate(version.data),
+        resume=exportable_resume(db, tailored),
+        analysis=analysis,
+        job_id=job.id,
+        job_title=job.title or analysis.title,
+        company=job.company or analysis.company,
+        edits=latest_edits(db, tailored.id),
+    )
+
+
+def run_cover_letter(
+    inputs: CoverInputs,
+    *,
+    provider: LLMProvider,
+    recorder: RunRecorder,
+    verifier: Verifier | None = None,
+) -> CoverResult:
+    """The slow part (LLM calls): touches no database.
+
+    Raises ``CoverInvariantError`` (a bug: the grounding invariant failed).
+    """
+    return generate_cover_letter(
+        inputs.profile,
+        inputs.resume,
+        inputs.analysis,
         provider=provider,
         recorder=recorder,
         verifier=verifier,
-        job_title=job.title or analysis.title,
-        company=job.company or analysis.company,
-        job_id=job.id,
-        edits=latest_edits(db, tailored.id),
+        job_title=inputs.job_title,
+        company=inputs.company,
+        job_id=inputs.job_id,
+        edits=inputs.edits,
     )
+
+
+def store_cover_letter(db: Session, tailored_id: str, result: CoverResult) -> CoverLetterRow:
     row = CoverLetterRow(
         user_id=LOCAL_USER_ID,
-        tailored_resume_id=tailored.id,
+        tailored_resume_id=tailored_id,
         data=result.letter.model_dump(mode="json"),
         report=result.report.model_dump(mode="json"),
         created_at=datetime.now(UTC),
     )
     db.add(row)
     db.flush()
-    return CoverOutcome(row, result)
+    return row
 
 
 def get_cover_letter(db: Session, cover_id: str) -> CoverLetterRow:

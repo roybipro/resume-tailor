@@ -4,16 +4,31 @@ import { listApplications, listJobs, listProfiles, listTailored } from "../api/c
 import { APPLICATION_STATUSES, ErrorAlert, formatDate, STATUS_LABELS } from "../components/common";
 import { useLoad } from "../components/useLoad";
 
+function SectionError({ message, onRetry, what }: { message: string; onRetry: () => void; what: string }) {
+  return (
+    <>
+      <ErrorAlert>{message}</ErrorAlert>
+      <p>
+        <button type="button" className="secondary" onClick={onRetry} aria-label={`Retry loading ${what}`}>
+          Retry
+        </button>
+      </p>
+    </>
+  );
+}
+
 export default function Dashboard() {
   const profiles = useLoad(listProfiles);
   const jobs = useLoad(listJobs);
   const tailored = useLoad(listTailored);
-  const applications = useLoad(() => listApplications());
+  const applications = useLoad((signal) => listApplications(undefined, signal));
 
   const loading = profiles.loading || jobs.loading || tailored.loading || applications.loading;
-  const error = profiles.error ?? jobs.error ?? tailored.error ?? applications.error;
   const jobById = new Map((jobs.data ?? []).map((j) => [j.id, j]));
   const apps = applications.data ?? [];
+  const onlyProfile = (profiles.data ?? []).length === 1 ? profiles.data?.[0]?.id : undefined;
+  const matchPath = (jobId: string) =>
+    `/jobs/${encodeURIComponent(jobId)}/match${onlyProfile ? `?profile=${encodeURIComponent(onlyProfile)}` : ""}`;
   const noProfiles = !profiles.loading && !profiles.error && (profiles.data ?? []).length === 0;
 
   return (
@@ -27,7 +42,6 @@ export default function Dashboard() {
       <div role="status" className="live-status">
         {loading ? "Loading your data…" : ""}
       </div>
-      {error && <ErrorAlert>{error}</ErrorAlert>}
 
       {noProfiles && (
         <section className="card" aria-labelledby="empty-heading">
@@ -44,7 +58,9 @@ export default function Dashboard() {
 
       <section aria-labelledby="profiles-heading">
         <h2 id="profiles-heading">Profiles</h2>
-        {(profiles.data ?? []).length === 0 && !loading ? (
+        {profiles.error ? (
+          <SectionError message={profiles.error} onRetry={profiles.reload} what="profiles" />
+        ) : (profiles.data ?? []).length === 0 && !profiles.loading ? (
           <p>No profiles yet.</p>
         ) : (
           <ul className="plain-list">
@@ -62,14 +78,18 @@ export default function Dashboard() {
 
       <section aria-labelledby="jobs-heading">
         <h2 id="jobs-heading">Recent jobs</h2>
-        {(jobs.data ?? []).length === 0 && !loading ? (
+        {jobs.error ? (
+          <SectionError message={jobs.error} onRetry={jobs.reload} what="jobs" />
+        ) : (jobs.data ?? []).length === 0 && !jobs.loading ? (
           <p>No jobs yet. Paste a job description to get started.</p>
         ) : (
           <ul className="plain-list">
             {(jobs.data ?? []).slice(0, 10).map((j) => (
               <li key={j.id}>
-                <strong>{j.title || "Untitled role"}</strong>
-                {j.company ? ` at ${j.company}` : ""}{" "}
+                <Link to={matchPath(j.id)}>
+                  {j.title || "Untitled role"}
+                  {j.company ? ` at ${j.company}` : ""}
+                </Link>{" "}
                 <span className="muted">{formatDate(j.created_at)}</span>
               </li>
             ))}
@@ -79,7 +99,9 @@ export default function Dashboard() {
 
       <section aria-labelledby="tailored-heading">
         <h2 id="tailored-heading">Recent tailored resumes</h2>
-        {(tailored.data ?? []).length === 0 && !loading ? (
+        {tailored.error ? (
+          <SectionError message={tailored.error} onRetry={tailored.reload} what="tailored resumes" />
+        ) : (tailored.data ?? []).length === 0 && !tailored.loading ? (
           <p>Nothing tailored yet.</p>
         ) : (
           <ul className="plain-list">
@@ -101,7 +123,13 @@ export default function Dashboard() {
 
       <section aria-labelledby="applications-heading">
         <h2 id="applications-heading">Applications</h2>
-        {apps.length === 0 && !loading ? (
+        {applications.error ? (
+          <SectionError
+            message={applications.error}
+            onRetry={applications.reload}
+            what="applications"
+          />
+        ) : apps.length === 0 && !applications.loading ? (
           <p>No applications logged yet.</p>
         ) : (
           <>

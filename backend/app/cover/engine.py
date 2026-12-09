@@ -60,7 +60,8 @@ from app.cover.template import (
 )
 from app.grounding.rephrase import split_sentences
 from app.grounding.skills_vocab import SkillVocab
-from app.llm.base import LLMError, LLMProvider, Message
+from app.llm.base import LLMError, LLMProvider, Message, Usage
+from app.llm.pricing import telemetry_fields
 from app.schemas.jd import JDAnalysis
 from app.schemas.profile import MasterProfile
 from app.schemas.tailored import TailoredResume
@@ -176,7 +177,7 @@ def _fallback_body(
 
 def _call_llm(
     provider: LLMProvider, sources: list[CoverSource], analysis: JDAnalysis
-) -> tuple[LLMCoverOutput, int, int, str]:
+) -> tuple[LLMCoverOutput, Usage, str]:
     boundary = new_boundary()
     message = build_user_message(sources, analysis, boundary)
     while message.count(boundary) != 4:  # keep the delimiter unguessable from the data
@@ -189,7 +190,7 @@ def _call_llm(
         max_tokens=COVER_MAX_TOKENS,
         temperature=0,
     )
-    return result.parsed, result.usage.input_tokens, result.usage.output_tokens, result.model
+    return result.parsed, result.usage, result.model
 
 
 def check_letter(
@@ -263,15 +264,16 @@ def generate_cover_letter(
     status: Literal["ok", "fallback"] = "ok"
     fallback_reason: str | None = None
     error: str | None = None
-    in_tokens = out_tokens = 0
+    usage: Usage | None = None
     model = provider.model
     proposed: list[LLMCoverSentence] = []
     try:
         if not sources:
             raise LLMError("no sources to cite")
-        output, in_tokens, out_tokens, model = _call_llm(provider, sources, analysis)
+        output, usage, model = _call_llm(provider, sources, analysis)
         proposed = list(output.sentences)
     except LLMError as exc:
+        usage = exc.usage  # tokens spent on attempts that never validated
         status, fallback_reason, error = "fallback", "llm_error", type(exc).__name__
 
     body: list[tuple[CoverSentence, bool]] = []
@@ -332,8 +334,7 @@ def generate_cover_letter(
             provider=provider.name,
             model=model,
             latency_ms=int((time.perf_counter() - started) * 1000),
-            input_tokens=in_tokens,
-            output_tokens=out_tokens,
+            **telemetry_fields(model, usage),  # type: ignore[arg-type]
             status=run_status,  # type: ignore[arg-type]
             error=run_error,
             job_id=job_id,

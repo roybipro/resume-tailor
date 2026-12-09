@@ -25,7 +25,7 @@ def real_client(migrated_db: None) -> Iterator[TestClient]:
 
     application = create_app()
     application.dependency_overrides[get_db] = real_db
-    with TestClient(application) as test_client:
+    with TestClient(application, headers={"X-RT-Client": "test"}) as test_client:
         try:
             yield test_client
         finally:

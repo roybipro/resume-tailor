@@ -1,6 +1,6 @@
 [project]
 name = "resume-tailor-backend"
-version = "0.1.0"
+version = "2.0.0b0"
 description = "Resume Tailor backend API"
 requires-python = ">=3.12,<3.13"
 dependencies = [
@@ -62,6 +62,6 @@ testpaths = ["tests"]
 markers = [
     "db: tests that need a reachable Postgres database (skipped otherwise)",
     "acceptance: MVP acceptance criteria (PRD), run through the HTTP API with the fake provider",
-    "live: tests that call a real LLM API (need ANTHROPIC_API_KEY; skipped by default)",
+    "live: tests that call a real LLM API (need RT_ANTHROPIC_API_KEY or ANTHROPIC_API_KEY; skipped by default)",
 ]
 addopts = "-m \"not live\""

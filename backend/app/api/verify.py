@@ -9,7 +9,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 from pydantic import Field
 
-from app.api.jobs import rate_limit_dep
+from app.api.deps import rate_limit_dep
 from app.api.tailor import verifier_dep
 from app.schemas.common import StrictModel
 from app.verify.verifier import Verdict, Verifier, VerifyMode

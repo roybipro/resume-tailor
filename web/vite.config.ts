@@ -21,5 +21,11 @@ export default defineConfig({
     css: false,
     // CI runners are slower than dev machines; axe checks and multi-step flows need headroom.
     testTimeout: 20000,
+    coverage: {
+      provider: "v8",
+      include: ["src/**"],
+      reporter: ["text-summary", "text"],
+      thresholds: { lines: 90 },
+    },
   },
 });

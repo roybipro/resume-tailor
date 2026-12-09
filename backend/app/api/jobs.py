@@ -1,34 +1,29 @@
 """``POST /jobs/analyze``: extract structured requirements from pasted JD text."""
 
-import threading
-import time
-from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-from functools import lru_cache
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, select
-from sqlalchemy.orm import Session
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import defer
 
-from app.core.config import get_settings
+from app.api.deps import Db, provider_dep, rate_limit_dep, recorder_dep
+from app.api.errors import ApiError, llm_http_error
+from app.api.pagination import PageParams, set_total_count
 from app.core.telemetry import InMemoryRunRecorder, RunRecorder
 from app.db.models import LOCAL_USER_ID, JdDraft, Job
-from app.db.session import get_db
 from app.jd.sanitize import JDTooShortError, hash_jd, sanitize_jd
 from app.jd.service import JDCache, analyze_jd_result, cache_key
-from app.llm.base import LLMOutputError, LLMProvider, LLMUnavailableError
-from app.llm.registry import get_provider
+from app.llm.base import LLMError, LLMProvider, LLMUnavailableError
 from app.schemas.common import OptionalShortText, OptionalUrl
 from app.schemas.jd import JDAnalysis
-from app.services.jobs import DbJDCache, create_job
-from app.services.telemetry import DbRunRecorder
+from app.services.jobs import DbJDCache, create_job, find_cached_job
+from app.services.telemetry import flush_runs
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
 MAX_REQUEST_JD_CHARS = 200_000
-LLM_UNAVAILABLE_DETAIL = "The language model is currently unavailable."
 
 
 class AnalyzeRequest(BaseModel):
@@ -82,57 +77,8 @@ class JobOut(JobSummary):
     analysis: JDAnalysis | None
 
 
-Db = Annotated[Session, Depends(get_db)]
-
-
-def provider_dep() -> LLMProvider:
-    try:
-        return get_provider(get_settings())
-    except LLMUnavailableError as exc:
-        raise HTTPException(status_code=503, detail=LLM_UNAVAILABLE_DETAIL) from exc
-
-
-class TokenBucketLimiter:
-    """Simple in-process token bucket per key (client host)."""
-
-    def __init__(self, per_minute: int, *, max_keys: int = 10_000) -> None:
-        self._rate = max(per_minute, 1) / 60.0
-        self._capacity = float(max(per_minute, 1))
-        self._max_keys = max_keys
-        self._buckets: dict[str, tuple[float, float]] = {}
-        self._lock = threading.Lock()
-
-    def allow(self, key: str, now: float | None = None) -> bool:
-        now = time.monotonic() if now is None else now
-        with self._lock:
-            tokens, last = self._buckets.get(key, (self._capacity, now))
-            tokens = min(self._capacity, tokens + (now - last) * self._rate)
-            allowed = tokens >= 1.0
-            if allowed:
-                tokens -= 1.0
-            if key not in self._buckets and len(self._buckets) >= self._max_keys:
-                self._buckets.pop(next(iter(self._buckets)))
-            self._buckets[key] = (tokens, now)
-            return allowed
-
-
-@lru_cache
-def _default_limiter() -> TokenBucketLimiter:
-    return TokenBucketLimiter(get_settings().jd_rate_limit_per_minute)
-
-
-def rate_limit_dep(request: Request) -> None:
-    host = request.client.host if request.client else "unknown"
-    if not _default_limiter().allow(host):
-        raise HTTPException(status_code=429, detail="Too many requests. Try again shortly.")
-
-
 def cache_dep(db: Db) -> JDCache:
-    return DbJDCache(db)
-
-
-def recorder_dep(db: Db) -> RunRecorder:
-    return DbRunRecorder(db)
+    return DbJDCache(db, end_read=True)  # don't hold a transaction open across the LLM call
 
 
 @router.post("/analyze", response_model=AnalyzeResponse, dependencies=[Depends(rate_limit_dep)])
@@ -156,31 +102,38 @@ def analyze(
             cache=cache,
             recorder=buffer,
         )
-    except Exception as exc:
-        for run in buffer.records:
-            recorder.record(run)
+    except (JDTooShortError, LLMError) as exc:
+        flush_runs(buffer.records, recorder, db)
         if isinstance(exc, JDTooShortError):
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
+            raise ApiError(422, str(exc), code="jd_too_short") from exc
         if isinstance(exc, LLMUnavailableError):
-            raise HTTPException(status_code=503, detail=LLM_UNAVAILABLE_DETAIL) from exc
-        if isinstance(exc, LLMOutputError):
-            raise HTTPException(
-                status_code=502, detail="The model did not return a usable analysis. Try again."
-            ) from exc
+            raise llm_http_error(exc) from exc
+        # LLMOutputError: the model answered, but not with a usable analysis
+        raise ApiError(
+            502,
+            "The model did not return a usable analysis. Try again.",
+            code="llm_bad_output",
+        ) from exc
+    except Exception:
+        flush_runs(buffer.records, recorder, db)  # unexpected: keep the telemetry, then propagate
         raise
-    job = create_job(
-        db,
-        title=body.title or result.analysis.title,
-        company=body.company or result.analysis.company,
-        url=body.url,
-        jd_text=jd.text,
-        jd_hash=hash_jd(jd.text),
-        analysis=result.analysis,
-        cache_key=cache_key(jd.text, provider, body.title, body.company),
-    )
+    key = cache_key(jd.text, provider, body.title, body.company)
+    cache_hit = any(run.status == "cache_hit" for run in buffer.records)
+    # A cache hit for the same JD (and URL) returns the job it came from instead of a duplicate.
+    job = find_cached_job(db, key, body.url) if cache_hit else None
+    if job is None:
+        job = create_job(
+            db,
+            title=body.title or result.analysis.title,
+            company=body.company or result.analysis.company,
+            url=body.url,
+            jd_text=jd.text,
+            jd_hash=hash_jd(jd.text),
+            analysis=result.analysis,
+            cache_key=key,
+        )
     db.commit()
-    for run in buffer.records:
-        recorder.record(replace(run, job_id=job.id))
+    flush_runs(buffer.records, recorder, db, job_id=job.id)
     return AnalyzeResponse(job_id=job.id, jd_hash=result.jd_hash, analysis=result.analysis)
 
 
@@ -191,7 +144,7 @@ def create_draft(body: DraftRequest, db: Db) -> DraftCreated:
     try:
         jd = sanitize_jd(body.jd_text)
     except JDTooShortError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise ApiError(422, str(exc), code="jd_too_short") from exc
     now = datetime.now(UTC)
     draft = JdDraft(
         user_id=LOCAL_USER_ID,
@@ -226,7 +179,7 @@ def get_draft(draft_id: str, db: Db) -> DraftOut:
         )
     ).first()
     if draft is None:
-        raise HTTPException(status_code=404, detail="Draft not found or expired.")
+        raise ApiError(404, "Draft not found or expired.", code="draft_not_found")
     out = DraftOut(
         id=draft.id,
         jd_text=draft.jd_text,
@@ -252,11 +205,16 @@ def _summary(job: Job) -> JobSummary:
 
 
 @router.get("", response_model=list[JobSummary])
-def list_jobs(db: Db) -> list[JobSummary]:
+def list_jobs(db: Db, page: PageParams, response: Response) -> list[JobSummary]:
+    where = Job.user_id == LOCAL_USER_ID
+    set_total_count(response, db.scalar(select(func.count()).select_from(Job).where(where)) or 0)
     rows = db.scalars(
         select(Job)
-        .where(Job.user_id == LOCAL_USER_ID)
+        .options(defer(Job.jd_text), defer(Job.analysis))  # the summary needs neither
+        .where(where)
         .order_by(Job.created_at.desc(), Job.id.desc())
+        .limit(page.limit)
+        .offset(page.offset)
     ).all()
     return [_summary(j) for j in rows]
 
@@ -265,7 +223,7 @@ def list_jobs(db: Db) -> list[JobSummary]:
 def get_job(job_id: str, db: Db) -> JobOut:
     job = db.scalars(select(Job).where(Job.id == job_id, Job.user_id == LOCAL_USER_ID)).first()
     if job is None:
-        raise HTTPException(status_code=404, detail="Job not found.")
+        raise ApiError(404, "Job not found.", code="job_not_found")
     return JobOut(
         **_summary(job).model_dump(),
         jd_text=job.jd_text,

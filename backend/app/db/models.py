@@ -2,10 +2,15 @@
 
 ``profile_versions`` and ``tailored_resumes`` are immutable: a database trigger (see migration
 ``0001_initial``) rejects UPDATEs, so history can only grow or be deleted with its owner.
+
+Columns typed ``EncryptedText`` / ``EncryptedJSON`` (``app.db.types``) hold resume, JD, note and
+letter content as Fernet tokens (migration ``0010_encrypt_columns``); SQL can only test them for
+``NULL``. Job title/company/URL, hashes, IDs, statuses, timestamps and telemetry stay plaintext.
 """
 
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
@@ -13,7 +18,9 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -23,6 +30,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
+from app.db.types import EncryptedJSON, EncryptedText
 
 LOCAL_USER_ID = "00000000-0000-0000-0000-000000000001"
 """The one fixed local user (see docs/PLAN.md: single-user MVP)."""
@@ -58,7 +66,7 @@ class Profile(Base):
 
     id: Mapped[str] = _pk()
     user_id: Mapped[str] = _user_fk()
-    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    name: Mapped[str] = mapped_column(EncryptedText, nullable=False)
     current_version_id: Mapped[str | None] = mapped_column(
         String(36),
         ForeignKey(
@@ -69,6 +77,10 @@ class Profile(Base):
         ),
         nullable=True,
     )
+    upload_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("uploads.id", ondelete="SET NULL"), nullable=True
+    )
+    """The resume upload this profile was parsed from (removed together with the profile)."""
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
@@ -85,8 +97,8 @@ class ProfileVersion(Base):
         String(36), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False, index=True
     )
     version_number: Mapped[int] = mapped_column(Integer, nullable=False)
-    data: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
-    note: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    data: Mapped[dict[str, Any]] = mapped_column(EncryptedJSON, nullable=False)
+    note: Mapped[str] = mapped_column(EncryptedText, nullable=False, default="")
     created_at: Mapped[datetime] = _created_at()
 
 
@@ -96,7 +108,7 @@ class Upload(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     """The storage upload ID (see ``app.parsing.storage``)."""
     user_id: Mapped[str] = _user_fk()
-    filename: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    filename: Mapped[str] = mapped_column(EncryptedText, nullable=False, default="")
     content_type: Mapped[str] = mapped_column(String(100), nullable=False, default="")
     # Stored (encrypted) size in bytes, not the plaintext length.
     size: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
@@ -105,15 +117,20 @@ class Upload(Base):
 
 class Job(Base):
     __tablename__ = "jobs"
+    __table_args__ = (
+        Index("ix_jobs_user_created", "user_id", "created_at"),
+        # The JD cache lookup: newest job for (user, cache key).
+        Index("ix_jobs_user_cache_key_created", "user_id", "analysis_cache_key", "created_at"),
+    )
 
     id: Mapped[str] = _pk()
     user_id: Mapped[str] = _user_fk()
     title: Mapped[str] = mapped_column(String(200), nullable=False, default="")
     company: Mapped[str] = mapped_column(String(200), nullable=False, default="")
     url: Mapped[str | None] = mapped_column(String(2000), nullable=True)
-    jd_text: Mapped[str] = mapped_column(Text, nullable=False)
+    jd_text: Mapped[str] = mapped_column(EncryptedText, nullable=False)
     jd_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
-    analysis: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    analysis: Mapped[dict[str, Any] | None] = mapped_column(EncryptedJSON, nullable=True)
     analysis_cache_key: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     created_at: Mapped[datetime] = _created_at()
 
@@ -128,7 +145,7 @@ class JdDraft(Base):
 
     id: Mapped[str] = _pk()
     user_id: Mapped[str] = _user_fk()
-    jd_text: Mapped[str] = mapped_column(Text, nullable=False)
+    jd_text: Mapped[str] = mapped_column(EncryptedText, nullable=False)
     title: Mapped[str | None] = mapped_column(String(200), nullable=True)
     company: Mapped[str | None] = mapped_column(String(200), nullable=True)
     url: Mapped[str | None] = mapped_column(String(2000), nullable=True)
@@ -153,6 +170,10 @@ class LlmRun(Base):
     latency_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     input_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     output_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    cache_write_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    cache_read_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    est_cost_usd: Mapped[Decimal | None] = mapped_column(Numeric(12, 6), nullable=True)
+    """Estimated USD cost (``app.llm.pricing``); NULL for unpriced models and pre-0009 rows."""
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="ok")
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     verifier_result: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
@@ -161,6 +182,7 @@ class LlmRun(Base):
 
 class TailoredResume(Base):
     __tablename__ = "tailored_resumes"
+    __table_args__ = (Index("ix_tailored_resumes_user_created", "user_id", "created_at"),)
 
     id: Mapped[str] = _pk()
     user_id: Mapped[str] = _user_fk()
@@ -173,8 +195,8 @@ class TailoredResume(Base):
         nullable=False,
         index=True,
     )
-    data: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
-    report: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    data: Mapped[dict[str, Any]] = mapped_column(EncryptedJSON, nullable=False)
+    report: Mapped[dict[str, Any] | None] = mapped_column(EncryptedJSON, nullable=True)
     """Tailoring + verification report (migration ``0003_tailored_report``); ``None`` for
     rows stored before it existed."""
     created_at: Mapped[datetime] = _created_at()
@@ -182,6 +204,7 @@ class TailoredResume(Base):
 
 class Application(Base):
     __tablename__ = "applications"
+    __table_args__ = (Index("ix_applications_user_created", "user_id", "created_at"),)
 
     id: Mapped[str] = _pk()
     user_id: Mapped[str] = _user_fk()
@@ -189,11 +212,14 @@ class Application(Base):
         String(36), ForeignKey("jobs.id", ondelete="CASCADE"), nullable=False, index=True
     )
     tailored_resume_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("tailored_resumes.id", ondelete="SET NULL"), nullable=True
+        String(36),
+        ForeignKey("tailored_resumes.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
     )
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="draft")
     applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    notes: Mapped[str] = mapped_column(EncryptedText, nullable=False, default="")
     created_at: Mapped[datetime] = _created_at()
 
 
@@ -204,6 +230,8 @@ class TailoredDecision(Base):
     __tablename__ = "tailored_decisions"
     __table_args__ = (
         CheckConstraint("decision IN ('accept', 'reject')", name="ck_tailored_decisions_value"),
+        # "Latest decision per target": filtered by resume, grouped by target, ordered by id.
+        Index("ix_tailored_decisions_resume_target_id", "tailored_resume_id", "target_id", "id"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -242,7 +270,7 @@ class TailoredEdit(Base):
     )
     target_id: Mapped[str] = mapped_column(String(100), nullable=False)
     """The bullet ID (the profile bullet it cites)."""
-    text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    text: Mapped[str | None] = mapped_column(EncryptedText, nullable=True)
     warnings: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
     verdict: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = _created_at()
@@ -262,6 +290,6 @@ class CoverLetter(Base):
         nullable=False,
         index=True,
     )
-    data: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
-    report: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    data: Mapped[dict[str, Any]] = mapped_column(EncryptedJSON, nullable=False)
+    report: Mapped[dict[str, Any]] = mapped_column(EncryptedJSON, nullable=False)
     created_at: Mapped[datetime] = _created_at()

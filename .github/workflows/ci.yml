@@ -35,6 +35,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
       - uses: typst-community/setup-typst@v4
       # CJK + emoji fonts for the PDF font-fallback tests (issue #40); RT_REQUIRE_CJK_FONTS=1
       # makes those tests fail instead of skip when the fonts are missing.
@@ -46,7 +49,7 @@ jobs:
       - run: uv run mypy app
       - run: uv run alembic upgrade head
       - run: uv run alembic downgrade base && uv run alembic upgrade head
-      - run: uv run pytest -q
+      - run: uv run pytest -q --cov=app --cov-report=term-missing:skip-covered --cov-fail-under=90
 
   web:
     runs-on: ubuntu-latest
@@ -63,7 +66,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test
+      - run: npm run test:coverage
       - run: npm run build
 
   extension:
@@ -81,7 +84,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test
+      - run: npm run test:coverage
       - run: npm run build
 
   extension-e2e:

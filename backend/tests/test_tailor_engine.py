@@ -333,6 +333,8 @@ def test_llm_failure_falls_back_to_deterministic_selection(
     assert result.resume.summary.text == sample_profile.summary
     [record] = recorder.records
     assert record.status == "fallback" and record.error in ("LLMOutputError", "LLMUnavailableError")
+    if record.error == "LLMOutputError":  # three wasted replies are still billed
+        assert record.input_tokens > 0 and record.output_tokens > 0
     # Fallback keeps the deterministic selection (relevance order) within the budget.
     assert estimate_lines(result.resume) <= LINES_PER_PAGE
 

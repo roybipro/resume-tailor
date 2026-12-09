@@ -3,9 +3,10 @@
 import logging
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Query, Response
+from fastapi import APIRouter, Query, Response
 from pydantic import BaseModel
 
+from app.api.errors import ApiError
 from app.render.ats import AtsReport, ats_check
 from app.render.typst import (
     TEMPLATE_INFO,
@@ -25,13 +26,17 @@ PaperQuery = Annotated[Literal["us-letter", "a4"], Query()]
 
 def render_or_http_error(resume: TailoredResume, template: str, paper: str) -> bytes:
     if not typst_available():
-        raise HTTPException(503, "PDF rendering is unavailable: the typst CLI is not installed.")
+        raise ApiError(
+            503,
+            "PDF rendering is unavailable: the typst CLI is not installed.",
+            code="render_unavailable",
+        )
     try:
         return render_pdf(resume, template=template, paper=paper)
     except RenderBusyError as exc:
-        raise HTTPException(503, str(exc)) from exc
+        raise ApiError(503, str(exc), code="render_busy") from exc
     except RenderError as exc:
-        raise HTTPException(422, f"Could not render the resume: {exc}") from exc
+        raise ApiError(422, f"Could not render the resume: {exc}", code="render_failed") from exc
 
 
 class TemplateOut(BaseModel):
@@ -65,4 +70,6 @@ def ats_check_endpoint(
         return ats_check(pdf, resume)
     except Exception as exc:  # pypdf raises many unrelated types on odd PDFs
         logger.warning("ATS check failed: %s", type(exc).__name__)
-        raise HTTPException(422, "The rendered PDF could not be analysed.") from exc
+        raise ApiError(
+            422, "The rendered PDF could not be analysed.", code="ats_check_failed"
+        ) from exc

@@ -4,6 +4,8 @@ Generate a job-specific, ATS-friendly resume from a verified master profile and 
 
 > Status: `v2.0.0-beta.2` (prerelease). Everything is tested offline with a deterministic fake LLM provider; a live-model run is opt-in and has not been made yet. See [docs/PLAN.md](docs/PLAN.md) for milestones and status, [docs/EVAL.md](docs/EVAL.md) for results against the PRD metrics, and [docs/AGENT_LOG.md](docs/AGENT_LOG.md) for progress.
 
+> **Status: local-only.** There is no authentication and no hosting story. The API binds to localhost; do not expose it on a network (no port forwarding, no `--host 0.0.0.0`, no reverse proxy). Your resume data and the optional LLM key live on your machine.
+
 ## Quick start
 
 Prerequisites: [uv](https://docs.astral.sh/uv/), Node 20.19+, Docker, [Typst](https://typst.app/) (needed for PDF export from M5).
@@ -24,16 +26,17 @@ npm install
 npm run dev
 ```
 
-Copy `.env.example` to `.env` to override any `RT_*` setting. The default LLM provider is `fake`; no API key is needed to run or test.
+The database listens on `127.0.0.1:5434` only (not on your LAN). Its default password is `resume`; to change it, set `RT_DB_PASSWORD` before the first `docker compose up` (an existing volume keeps its old password) and use the same password in `RT_DATABASE_URL`.
 
-Tests and checks:
+The API has no login, so it only answers requests whose `Host` is in `RT_ALLOWED_HOSTS` (default: localhost, 127.0.0.1, [::1]) and rejects POST/PUT/PATCH/DELETE without an `X-RT-Client` header (the web app and extension send it); custom API clients must send it too.
 
-```bash
-cd backend && uv run pytest -q && uv run ruff check . && uv run mypy app
-cd web && npm run lint && npm run typecheck && npm test
-```
+Copy `.env.example` to `.env` to override any `RT_*` setting. For the Anthropic provider put `RT_ANTHROPIC_API_KEY=...` in `.env` (an exported `ANTHROPIC_API_KEY` also works). The default LLM provider is `fake`; no API key is needed to run or test.
 
-Web app routes: `/` dashboard, `/onboarding` upload, `/profiles/:id` profile editor, `/jobs/new` analyze a JD and tailor, `/tailored/:id` preview and PDF export. The dev server proxies `/api` to the backend.
+Tests and checks: `make test` (backend pytest, web and extension vitest) and `make lint` (ruff check, `ruff format --check`, mypy, plus lint and typecheck for web and extension). Coverage: `cd backend && uv run pytest -q --cov=app` (CI requires 90%), `npm run test:coverage` in `web/` and `extension/`.
+
+Interactive API docs (Swagger UI) are served by FastAPI at <http://localhost:8010/docs>. `GET /health` checks the database and returns `{"status":"ok","db":"ok","version":...}` (HTTP 503 with `"db":"error"` if Postgres is unreachable).
+
+Web app routes: `/` dashboard, `/onboarding` upload, `/profiles/new` and `/profiles/:id` profile editor, `/jobs/new` analyze a JD, `/jobs/:jobId/match` match against a profile, `/tailored/:id` preview and PDF export, `/tailored/:id/review` review and verify, `/applications` and `/applications/:id` application tracker, `/cover-letters/:id` cover letter, `/settings` settings and privacy. The dev server proxies `/api` to the backend.
 
 After changing backend schemas, regenerate the web types:
 
@@ -43,6 +46,63 @@ cd ../web && npm run gen:api                            # writes web/src/api/sch
 ```
 
 Or use `make db-up`, `make backend-dev`, `make web-dev`, `make test`, `make lint`.
+
+The web app's **Settings** page ("Settings & privacy") explains what is stored locally and has a "Delete all my data" button (`DELETE /me`); a single profile can be removed from the profile editor (`DELETE /profiles/{id}`, which also deletes its uploaded file).
+
+## Configuration
+
+All settings are `RT_*` environment variables (or `.env`); `.env.example` lists them with comments. Defaults in parentheses.
+
+| Variable | Meaning |
+| --- | --- |
+| `RT_DATABASE_URL` (`postgresql+psycopg://resume:resume@localhost:5434/resume_tailor`) | Postgres connection URL |
+| `RT_LLM_PROVIDER` (`fake`) | `fake`, `anthropic` or `ollama` |
+| `RT_ANTHROPIC_API_KEY` (unset) | API key for the Anthropic provider; `ANTHROPIC_API_KEY` also works |
+| `RT_ANTHROPIC_MODEL` (`claude-haiku-5-5`) | Anthropic model name |
+| `RT_OLLAMA_BASE_URL` (`http://localhost:11434`), `RT_OLLAMA_MODEL` (`llama3.1`) | Ollama server and model |
+| `RT_FERNET_KEY` (unset) | Key for encrypting uploads and sensitive DB columns at rest; see "Encryption key" |
+| `RT_FERNET_OLD_KEYS` (empty) | Previous keys, decrypt-only, for rotation |
+| `RT_FERNET_KEY_FILE` (empty = `~/.config/resume-tailor/fernet.key`) | Where the auto-generated dev key is stored |
+| `RT_REQUIRE_FERNET_KEY` (`false`) | Fail at startup instead of auto-generating a key |
+| `RT_STORAGE_DIR` (`./storage`) | Directory for encrypted uploads |
+| `RT_MAX_UPLOAD_MB` (`5`) | Maximum upload size |
+| `RT_JD_RATE_LIMIT_PER_MINUTE` (`30`) | Rate limit for job-description analysis requests |
+| `RT_RENDER_MAX_CONCURRENCY` (`2`) | Simultaneous PDF renders |
+| `RT_FONT_PATHS` (empty) | Extra Typst font directories; see "Fonts" |
+| `RT_CORS_ORIGINS` (`["http://localhost:5174"]`) | Allowed web origins (JSON list) |
+| `RT_ALLOWED_HOSTS` (`["localhost","127.0.0.1","[::1]"]`) | Accepted `Host` headers (JSON list) |
+| `RT_NLI_MODEL` (`cross-encoder/nli-deberta-v3-xsmall`) | NLI model for the verifier; used only with the `ml` extra and a locally cached model |
+| `RT_NLI_THRESHOLD` (`0.5`) | Entailment score required to treat a claim as supported |
+| `RT_VERIFIER_MODE` (`revert`) | `revert` unsupported bullets to source text, or `flag` them for review |
+
+## Backups
+
+Three things hold your data; back them up together and keep the key apart from the data:
+
+- **Database:** the Docker volume `resume_tailor_pgdata` (profiles, jobs, tailored resumes; the sensitive columns are encrypted with the Fernet key). E.g. `docker compose exec db pg_dump -U resume resume_tailor > backup.sql`.
+- **Storage directory:** `RT_STORAGE_DIR` (default `backend/storage`), the encrypted uploaded resumes.
+- **Fernet key:** `RT_FERNET_KEY` or the key file (`~/.config/resume-tailor/fernet.key`). Without it neither the uploads nor the encrypted database columns can be decrypted: a database backup is useless without the key.
+
+## Encryption key
+
+One Fernet key (`backend/app/core/crypto.py`) encrypts, at rest:
+
+- **Uploaded resume files** in `RT_STORAGE_DIR`.
+- **Database columns** (stored as Fernet tokens in `TEXT`, migration `0010_encrypt_columns`): profile versions (`profile_versions.data`, the whole resume with name/email/phone/history, and `note`), `profiles.name` (defaults to your name), `uploads.filename`, job descriptions (`jobs.jd_text`, `jobs.analysis`, `jd_drafts.jd_text`), tailored resumes (`tailored_resumes.data`, `report`), `applications.notes`, bullet edits (`tailored_edits.text`) and cover letters (`cover_letters.data`, `report`).
+
+**Not encrypted** (needed for listing/filtering/joins, or not personal data): IDs, foreign keys, timestamps, version numbers, statuses, upload content type and size, accept/reject decisions (bullet IDs only), SHA-256 `jobs.jd_hash`/`analysis_cache_key`, and `llm_runs` telemetry (token counts, cost, exception class names; never prompt text). Stated plainly, these also stay **plaintext** in the database:
+
+- `jobs.title`, `jobs.company` and `jobs.url`, and the same fields on `jd_drafts`. Someone with database access can see which companies and roles you saved and when.
+- `llm_runs.verifier_result`.
+- `tailored_edits.verdict` and `tailored_edits.warnings`: they may quote words from your text or the JD.
+- **Server and database logs** may include unencrypted bound SQL parameters (and requests/responses if you log them). Keep log verbosity low and protect the logs like the database.
+
+Someone with database access cannot read your resume, the JD text, your notes, your bullet edits or your cover letters. SQL cannot search inside the encrypted columns; the app filters them in Python.
+
+- **Generate:** `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`
+- **Set:** put it in `RT_FERNET_KEY`. Without it, a dev key is auto-generated into `RT_FERNET_KEY_FILE` (default `~/.config/resume-tailor/fernet.key`, mode 0600, never inside `RT_STORAGE_DIR`) and a warning is logged. An older `{RT_STORAGE_DIR}/.fernet.key` is still used if present (with a warning); move it into `RT_FERNET_KEY` and delete it yourself. For any non-dev deployment set `RT_REQUIRE_FERNET_KEY=true`, which makes startup fail instead of auto-generating a key.
+- **Back it up** somewhere separate from the storage directory and the database backups. **If the key is lost, all your data is lost:** the uploads and every encrypted column (profiles, JDs, tailored resumes, notes, cover letters) cannot be read. A key that does not match yields a clear "encryption key ... does not match" error (HTTP 500), not "not found". `DELETE /me` needs no decryption, so it works even with a wrong key; it removes uploads and rows but keeps the key.
+- **Rotate:** stop the app first (rotation rewrites rows; it refuses to overwrite a row that changed under it and aborts that table). Generate a new key, set `RT_FERNET_KEY=<new>` and `RT_FERNET_OLD_KEYS=<old>` (comma-separated or a JSON list), back up the storage directory and the database, then run `cd backend && uv run python scripts/rotate_fernet_key.py` (add `--dry-run` to preview; `--skip-files` / `--skip-db` to limit it). It re-encrypts every upload and every encrypted column with the new key (one transaction per table, with the immutability triggers disabled only inside it), is safe to re-run, and exits 1 if some values cannot be decrypted. Upgrading to migration `0010` encrypts existing rows with the key configured at that moment, so set `RT_FERNET_KEY` before `alembic upgrade head`: otherwise the migration itself creates the dev key file. If encrypted data already exists and the key is missing, the app and the migration refuse to generate a new key (it would orphan the data) and fail with a clear error. Downgrading `0010` writes plaintext back into the database. Once it reports no failures, remove `RT_FERNET_OLD_KEYS`.
 
 ## Fonts (PDF export)
 
@@ -107,7 +167,7 @@ Results: [docs/EVAL.md](docs/EVAL.md). The script exits non-zero only if an MVP-
 - [Agent log](docs/AGENT_LOG.md)
 - [Evaluation results](docs/EVAL.md)
 - [Research write-up](docs/RESEARCH.md)
-- [MVP acceptance results](docs/ACCEPTANCE.md) (regenerate with `cd backend && uv run python scripts/acceptance_report.py`); opt-in live run against a real model: `RT_ACCEPTANCE_PROVIDER=anthropic uv run --extra anthropic python scripts/acceptance_report.py` (needs `ANTHROPIC_API_KEY`, writes `docs/ACCEPTANCE_LIVE.md`), live tests: `uv run --extra anthropic pytest -m live`
+- [MVP acceptance results](docs/ACCEPTANCE.md) (regenerate with `cd backend && uv run python scripts/acceptance_report.py`); opt-in live run against a real model: `RT_ACCEPTANCE_PROVIDER=anthropic uv run --extra anthropic python scripts/acceptance_report.py` (needs `RT_ANTHROPIC_API_KEY` or `ANTHROPIC_API_KEY`, writes `docs/ACCEPTANCE_LIVE.md`), live tests: `uv run --extra anthropic pytest -m live`
 
 ## License
 

@@ -7,7 +7,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
-from app.api import jobs
+from app.api import deps
 from app.db.models import LOCAL_USER_ID, Job, LlmRun
 from app.db.models import TailoredResume as TailoredResumeRow
 from app.llm.fake import FakeProvider
@@ -25,8 +25,8 @@ JD = (FIXTURES / "jds" / "ml_engineer_intern.txt").read_text("utf-8")
 @pytest.fixture
 def client(db_client: TestClient) -> TestClient:
     overrides = db_client.app.dependency_overrides  # type: ignore[attr-defined]
-    overrides[jobs.provider_dep] = FakeProvider
-    overrides[jobs.rate_limit_dep] = lambda: None
+    overrides[deps.provider_dep] = FakeProvider
+    overrides[deps.rate_limit_dep] = lambda: None
     return db_client
 
 
@@ -161,7 +161,7 @@ def test_llm_failure_returns_fallback_resume(
     profile_id = _profile_id(client, sample_profile_data)
     job_id = _job_id(client)
     overrides = client.app.dependency_overrides  # type: ignore[attr-defined]
-    overrides[jobs.provider_dep] = lambda: FakeProvider(script=["garbage"] * 3)
+    overrides[deps.provider_dep] = lambda: FakeProvider(script=["garbage"] * 3)
     response = client.post("/tailor", json={"profile_id": profile_id, "job_id": job_id})
     assert response.status_code == 200
     body = response.json()
@@ -198,7 +198,7 @@ def test_telemetry_failure_after_commit_is_not_a_500(
     profile_id = _profile_id(client, sample_profile_data)
     job_id = _job_id(client)
     overrides = client.app.dependency_overrides  # type: ignore[attr-defined]
-    overrides[jobs.recorder_dep] = _BrokenRecorder
+    overrides[deps.recorder_dep] = _BrokenRecorder
     response = client.post("/tailor", json={"profile_id": profile_id, "job_id": job_id})
     assert response.status_code == 200
     tailored_id = response.json()["tailored_id"]
@@ -234,3 +234,20 @@ def test_tailor_accepts_template_and_uses_it_for_page_budget(
     assert bad.status_code == 422
     if typst_available():
         assert seen == ["compact"]
+
+
+def test_tailor_survives_render_failure_during_fitting(
+    client: TestClient, sample_profile_data: dict[str, object]
+) -> None:
+    from app.api import tailor as tailor_api
+    from app.render.typst import RenderError
+
+    def broken(resume: object) -> int:
+        raise RenderError("typst exploded")
+
+    profile_id = _profile_id(client, sample_profile_data)
+    job_id = _job_id(client)
+    overrides = client.app.dependency_overrides  # type: ignore[attr-defined]
+    overrides[tailor_api.page_counter_dep] = lambda: broken
+    response = client.post("/tailor", json={"profile_id": profile_id, "job_id": job_id})
+    assert response.status_code == 200, response.text

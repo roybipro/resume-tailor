@@ -6,6 +6,8 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Response
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
+from app.api.errors import ApiError, validation_error
+from app.api.pagination import PageParams, set_total_count
 from app.db.models import Profile, ProfileVersion
 from app.db.session import get_db
 from app.parsing import storage
@@ -46,9 +48,9 @@ def _profile_out(row: Profile, version: ProfileVersion) -> ProfileOut:
     )
 
 
-def _invalid(exc: ValidationError) -> HTTPException:
+def _invalid(exc: ValidationError) -> ApiError:
     errors = exc.errors(include_url=False, include_context=False, include_input=False)
-    return HTTPException(status_code=422, detail=errors)
+    return validation_error(errors, subject="profile")
 
 
 def _not_found(exc: Exception) -> HTTPException:
@@ -75,7 +77,9 @@ def create_profile(db: Db, body: Annotated[dict[str, Any], Body()]) -> ProfileOu
     try:
         if request.upload_id:
             service.record_upload(db, request.upload_id, request.filename, request.content_type)
-        row, version = service.create_profile(db, request.profile, name=request.name)
+        row, version = service.create_profile(
+            db, request.profile, name=request.name, upload_id=request.upload_id or None
+        )
     except service.UploadMissingError as exc:
         db.rollback()
         raise HTTPException(status_code=404, detail="Upload not found") from exc
@@ -84,7 +88,8 @@ def create_profile(db: Db, body: Annotated[dict[str, Any], Body()]) -> ProfileOu
 
 
 @router.get("/profiles", response_model=list[ProfileSummary])
-def list_profiles(db: Db) -> list[ProfileSummary]:
+def list_profiles(db: Db, page: PageParams, response: Response) -> list[ProfileSummary]:
+    set_total_count(response, service.count_profiles(db))
     return [
         ProfileSummary(
             id=row.id,
@@ -93,7 +98,7 @@ def list_profiles(db: Db) -> list[ProfileSummary]:
             created_at=row.created_at,
             updated_at=row.updated_at,
         )
-        for row, number in service.list_profiles(db)
+        for row, number in service.list_profiles(db, limit=page.limit, offset=page.offset)
     ]
 
 
@@ -133,9 +138,11 @@ def apply_ops(profile_id: str, request: OpsRequest, db: Db) -> ProfileOut:
         raise _not_found(exc) from exc
     except ProfileOpError as exc:
         db.rollback()
-        raise HTTPException(
-            status_code=422,
-            detail=[{"loc": ["body", "ops", exc.index], "msg": exc.message, "type": "op_error"}],
+        raise ApiError(
+            422,
+            f"Operation {exc.index} failed: {exc.message}",
+            code="op_error",
+            errors=[{"loc": ["body", "ops", exc.index], "msg": exc.message, "type": "op_error"}],
         ) from exc
     except ValidationError as exc:
         db.rollback()
@@ -170,17 +177,19 @@ def get_version(profile_id: str, version_number: int, db: Db) -> VersionOut:
 @router.delete("/profiles/{profile_id}", status_code=204)
 def delete_profile(profile_id: str, db: Db) -> Response:
     try:
-        service.delete_profile(db, profile_id)
+        orphaned_upload = service.delete_profile(db, profile_id)
     except service.ProfileNotFoundError as exc:
         raise _not_found(exc) from exc
     db.commit()
+    if orphaned_upload:
+        storage.delete_upload(orphaned_upload)  # files go only after the DB commit succeeded
     return Response(status_code=204)
 
 
 @router.delete("/me", status_code=204)
 def delete_me(db: Db) -> Response:
     """Wipe every row and stored upload belonging to the local user."""
-    service.delete_all_user_data(db)
+    upload_ids = service.delete_all_user_data(db)
     db.commit()
-    storage.delete_all()  # files go only after the DB commit succeeded
+    storage.delete_uploads(upload_ids)  # files go only after the DB commit succeeded
     return Response(status_code=204)

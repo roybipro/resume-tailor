@@ -49,7 +49,7 @@ resume-tailor/
 ├── backend/            Python 3.12, FastAPI, SQLAlchemy 2 + Alembic, Pydantic v2
 │   └── app/
 │       ├── api/        REST routes (profiles, jobs, tailor, export, applications)
-│       ├── core/       config, logging, run telemetry (prompt version, model, latency, tokens)
+│       ├── core/       config, rate/size limits, run telemetry (prompt version, model, latency, tokens, cost); no separate logging module
 │       ├── db/         models, session, migrations
 │       ├── schemas/    master-profile, JD analysis, tailored-resume (Pydantic = contract)
 │       ├── parsing/    PDF/DOCX text extraction → profile (heuristic + LLM, confidence flags)

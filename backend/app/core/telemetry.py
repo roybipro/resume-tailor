@@ -3,6 +3,7 @@
 import json
 import logging
 from dataclasses import asdict, dataclass
+from decimal import Decimal
 from typing import Literal, Protocol
 
 RunStatus = Literal["ok", "error", "cache_hit", "fallback"]
@@ -20,6 +21,10 @@ class RunRecord:
     latency_ms: int = 0
     input_tokens: int = 0
     output_tokens: int = 0
+    cache_write_tokens: int = 0
+    cache_read_tokens: int = 0
+    est_cost_usd: Decimal | None = None
+    """Estimated USD (see ``app.llm.pricing``); ``None`` when the model has no listed price."""
     status: RunStatus = "ok"
     error: str | None = None  # exception class name only
     job_id: str | None = None
@@ -44,4 +49,4 @@ class LoggingRunRecorder:
     """Emits each record as one JSON log line."""
 
     def record(self, run: RunRecord) -> None:
-        logger.info(json.dumps({"event": "llm_run", **asdict(run)}, sort_keys=True))
+        logger.info(json.dumps({"event": "llm_run", **asdict(run)}, sort_keys=True, default=str))

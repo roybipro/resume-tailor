@@ -90,7 +90,9 @@ class BodySizeLimitMiddleware:
 
     async def _reject(self, scope: Scope, receive: Receive, send: Send) -> None:
         response = JSONResponse(
-            {"detail": self.detail()}, status_code=413, headers={"Connection": "close"}
+            {"detail": self.detail(), "code": "payload_too_large"},
+            status_code=413,
+            headers={"Connection": "close"},
         )
         await response(scope, receive, send)
 
@@ -101,3 +103,34 @@ def _content_length(scope: Scope) -> int | None:
             text = value.decode("latin-1").strip()
             return int(text) if text.isdigit() else None
     return None
+
+
+CLIENT_HEADER = "x-rt-client"
+UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+
+
+class ClientHeaderMiddleware:
+    """Return 403 for state-changing requests without a non-empty ``X-RT-Client`` header.
+
+    Browsers cannot add a custom header cross-site without a CORS preflight, which the CORS
+    middleware refuses for foreign origins; this blocks cross-site form/fetch writes (CSRF).
+    Safe methods and OPTIONS (preflight) pass.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope["method"] in UNSAFE_METHODS:
+            present = any(
+                name.lower() == CLIENT_HEADER.encode() and value.strip()
+                for name, value in scope["headers"]
+            )
+            if not present:
+                response = JSONResponse(
+                    {"detail": "missing X-RT-Client header", "code": "missing_client_header"},
+                    status_code=403,
+                )
+                await response(scope, receive, send)
+                return
+        await self.app(scope, receive, send)

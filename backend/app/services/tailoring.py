@@ -1,15 +1,16 @@
 """Tailoring service: load the current profile version and the job analysis, run the engine,
 store the result as an immutable ``tailored_resumes`` row.
 
-Functions flush but never commit: the caller (API layer) owns the transaction.
+Functions flush but never commit: the caller (API layer) owns the transaction. Loading, the
+slow engine run and storing are separate steps so the API can end its transaction between them.
 """
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import ColumnElement, func, select
+from sqlalchemy.orm import Session, defer
 
 from app.core.telemetry import RunRecorder
 from app.db.models import LOCAL_USER_ID, Job
@@ -44,6 +45,16 @@ class TailoringOutcome:
     result: TailorResult
 
 
+@dataclass(frozen=True)
+class TailorInputs:
+    """Plain data (no ORM objects) so the DB transaction can end before the slow LLM work."""
+
+    profile: MasterProfile
+    analysis: JDAnalysis
+    profile_version_id: str
+    job_id: str
+
+
 def get_job(db: Session, job_id: str) -> Job:
     job = db.scalars(select(Job).where(Job.id == job_id, Job.user_id == LOCAL_USER_ID)).first()
     if job is None:
@@ -51,11 +62,27 @@ def get_job(db: Session, job_id: str) -> Job:
     return job
 
 
-def tailor_for_job(
-    db: Session,
+def load_tailor_inputs(db: Session, *, profile_id: str, job_id: str) -> TailorInputs:
+    """Read the CURRENT version of ``profile_id`` and the analysis of ``job_id``.
+
+    Raises ``ProfileNotFoundError``, ``VersionNotFoundError``, :class:`JobNotFoundError` or
+    :class:`JobNotAnalyzedError`.
+    """
+    _, version = get_current(db, profile_id)
+    job = get_job(db, job_id)
+    if not job.analysis:
+        raise JobNotAnalyzedError(job_id)
+    return TailorInputs(
+        profile=MasterProfile.model_validate(version.data),
+        analysis=JDAnalysis.model_validate(job.analysis),
+        profile_version_id=version.id,
+        job_id=job.id,
+    )
+
+
+def run_tailoring(
+    inputs: TailorInputs,
     *,
-    profile_id: str,
-    job_id: str,
     max_pages: Literal[1, 2],
     provider: LLMProvider,
     recorder: RunRecorder,
@@ -63,35 +90,31 @@ def tailor_for_job(
     reranker: DenseReranker | None = None,
     verifier: Verifier | None = None,
     policy: VerificationPolicy = "revert",
-) -> TailoringOutcome:
-    """Tailor the CURRENT version of ``profile_id`` to ``job_id`` and store the result.
+) -> TailorResult:
+    """The slow part (LLM calls, page counting): touches no database.
 
-    Raises ``ProfileNotFoundError``, :class:`JobNotFoundError`, :class:`JobNotAnalyzedError`,
-    or ``TailorInvariantError`` (a bug: the grounding invariant failed).
+    Raises ``TailorInvariantError`` (a bug: the grounding invariant failed).
     """
-    _, version = get_current(db, profile_id)
-    job = get_job(db, job_id)
-    if not job.analysis:
-        raise JobNotAnalyzedError(job_id)
-    profile = MasterProfile.model_validate(version.data)
-    analysis = JDAnalysis.model_validate(job.analysis)
-    result = tailor_resume(
-        profile,
-        analysis,
+    return tailor_resume(
+        inputs.profile,
+        inputs.analysis,
         provider=provider,
         recorder=recorder,
         budget=PageBudget(max_pages=max_pages),
-        profile_version_id=version.id,
-        job_id=job.id,
+        profile_version_id=inputs.profile_version_id,
+        job_id=inputs.job_id,
         page_counter=page_counter,
         reranker=reranker,
         verifier=verifier,
         policy=policy,
     )
+
+
+def store_tailored(db: Session, inputs: TailorInputs, result: TailorResult) -> TailoredResumeRow:
     row = TailoredResumeRow(
         user_id=LOCAL_USER_ID,
-        job_id=job.id,
-        profile_version_id=version.id,
+        job_id=inputs.job_id,
+        profile_version_id=inputs.profile_version_id,
         data=result.resume.model_dump(mode="json"),
         # Written on INSERT: the row (report included) is immutable afterwards.
         report=result.report.to_json(result.status),
@@ -101,7 +124,7 @@ def tailor_for_job(
     )
     db.add(row)
     db.flush()
-    return TailoringOutcome(row, result)
+    return row
 
 
 def get_tailored(db: Session, tailored_id: str) -> TailoredResumeRow:
@@ -115,11 +138,30 @@ def get_tailored(db: Session, tailored_id: str) -> TailoredResumeRow:
     return row
 
 
-def list_tailored(db: Session, job_id: str | None = None) -> list[TailoredResumeRow]:
-    stmt = select(TailoredResumeRow).where(TailoredResumeRow.user_id == LOCAL_USER_ID)
+def _tailored_filter(job_id: str | None) -> list[ColumnElement[bool]]:
+    clauses = [TailoredResumeRow.user_id == LOCAL_USER_ID]
     if job_id is not None:
-        stmt = stmt.where(TailoredResumeRow.job_id == job_id)
-    stmt = stmt.order_by(TailoredResumeRow.created_at.desc(), TailoredResumeRow.id.desc())
+        clauses.append(TailoredResumeRow.job_id == job_id)
+    return clauses
+
+
+def count_tailored(db: Session, job_id: str | None = None) -> int:
+    stmt = select(func.count()).select_from(TailoredResumeRow).where(*_tailored_filter(job_id))
+    return db.scalar(stmt) or 0
+
+
+def list_tailored(
+    db: Session, job_id: str | None = None, *, limit: int | None = None, offset: int = 0
+) -> list[TailoredResumeRow]:
+    """Newest first; the (large, encrypted) ``data`` / ``report`` columns are not loaded."""
+    stmt = (
+        select(TailoredResumeRow)
+        .options(defer(TailoredResumeRow.data), defer(TailoredResumeRow.report))
+        .where(*_tailored_filter(job_id))
+        .order_by(TailoredResumeRow.created_at.desc(), TailoredResumeRow.id.desc())
+        .offset(offset)
+        .limit(limit)
+    )
     return list(db.scalars(stmt).all())
 
 
