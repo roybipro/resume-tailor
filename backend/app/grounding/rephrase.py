@@ -156,7 +156,19 @@ _IRREGULAR_PAST: frozenset[str] = frozenset(
 
 _TOKEN = re.compile(r"[A-Za-z0-9]+")
 _SCAN = re.compile(r"[A-Za-z0-9]+|[,;:.!?()\[\]\u2013\u2014]|\s-\s")
-_NUMERIC = re.compile(r"\d+[a-z]{0,2}")
+_LOWER_ASCII = "abcdefghijklmnopqrstuvwxyz"
+
+
+def _is_numeric(low: str) -> bool:
+    """True for a number with at most two trailing letters ("30", "5x", "10th", "3k").
+
+    Same as ``re.fullmatch(r"\\d+[a-z]{0,2}", low)``, written without a regex so that long
+    digit runs from user text cannot cause backtracking (CodeQL py/polynomial-redos).
+    """
+    digits = low.rstrip(_LOWER_ASCII)
+    return len(low) - len(digits) <= 2 and digits.isdecimal()
+
+
 _SENTENCE_SPLIT = re.compile(r"(?<=[.!?;])\s+")
 _SUFFIXES: tuple[tuple[str, str], ...] = (
     ("ies", "y"),
@@ -201,7 +213,7 @@ def _content_words(text: str, vocab: SkillVocab) -> list[str]:
     for match in _TOKEN.finditer("".join(chars)):
         word = match.group(0)
         low = word.casefold()
-        if low in FUNCTION_WORDS or low in NUMBER_WORDS or _NUMERIC.fullmatch(low):
+        if low in FUNCTION_WORDS or low in NUMBER_WORDS or _is_numeric(low):
             continue
         words.append(word)
     return words
@@ -317,7 +329,7 @@ def _agency_scan(text: str, vocab: SkillVocab) -> list[_Word]:
             or following in _HEDGE_PAIRS.get(low, frozenset())
             or (low == "co" and masked[end : end + 1] == "-")
         )
-        if low in FUNCTION_WORDS or low in NUMBER_WORDS or _NUMERIC.fullmatch(low):
+        if low in FUNCTION_WORDS or low in NUMBER_WORDS or _is_numeric(low):
             continue
         cue = relative or (None if is_hedge else hedge)
         words.append(_Word(item, lead, cue))
