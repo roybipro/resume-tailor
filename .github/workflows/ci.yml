@@ -38,7 +38,7 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
-      - uses: typst-community/setup-typst@v4
+      - uses: typst-community/setup-typst@v5
       # CJK + emoji fonts for the PDF font-fallback tests (issue #40); RT_REQUIRE_CJK_FONTS=1
       # makes those tests fail instead of skip when the fonts are missing.
       - run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk fonts-noto-color-emoji
