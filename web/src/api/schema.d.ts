@@ -447,6 +447,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tailored/{tailored_id}/bullets/{bullet_id}/edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Bullet Edit
+         * @description Replace one bullet's text with the user's own text and return the updated diff.
+         *
+         *     The text is re-verified against the bullet's cited profile bullet; numbers, skills or number
+         *     relations it does not back become ``edit_warnings`` on the item. The edit is stored either
+         *     way and is what exports show (the user's explicit override). Saving the generated text
+         *     clears the edit; saving the current text again changes nothing (and is not counted).
+         */
+        put: operations["put_bullet_edit_tailored__tailored_id__bullets__bullet_id__edit_put"];
+        post?: never;
+        /**
+         * Delete Bullet Edit
+         * @description Revert a bullet to its generated text (append-only: the edit history is kept).
+         */
+        delete: operations["delete_bullet_edit_tailored__tailored_id__bullets__bullet_id__edit_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tailored/{tailored_id}/cover-letter": {
         parameters: {
             query?: never;
@@ -822,6 +851,11 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** BulletEditIn */
+        BulletEditIn: {
+            /** Text */
+            text: string;
+        };
         /** CheckResult */
         CheckResult: {
             /** Detail */
@@ -980,6 +1014,16 @@ export interface components {
             accepted: number;
             /** Bullets */
             bullets: number;
+            /**
+             * Edit Warnings
+             * @default 0
+             */
+            edit_warnings: number;
+            /**
+             * Edited
+             * @default 0
+             */
+            edited: number;
             /** Flagged */
             flagged: number;
             /** Rejected */
@@ -1008,14 +1052,28 @@ export interface components {
          * DiffItem
          * @description One bullet (or the summary) with the original-vs-tailored diff and the user's decision.
          *
-         *     ``effective_text`` is what a downloaded PDF shows right now (decisions applied, flagged
-         *     text hidden unless accepted); ``None`` only for a summary that would be left out.
+         *     ``effective_text`` is what a downloaded PDF shows right now (decisions and edits applied,
+         *     flagged text hidden unless accepted); ``None`` only for a summary that would be left out.
+         *
+         *     ``tailored_text`` and ``status`` describe the GENERATED text. When the user edited the
+         *     bullet, ``edited`` is true, ``edited_text`` is their text (always exported), ``ops`` diff the
+         *     original against it, and ``edit_warnings`` lists numbers / skills / number relations in the
+         *     edit that the cited source does not back (empty = grounded).
          */
         DiffItem: {
             /** Bullet Id */
             bullet_id: string;
             /** Decision */
             decision: ("accept" | "reject") | null;
+            /** Edit Warnings */
+            edit_warnings?: string[];
+            /**
+             * Edited
+             * @default false
+             */
+            edited: boolean;
+            /** Edited Text */
+            edited_text?: string | null;
             /** Effective Text */
             effective_text: string | null;
             /** Flags */
@@ -1047,6 +1105,11 @@ export interface components {
         /** DiffOut */
         DiffOut: {
             counts: components["schemas"]["DiffCounts"];
+            /**
+             * Edit Count
+             * @default 0
+             */
+            edit_count: number;
             /** Sections */
             sections: components["schemas"]["DiffSection"][];
             summary: components["schemas"]["DiffItem"] | null;
@@ -2877,6 +2940,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TailoredOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_bullet_edit_tailored__tailored_id__bullets__bullet_id__edit_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tailored_id: string;
+                bullet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulletEditIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiffOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_bullet_edit_tailored__tailored_id__bullets__bullet_id__edit_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tailored_id: string;
+                bullet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiffOut"];
                 };
             };
             /** @description Validation Error */

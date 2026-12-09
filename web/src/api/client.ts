@@ -215,7 +215,21 @@ export function postDecisions(
   );
 }
 
-export const listApplications = (status?: ApplicationStatus) =>
+function bulletEditPath(id: string, bulletId: string): string {
+  return `/tailored/${encodeURIComponent(id)}/bullets/${encodeURIComponent(bulletId)}/edit`;
+}
+
+/** Save the user's own text for one bullet; the server re-verifies it and returns the diff. */
+export function putBulletEdit(id: string, bulletId: string, text: string): Promise<DiffOut> {
+  return json<DiffOut>(bulletEditPath(id, bulletId), jsonBody("PUT", { text }));
+}
+
+/** Go back to the generated text of one bullet. */
+export function revertBulletEdit(id: string, bulletId: string): Promise<DiffOut> {
+  return json<DiffOut>(bulletEditPath(id, bulletId), { method: "DELETE" });
+}
+
+export const listApplications =(status?: ApplicationStatus) =>
   json<ApplicationOut[]>(`/applications${status ? `?status=${encodeURIComponent(status)}` : ""}`);
 export const getApplication = (id: string) =>
   json<ApplicationDetail>(`/applications/${encodeURIComponent(id)}`);
