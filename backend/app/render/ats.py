@@ -49,12 +49,15 @@ _TRANSLATE = str.maketrans(
 )
 _HYPHEN_BREAK = re.compile(r"(\w)-\s*\n\s*(\w)")
 _NON_TEXT = re.compile(r"\s+")
+# Zero-width and direction marks (incl. the emoji ZWJ) that the upload parser strips; dropping
+# them on both sides keeps sequences such as "👩‍💻" matchable after DOCX re-extraction.
+_ZERO_WIDTH = re.compile("[\u200b-\u200f\ufeff]")
 
 
 def normalise(text: str) -> str:
     """Casefolded, whitespace-collapsed text with ligatures, quotes, dashes and bullets unified."""
     text = _HYPHEN_BREAK.sub(r"\1\2", text)
-    text = unicodedata.normalize("NFC", text).translate(_TRANSLATE)
+    text = _ZERO_WIDTH.sub("", unicodedata.normalize("NFC", text).translate(_TRANSLATE))
     # Hyphens are dropped on both sides so "well-known" matches however the line was broken.
     return _NON_TEXT.sub("", text).replace("-", "").casefold()
 
