@@ -6,24 +6,27 @@ Source of truth for *what* to build: [PRD.md](PRD.md). This file covers *how*: a
 
 *Updated by the lead after each milestone so a successor can resume from the repo alone.*
 
-- **Current milestone:** none. M0-M14 complete (PRs #16, #18-#31, #34-#36). The v2 round (issues #37-#41, PRs #42-#46) is complete as well. Released: `v0.1.0` (MVP), `v1.1.0` (M7-M9), `v1.2.0` (M10-M13), `v2.0.0-alpha` (M14), `v2.0.0-beta` (v2 round). Next steps, which need the owner's decisions or accounts: auth, hosting, a first live-LLM run (see below).
-- **v2 round:**
-  - #43: Anthropic provider fixed for API version `2026-10-21` (no `temperature`, `output_config.effort`, default `claude-haiku-5-5`). Opt-in live acceptance via `RT_ACCEPTANCE_PROVIDER` and `pytest -m live`.
-  - #45: coverage metric uses a realistic original resume and tag-aware measurement.
-  - #44: the extension e2e test runs in Playwright Chromium in CI.
-  - #42: CJK/emoji font fallback in PDFs, tested in CI with Noto fonts.
-  - #46: [RESEARCH.md](RESEARCH.md).
-- **Open decision for the owner:** the PRD metric "must-have coverage vs original resume" still misses its targets (higher on 9/20 JDs, 11 ties, 0 lower; 3/10 on the original fixtures; see [EVAL.md](EVAL.md)).
-  - The fair measurement is now in place: one scorer for all three resumes, tags counted only for bullets that are present, and an original that is a JD-independent one-page subset of the master profile.
-  - In 10 of the 11 ties, the remaining must-haves are not in the master profile at all (years of experience, degrees, soft skills, tools the candidate lacks). The other tie, devops, is 100% for both resumes.
-  - Remaining options: broaden the eval master profile or the JDs (eval data), or change the grounding policy so tailored resumes may list tag-backed skills. That policy option is the owner's call, and the measurement already counts tags, so it would not move this metric.
+- **Current milestone:** none. M0-M14, the v2 round and the v2.1 round are complete. Released: `v0.1.0` (MVP), `v1.1.0` (M7-M9), `v1.2.0` (M10-M13), `v2.0.0-alpha` (M14), `v2.0.0-beta` (v2 round), `v2.0.0-beta.2` (v2.1 round). Next: local multi-user auth (item L, on hold for the owner's decision on PR #53), then a first live-LLM run.
+- **v2 round:** #43 Anthropic provider for API `2026-10-21` and opt-in live acceptance; #45 realistic original resume and tag-aware coverage; #44 extension e2e in Playwright Chromium; #42 CJK/emoji PDF font fallback; #46 [RESEARCH.md](RESEARCH.md).
+- **v2.1 round:**
+  - #48 (owner-merged): free-text editing of tailored bullets.
+  - #50 (owner-merged): extension e2e covers active-tab targeting through the real popup (item I).
+  - #49 (owner-merged) then #55: DOCX East Asian font per script (JP for kana, KR for Hangul, Han-only text follows the document's script, else SC; TC by a language hint, which the schemas do not carry yet) with `w:lang`.
+  - #52: three synthetic persona master profiles (`eval/profiles/`), JD-to-persona pairing by a fixed rule, original fitted to one page.
+- **Open decision for the owner:** the PRD metric "must-have coverage vs original resume" still misses its targets. With persona profiles and a one-page original: higher on 7/20 JDs (12 ties, 1 lower), 2/10 on the original fixtures. The previous single profile gave 9/20 and 3/10. See [EVAL.md](EVAL.md).
+  - Per persona: student 0/3, switcher 5/15 (1 lower), researcher 2/2.
+  - 11 ties are at the profile's ceiling: the missing must-haves (years of experience, Java/Go, CUDA, Terraform, WCAG, STRIDE, Swift, C/C++/RTOS, Unity) are in no profile. Larger master profiles alone did not fix the metric.
+  - Two misses come from one-page selection leaving out evidence: analytics_engineer (lower) and ml_platform_engineer_senior. That is a possible selection improvement, not done.
+  - The one-page fit of the original was added after the first persona run showed it overflowing; EVAL.md reports the untrimmed result (5/20) too.
+  - The grounding policy is unchanged.
 - **Owner actions:**
-  - Close PRs #32 and #33 (#33 is a draft; both were made on the old history). #43 supersedes #33's ideas, and #35 covers #32's scope.
+  - Decide on PR #53 (overlaps auth) before item L starts.
   - Run the first live acceptance with a key: `cd backend && ANTHROPIC_API_KEY=... RT_ACCEPTANCE_PROVIDER=anthropic uv run --extra anthropic python scripts/acceptance_report.py` writes `docs/ACCEPTANCE_LIVE.md`. Then run `uv run --extra anthropic pytest -m live`.
 - **Known follow-ups:**
   - The real NLI model and real-LLM runs are unverified (no model downloads or API key in the build environment). The 8000-token thinking headroom and effort `low` are untuned.
   - Tailored bullets can be edited as free text on the review screen (append-only `tailored_edits`, re-verified, flagged but never reverted, counted per resume). The Tailored resume page's text view still shows the generated text; its PDF preview and downloads use the edits. The summary is not editable.
-  - DOCX names its CJK font explicitly (`w:eastAsia` = Noto Sans CJK SC, matching the PDF fallback, with a Microsoft YaHei `altName` in the font table). Emoji still use Word's own glyph fallback, and the DOCX has not been checked by eye in Word.
+  - DOCX picks its East Asian font per script (#55). Traditional Chinese needs a language field that the schemas do not have yet. Emoji still use Word's own glyph fallback, and the DOCX has not been checked by eye in Word.
+  - Open PR #53 (from another session: security, privacy, reliability, CI) overlaps the planned auth work. It is the owner's decision.
   - The extension e2e covers active-tab targeting through `chrome.action.openPopup()` (the same popup bubble a toolbar click opens, with no harness override of `chrome.tabs.query`), but not the physical toolbar-button click itself, which Playwright cannot reach.
 - **Local test DBs:** parallel worktrees should set `RT_TEST_DATABASE_URL` to their own database (e.g. `resume_tailor_test_m9`) because branches can carry different migration heads. The extension e2e uses `resume_tailor_test_d` by default (`E2E_DATABASE_URL`).
 - **Issues:** milestone Mn is GitHub issue #(n+1). GitHub milestones: MVP, v1.1, v1.2, v2.

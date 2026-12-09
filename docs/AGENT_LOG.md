@@ -78,3 +78,4 @@ Every delegated task is recorded here: who did it, on which model, on which bran
 | 2026-12-09 | v2.1-J | Per-script East Asian font and `w:lang` in DOCX (JP/KR/SC, TC by hint), DOCX run/font tests | Implementer | Sonnet (Agent tool) | `fix/docx-cjk-per-script` | #54 | Done |
 | 2026-12-09 | v2.1-J | Code review | Reviewer (ecc:python-reviewer) | Sonnet (Agent tool) | `fix/docx-cjk-per-script` | #54 | 0 blockers; 3 should-fix (`w:hint` widened punctuation, Han-only runs ignored the document's script, missing Unicode ranges) + nits |
 | 2026-12-09 | v2.1-J | Review fixes (document-level script, ranges, no `w:hint`) | Implementer (same agent, resumed) | Sonnet (Agent tool) | `fix/docx-cjk-per-script` | #54 | Done |
+| 2026-12-09 | v2.1-K | PLAN status, README, RESEARCH.md coverage update, agent log, release `v2.0.0-beta.2` | Lead | Opus | `docs/v2-beta2-status` | — | Done |

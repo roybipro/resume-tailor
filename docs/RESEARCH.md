@@ -76,20 +76,20 @@ AC8 (`backend/app/eval/acceptance.py`, `ac8`; fixture `backend/tests/fixtures/jd
 
 ## 6. Results
 
-Source: [EVAL.md](EVAL.md) (offline run, fake provider, 20 JDs; coverage measured by `backend/app/eval/measure.py` and `original.py`).
+Source: [EVAL.md](EVAL.md) (offline run, fake provider, 20 JDs; each JD tailored from one of three synthetic persona master profiles in `eval/profiles/`, paired by a fixed rule; coverage measured by `backend/app/eval/measure.py` and `original.py`).
 
 | Metric | Target (MVP / v1.2) | Result | Status |
 |---|---|---|---|
-| Time from JD to PDF | < 60 s / < 30 s | p50 0.331 s, p95 0.632 s, max 0.696 s (excludes LLM latency) | pass |
+| Time from JD to PDF | < 60 s / < 30 s | p50 0.672 s, p95 0.943 s, max 1.408 s (excludes LLM latency) | pass |
 | Unsupported claims | 0 | 0 across 20 resumes | pass (narrow check, section 5) |
-| Must-have coverage vs original | higher on 8/10 / 90% | higher on 9/20 (11 ties, 0 lower); 3/10 on the original fixture JDs | **fail both** |
-| Coverage, no-tags ablation | informational | higher on 7/20 (13 ties, 0 lower) | |
-| Coverage, previous method | informational | higher on 10/20 (10 ties, 0 lower); fixtures 5/10 | |
-| ATS re-extraction | 100% | 80/80 resume-format checks; 3520/3520 items | pass |
+| Must-have coverage vs original | higher on 8/10 / 90% | higher on 7/20 (12 ties, 1 lower); 2/10 on the original fixture JDs | **fail both** |
+| Coverage, untrimmed original (sensitivity) | informational | higher on 5/20 (14 ties, 1 lower); fixtures 2/10 | |
+| Coverage, previous single profile (`profile_large.json`) | informational | higher on 9/20 (11 ties, 0 lower); fixtures 3/10 | |
+| ATS re-extraction | 100% | 80/80 resume-format checks; 3248/3248 items | pass |
 | JD analysis precision / recall | >= 0.80 / 0.80 | 0.99 / 1.00 | pass |
 | User edits per resume; callback rate | tracked | not measurable offline | N/A |
 
-Coverage is never lower than the original, but it misses both PRD targets. All 11 ties are at the master profile's ceiling or, for devops, 100% for both: the uncovered must-haves are ones the profile does not evidence (years of experience, degrees, statistics, tools absent from the profile), so selection cannot add evidence. EVAL.md's computed split: the original's bullets alone reach the ceiling on 5 ties; on 6 the listed skills, shown in full on both resumes, are needed (backend_engineer_junior, data_scientist, devops_engineer, ml_engineer_intern, analytics_engineer, data_analyst). That a broader master profile, or JDs closer to it, would break the ties is interpretation, not a measurement. Because the original is a subset of the master profile, tailoring has less to add than against an unrelated resume, and the result moves with how the original is built: the previous method gives 10/20, and removing tags gives 7/20.
+Coverage misses both PRD targets. Per persona: student 0/3, early-career switcher 5/15, researcher 2/2. Eleven ties are at the persona profile's ceiling: the uncovered must-haves (years of experience, Java/Go, CUDA, Terraform, WCAG, STRIDE, Swift, C/C++/RTOS, Unity) appear in no profile, so selection cannot add evidence. Two misses are selection's: on ml_platform_engineer_senior the one-page selection leaves out evidence the profile holds, and on analytics_engineer it drops a tagged bullet the original keeps, so the tailored resume scores lower (60 vs 70). The persona profiles were written without reading any JD, and were committed before the first persona run. The original is a JD-independent subset of the persona profile. Its fit-to-one-page step was added after that first run showed the original overflowing a page; it only removes evidence from the original, and it moved the result from 5/20 to 7/20. Larger master profiles alone did not raise the metric: the previous single profile gave 9/20.
 
 Acceptance (AC1 to AC8, [ACCEPTANCE.md](ACCEPTANCE.md)): 8 of 8 pass on the fake provider (upload to editable profile, versioned edits, JD golden agreement, one page with valid citations, no unsupported numbers or tools, PDF under 60 s, ATS recovery, injection JD unchanged in format and claims). The same checks also pass on a roughly 41-bullet overflow profile at one and two pages.
 
@@ -97,7 +97,7 @@ Acceptance (AC1 to AC8, [ACCEPTANCE.md](ACCEPTANCE.md)): 8 of 8 pass on the fake
 
 - **No live LLM run.** All numbers, including AC8 and the zero-unsupported-claims result, were exercised only with the fake provider. The fake provider does little or no rephrasing (at most leading-verb swaps), so the zero unsupported claims figure says nothing about a real model's rewording, and timings exclude network and model latency. An opt-in live harness exists (`RT_ACCEPTANCE_PROVIDER=anthropic`, `--provider` in `eval_report.py`, `pytest -m live`) and has not been run.
 - **Agent-written labels.** Golden must-haves were labelled by an agent, not a person; they cover only skills in the built-in vocabulary.
-- **One synthetic candidate.** Both the original and the master profile derive from one fictional profile and 20 invented JDs. Results say little about real resumes.
+- **Synthetic candidates.** Three fictional persona profiles (about 61 bullets each, written by one agent, including their skill tags) and 20 invented JDs, paired by a rule on category and title. Most JDs fall to the switcher persona, several of them poor fits. Results say little about real resumes.
 - **Coverage is a proxy.** The scorer is the app's own, using BM25 and skill matching. It can disagree with recruiters and real ATS filters. Selection (`reserve_coverage`) uses the same evidence rules as the scorer (the eval scorer additionally counts tags), so the metric and the optimizer are not independent.
 - **Tag counting.** A tagged bullet counts as evidence for a skill it demonstrates without naming it. A reader may not infer that, and the tailored text does not state the skill. With a live LLM a rewritten bullet still gets its source's tags even if the rewrite drops the word.
 - **Original-resume construction.** The 3/3/2/2/1 subset is one reasonable choice, fixed once and not tuned; other choices would move individual rows.
@@ -111,5 +111,5 @@ Acceptance (AC1 to AC8, [ACCEPTANCE.md](ACCEPTANCE.md)): 8 of 8 pass on the fake
 - Evaluate with several real candidate profiles and real, user-written original resumes.
 - Verify the NLI cross-encoder on a held-out set of grounded and ungrounded rewrites, and compare it with the lexical fallback.
 - A real-user study for edits per resume and callback rate against an untailored baseline, plus recruiter or ATS-based coverage judgments.
-- Extend the profile (or the JD set) so ties can break, since the ties come from requirements the profile does not evidence.
+- Improve one-page selection where it leaves out evidence (analytics_engineer, ml_platform_engineer_senior in EVAL.md), and evaluate against real users' own resumes, since the remaining ties come from requirements the synthetic profiles do not evidence.
 - Authentication and hosting are owner decisions (PRD, v2) and are out of scope here.
