@@ -12,10 +12,10 @@ Source of truth for *what* to build: [PRD.md](PRD.md). This file covers *how*: a
   - #48 (owner-merged): free-text editing of tailored bullets.
   - #50 (owner-merged): extension e2e covers active-tab targeting through the real popup (item I).
   - #49 (owner-merged) then #55: DOCX East Asian font per script (JP for kana, KR for Hangul, Han-only text follows the document's script, else SC; TC by a language hint, which the schemas do not carry yet) with `w:lang`.
-  - #52: three synthetic persona master profiles (`eval/profiles/`), JD-to-persona pairing by a fixed rule, original fitted to one page.
+  - #52 (lead-merged): three synthetic persona master profiles (`eval/profiles/`), JD-to-persona pairing by a fixed rule, original fitted to one page.
 - **Open decision for the owner:** the PRD metric "must-have coverage vs original resume" still misses its targets. With persona profiles and a one-page original: higher on 7/20 JDs (12 ties, 1 lower), 2/10 on the original fixtures. The previous single profile gave 9/20 and 3/10. See [EVAL.md](EVAL.md).
   - Per persona: student 0/3, switcher 5/15 (1 lower), researcher 2/2.
-  - 11 ties are at the profile's ceiling: the missing must-haves (years of experience, Java/Go, CUDA, Terraform, WCAG, STRIDE, Swift, C/C++/RTOS, Unity) are in no profile. Larger master profiles alone did not fix the metric.
+  - 11 ties are at the profile's ceiling: the missing must-haves (years of experience, degrees and communication, Snowflake, CUDA/ONNX, Terraform, WCAG, STRIDE/OWASP, C/C++/RTOS, Unity, linear algebra) are in no profile. Larger master profiles alone did not fix the metric.
   - Two misses come from one-page selection leaving out evidence: analytics_engineer (lower) and ml_platform_engineer_senior. That is a possible selection improvement, not done.
   - The one-page fit of the original was added after the first persona run showed it overflowing; EVAL.md reports the untrimmed result (5/20) too.
   - The grounding policy is unchanged.
@@ -97,6 +97,7 @@ One GitHub issue per milestone, one branch per milestone, one PR per branch that
 | M13 | `chore/eval-harness` | Eval set + metrics report vs PRD targets | Success metrics | v1.2 → tag `v1.2.0` |
 | M14 | `feat/browser-extension` | MV3 extension sending page JD text to the app | FR-15 | v2 → tag `v2.0.0-alpha` |
 | v2 round | `fix/anthropic-provider-live-acceptance`, `feat/coverage-metric`, `test/extension-e2e`, `fix/pdf-font-fallback`, `docs/research-writeup` | Live-LLM readiness, coverage metric, extension e2e, CJK fonts, research write-up (issues #37-#41) | Success metrics, FR-7, FR-15, v2 | v2 → tag `v2.0.0-beta` |
+| v2.1 round | `feat/edit-tailored-bullets`, `test/extension-active-tab`, `fix/docx-east-asia-font`, `fix/docx-cjk-per-script`, `chore/eval-master-profiles` | Bullet editing, active-tab e2e, per-script DOCX fonts, persona master profiles for the coverage eval (PRs #48-#50, #52, #55) | FR-4, FR-15, success metrics | v2 → tag `v2.0.0-beta.2` |
 
 ## Agent organization
 
