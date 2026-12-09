@@ -21,7 +21,9 @@ from app.schemas.jd import JDAnalysis
 from app.schemas.profile import MasterProfile
 from app.schemas.tailored import TailoredResume
 from app.services.decisions import exportable_resume
+from app.services.edits import latest_edits
 from app.services.tailoring import JobNotAnalyzedError, get_job, get_tailored
+from app.tailor.edits import BulletEdit
 from app.verify.verifier import Verifier
 
 
@@ -40,6 +42,8 @@ class CoverInputs:
     job_id: str
     job_title: str
     company: str
+    edits: dict[str, BulletEdit]
+    """The user's active bullet edits (plain data); the letter cites these, not generated text."""
 
 
 def load_cover_inputs(db: Session, tailored_id: str) -> CoverInputs:
@@ -60,6 +64,7 @@ def load_cover_inputs(db: Session, tailored_id: str) -> CoverInputs:
         job_id=job.id,
         job_title=job.title or analysis.title,
         company=job.company or analysis.company,
+        edits=latest_edits(db, tailored.id),
     )
 
 
@@ -84,6 +89,7 @@ def run_cover_letter(
         job_title=inputs.job_title,
         company=inputs.company,
         job_id=inputs.job_id,
+        edits=inputs.edits,
     )
 
 

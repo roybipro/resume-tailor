@@ -109,7 +109,8 @@ def rotate_table(
         f"SELECT id, {', '.join(columns)} FROM {table} WHERE id > :last ORDER BY id LIMIT :n"
     )
     disabled = False
-    last = ""
+    # String UUID ids start below every value as ""; integer ids (tailored_edits) as 0.
+    last: int | str = 0 if Base.metadata.tables[table].c.id.type.python_type is int else ""
     while True:
         rows = conn.execute(select, {"last": last, "n": BATCH}).mappings().all()
         if not rows:

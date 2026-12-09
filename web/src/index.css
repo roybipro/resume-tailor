@@ -494,6 +494,15 @@ html {
   gap: 0.5rem;
   margin-top: 0.5rem;
 }
+.bullet-editor {
+  margin-top: 0.75rem;
+}
+.bullet-editor .field {
+  margin-bottom: 0;
+}
+.bullet-editor .review-note {
+  margin: 0;
+}
 button[aria-pressed="true"] {
   outline: 3px solid var(--fg);
   outline-offset: 1px;

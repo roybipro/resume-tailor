@@ -1,15 +1,15 @@
 """Cache-token and estimated-cost columns on ``llm_runs``.
 
-Revision ID: 0008_llm_run_cost
-Revises: 0007_profile_upload
+Revision ID: 0009_llm_run_cost
+Revises: 0008_profile_upload
 """
 
 import sqlalchemy as sa
 
 from alembic import op
 
-revision = "0008_llm_run_cost"
-down_revision = "0007_profile_upload"
+revision = "0009_llm_run_cost"
+down_revision = "0008_profile_upload"
 branch_labels = None
 depends_on = None
 

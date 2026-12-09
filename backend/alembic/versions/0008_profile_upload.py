@@ -1,15 +1,15 @@
 """Link ``profiles`` to the upload they were parsed from.
 
-Revision ID: 0007_profile_upload
-Revises: 0006_jd_drafts
+Revision ID: 0008_profile_upload
+Revises: 0007_tailored_edits
 """
 
 import sqlalchemy as sa
 
 from alembic import op
 
-revision = "0007_profile_upload"
-down_revision = "0006_jd_drafts"
+revision = "0008_profile_upload"
+down_revision = "0007_tailored_edits"
 branch_labels = None
 depends_on = None
 

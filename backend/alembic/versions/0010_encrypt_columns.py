@@ -10,8 +10,8 @@ rewrite and re-enabled before the (single, transactional) migration commits.
 No SQL in the app, indexes or triggers reads inside these columns; only ``jobs.analysis IS NOT
 NULL`` is used, which still works because ``None`` stays SQL ``NULL``.
 
-Revision ID: 0009_encrypt_columns
-Revises: 0008_llm_run_cost
+Revision ID: 0010_encrypt_columns
+Revises: 0009_llm_run_cost
 """
 
 import json
@@ -24,8 +24,8 @@ from sqlalchemy.dialects.postgresql import JSONB
 
 from alembic import op
 
-revision = "0009_encrypt_columns"
-down_revision = "0008_llm_run_cost"
+revision = "0010_encrypt_columns"
+down_revision = "0009_llm_run_cost"
 branch_labels = None
 depends_on = None
 
@@ -35,6 +35,7 @@ IMMUTABLE_TRIGGERS = {
     "tailored_resumes": "tailored_resumes_immutable",
     "cover_letters": "cover_letters_immutable",
 }
+INTEGER_ID_TABLES = {"tailored_edits"}  # BIGINT identity ids; every other table has UUID text ids
 
 
 @dataclass(frozen=True)
@@ -56,6 +57,7 @@ COLUMNS: dict[str, list[Col]] = {
     "jobs": [Col("jd_text", False, False, sa.Text()), Col("analysis", True, True, JSONB())],
     "jd_drafts": [Col("jd_text", False, False, sa.Text())],
     "tailored_resumes": [Col("data", True, False, JSONB()), Col("report", True, True, JSONB())],
+    "tailored_edits": [Col("text", False, True, sa.Text())],
     "applications": [Col("notes", False, False, sa.Text(), "")],
     "cover_letters": [Col("data", True, False, JSONB()), Col("report", True, False, JSONB())],
 }
@@ -71,7 +73,7 @@ def _rewrite(table: str, cols: list[Col], convert: Callable[[Col, Any], Any], ca
         for c in cols
     )
     update = sa.text(f"UPDATE {table} SET {sets} WHERE id = :id")
-    last = ""
+    last: int | str = 0 if table in INTEGER_ID_TABLES else ""
     while True:
         rows = conn.execute(select, {"last": last, "n": BATCH}).mappings().all()
         if not rows:

@@ -23,6 +23,7 @@ carry no claim. After assembly every factual sentence is re-verified; a failure 
 
 import re
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal
 
@@ -64,6 +65,7 @@ from app.llm.pricing import telemetry_fields
 from app.schemas.jd import JDAnalysis
 from app.schemas.profile import MasterProfile
 from app.schemas.tailored import TailoredResume
+from app.tailor.edits import BulletEdit
 from app.verify.verifier import Verdict, Verifier
 
 COVER_MAX_TOKENS = 2000
@@ -157,7 +159,7 @@ def _paragraphs(body: list[tuple[CoverSentence, bool]]) -> list[CoverParagraph]:
 def _fallback_body(
     cited: list[str], sources: list[CoverSource], verifier: Verifier, vocab: SkillVocab
 ) -> list[tuple[CoverSentence, bool]]:
-    """Original text of the top cited bullets (model citations first, then resume order)."""
+    """Source text of the top cited bullets (model citations first, then resume order)."""
     bullets = {s.id: s for s in sources if s.kind == "bullet"}
     order = [sid for sid in cited if sid in bullets] + list(bullets)
     body: list[tuple[CoverSentence, bool]] = []
@@ -197,11 +199,12 @@ def check_letter(
     resume: TailoredResume,
     verifier: Verifier,
     vocab: SkillVocab | None = None,
+    edits: Mapping[str, BulletEdit] | None = None,
 ) -> list[str]:
     """Grounding invariant: every factual sentence cites exportable sources and verifies
     against exactly them; every template sentence is one of the closed set."""
     vocab = vocab or SkillVocab.from_profile(profile)
-    index = {s.id: s for s in cover_sources(profile, resume)}
+    index = {s.id: s for s in cover_sources(profile, resume, edits)}
     # Independent of how the letter was built: the fields must pass the allowlist themselves
     # and the opening must be one of the fixed forms over them.
     allowed = allowed_openings(letter.job_title, letter.company) | {THANKS}
@@ -242,6 +245,7 @@ def generate_cover_letter(
     job_title: str | None = None,
     company: str | None = None,
     job_id: str | None = None,
+    edits: Mapping[str, BulletEdit] | None = None,
 ) -> CoverResult:
     """Write a grounded cover letter for ``resume`` (its EXPORTABLE view) and ``analysis``.
 
@@ -251,7 +255,7 @@ def generate_cover_letter(
     started = time.perf_counter()
     verifier = verifier or Verifier()
     vocab = SkillVocab.from_profile(profile)
-    sources = cover_sources(profile, resume)
+    sources = cover_sources(profile, resume, edits)
     index = {s.id: s for s in sources}
     title = sanitize_field(job_title if job_title is not None else analysis.title)
     company_name = sanitize_field(company if company is not None else analysis.company)
@@ -339,7 +343,7 @@ def generate_cover_letter(
         recorder.record(run)
         return run
 
-    problems = check_letter(letter, profile, resume, verifier, vocab)
+    problems = check_letter(letter, profile, resume, verifier, vocab, edits)
     if problems:
         record("error", CoverInvariantError.__name__)
         raise CoverInvariantError(problems)

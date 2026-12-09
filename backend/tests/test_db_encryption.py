@@ -1,4 +1,4 @@
-"""Sensitive DB columns are Fernet-encrypted at rest (``app.db.types``, migration 0009)."""
+"""Sensitive DB columns are Fernet-encrypted at rest (``app.db.types``, migration 0010)."""
 
 import importlib.util
 import json
@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.api import deps
 from app.core import crypto
 from app.core.config import get_settings
-from app.db.models import Application, Job, ProfileVersion
+from app.db.models import Application, Job, ProfileVersion, TailoredEdit
 from app.llm.fake import FakeProvider
 from app.main import create_app
 from tests.conftest import BACKEND_DIR, FIXTURES
@@ -25,6 +25,7 @@ pytestmark = pytest.mark.db
 JD = (FIXTURES / "jds" / "ml_engineer_intern.txt").read_text("utf-8")
 NOTE = "Recruiter Dana said call back Tuesday at 555-0199"
 FILENAME = "Alex_Rivera_Resume.pdf"
+EDIT_TEXT = "Shipped the Springfield pricing model with a 17% lift in Rivera's pilot"
 
 
 def _set(monkeypatch: pytest.MonkeyPatch, **env: str) -> None:
@@ -44,7 +45,7 @@ def _rotate_module() -> Any:
 
 
 def _migration_module() -> Any:
-    path = BACKEND_DIR / "alembic" / "versions" / "0009_encrypt_columns.py"
+    path = BACKEND_DIR / "alembic" / "versions" / "0010_encrypt_columns.py"
     spec = importlib.util.spec_from_file_location("m0009", path)
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
@@ -78,6 +79,23 @@ def _populate(api: TestClient, profile: dict[str, Any]) -> dict[str, str]:
     tailored = api.post("/tailor", json={"profile_id": pid, "job_id": job.json()["job_id"]})
     assert tailored.status_code == 200, tailored.text
     tid = tailored.json()["tailored_id"]
+    bullet = next(
+        b for s in tailored.json()["resume"]["sections"] for e in s["entries"] for b in e["bullets"]
+    )
+    edited = api.put(
+        f"/tailored/{tid}/bullets/{bullet['source_bullet_id']}/edit", json={"text": EDIT_TEXT}
+    )
+    assert edited.status_code == 200, edited.text
+    assert edited.json()["edit_count"] == 1
+    reverted = api.put(
+        f"/tailored/{tid}/bullets/{bullet['source_bullet_id']}/edit",
+        json={"text": bullet["text"]},
+    )
+    assert reverted.status_code == 200, reverted.text  # appends a revert row: text stays NULL
+    again = api.put(
+        f"/tailored/{tid}/bullets/{bullet['source_bullet_id']}/edit", json={"text": EDIT_TEXT}
+    )
+    assert again.status_code == 200, again.text
     letter = api.post(f"/tailored/{tid}/cover-letter")
     assert letter.status_code == 200, letter.text
     app_row = api.post("/applications", json={"tailored_resume_id": tid, "notes": NOTE})
@@ -118,11 +136,27 @@ def test_api_round_trip_and_no_plaintext_at_rest(
     assert api.get(f"/tailored/{ids['tailored_id']}").status_code == 200
     job = db_session.get(Job, ids["job_id"])
     assert job is not None and job.jd_text == JD.strip() and job.analysis
+    edits = db_session.scalars(select(TailoredEdit).order_by(TailoredEdit.id)).all()
+    assert [e.text for e in edits] == [EDIT_TEXT, None, EDIT_TEXT]
+    # A revert row stays SQL NULL (not an encrypted empty value); edit rows are tokens.
+    raw_edits = db_session.execute(text("SELECT text FROM tailored_edits ORDER BY id")).scalars()
+    raw_list = list(raw_edits)
+    assert raw_list[1] is None and all(isinstance(v, str) for v in (raw_list[0], raw_list[2]))
+    assert "pricing model" not in " ".join(v for v in raw_list if v)
 
     # Raw SQL sees only Fernet tokens: no email, name, note or JD text.
     raw = _raw_values(db_session)
     key = crypto.get_fernets()[0]
-    secrets = ["alex.rivera@example.com", "Alex Rivera", NOTE, "Springfield", JD[:40], "Rivera"]
+    secrets = [
+        "alex.rivera@example.com",
+        "Alex Rivera",
+        NOTE,
+        "Springfield",
+        JD[:40],
+        "Rivera",
+        EDIT_TEXT,
+        "pricing model",
+    ]
     for column, values in raw.items():
         present = [v for v in values if v is not None]
         assert present, f"{column} was not populated by the test"
@@ -234,7 +268,7 @@ def test_rotation_script_main_covers_db(
 def test_upgrade_encrypts_existing_rows(
     migrated_db: None, sample_profile_data: dict[str, Any], tmp_path: Path
 ) -> None:
-    """Seed plaintext rows at 0008, upgrade, read back through the app; then downgrade."""
+    """Seed plaintext rows at 0009, upgrade, read back through the app; then downgrade."""
     from alembic.config import Config
 
     from alembic import command
@@ -245,7 +279,7 @@ def test_upgrade_encrypts_existing_rows(
     user = "00000000-0000-0000-0000-000000000001"
     data = json.dumps(sample_profile_data)
     try:
-        command.downgrade(cfg, "0008_llm_run_cost")
+        command.downgrade(cfg, "0009_llm_run_cost")
         with engine.begin() as conn:
             conn.execute(
                 text("INSERT INTO profiles (id, user_id, name) VALUES ('p1', :u, 'Alex Rivera')"),
@@ -273,9 +307,26 @@ def test_upgrade_encrypts_existing_rows(
                 ),
                 {"u": user, "n": NOTE},
             )
+            conn.execute(
+                text(
+                    "INSERT INTO tailored_resumes (id, user_id, job_id, profile_version_id, data)"
+                    " VALUES ('t1', :u, 'j1', 'v1', '{}'::jsonb)"
+                ),
+                {"u": user},
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO tailored_edits (user_id, tailored_resume_id, target_id, text)"
+                    " VALUES (:u, 't1', 'b1', :e), (:u, 't1', 'b1', NULL)"
+                ),
+                {"u": user, "e": EDIT_TEXT},
+            )
         command.upgrade(cfg, "head")
 
         with engine.connect() as conn:
+            raw_edits = conn.execute(text("SELECT text FROM tailored_edits ORDER BY id")).scalars()
+            enc, null = list(raw_edits)
+            assert null is None and "pricing model" not in enc
             raw = conn.execute(text("SELECT data FROM profile_versions")).scalar_one()
             assert "alex.rivera" not in raw
             assert conn.execute(text("SELECT analysis FROM jobs")).scalars().all() == [None, None]
@@ -285,18 +336,26 @@ def test_upgrade_encrypts_existing_rows(
             assert version.note == "first"
             app_row = session.get(Application, "a1")
             assert app_row is not None and app_row.notes == NOTE
+            stored = session.scalars(select(TailoredEdit).order_by(TailoredEdit.id)).all()
+            assert [e.text for e in stored] == [EDIT_TEXT, None]
         with TestClient(create_app(), headers={"X-RT-Client": "t"}) as client:
             body = client.get("/profiles/p1").json()
             assert body["current_version"]["data"]["basics"]["email"] == "alex.rivera@example.com"
             assert body["name"] == "Alex Rivera"
 
         # Downgrade decrypts back to the original JSONB/text values.
-        command.downgrade(cfg, "0008_llm_run_cost")
+        command.downgrade(cfg, "0009_llm_run_cost")
         with engine.connect() as conn:
             assert conn.execute(
                 text("SELECT data->'basics'->>'email' FROM profile_versions")
             ).scalar_one() == ("alex.rivera@example.com")
             assert conn.execute(text("SELECT notes FROM applications")).scalar_one() == NOTE
+            assert conn.execute(
+                text("SELECT text FROM tailored_edits ORDER BY id")
+            ).scalars().all() == [
+                EDIT_TEXT,
+                None,
+            ]
             assert conn.execute(text("SELECT name FROM profiles")).scalar_one() == "Alex Rivera"
     finally:
         with engine.begin() as conn:

@@ -4,7 +4,7 @@
 ``0001_initial``) rejects UPDATEs, so history can only grow or be deleted with its owner.
 
 Columns typed ``EncryptedText`` / ``EncryptedJSON`` (``app.db.types``) hold resume, JD, note and
-letter content as Fernet tokens (migration ``0009_encrypt_columns``); SQL can only test them for
+letter content as Fernet tokens (migration ``0010_encrypt_columns``); SQL can only test them for
 ``NULL``. Job title/company/URL, hashes, IDs, statuses, timestamps and telemetry stay plaintext.
 """
 
@@ -173,7 +173,7 @@ class LlmRun(Base):
     cache_write_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
     cache_read_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
     est_cost_usd: Mapped[Decimal | None] = mapped_column(Numeric(12, 6), nullable=True)
-    """Estimated USD cost (``app.llm.pricing``); NULL for unpriced models and pre-0008 rows."""
+    """Estimated USD cost (``app.llm.pricing``); NULL for unpriced models and pre-0009 rows."""
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="ok")
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     verifier_result: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
@@ -245,6 +245,34 @@ class TailoredDecision(Base):
     target_id: Mapped[str] = mapped_column(String(100), nullable=False)
     """A bullet ID (the profile bullet it cites) or ``"summary"``."""
     decision: Mapped[str] = mapped_column(String(10), nullable=False)
+    created_at: Mapped[datetime] = _created_at()
+
+
+class TailoredEdit(Base):
+    """One free-text edit of a tailored bullet by the user, or a revert to the generated text.
+
+    Append-only like ``tailored_decisions`` (migration ``0007_tailored_edits``): the latest row
+    per ``(tailored_resume_id, target_id)`` wins. ``text`` is ``None`` for a revert. Each row
+    with text counts as one user edit (PRD metric "user edits per tailored resume").
+    ``warnings`` holds the grounding problems the verifier found in the edit (numbers, skills,
+    number relations / negation not backed by the cited source); ``verdict`` is the full
+    verifier verdict, kept for observability."""
+
+    __tablename__ = "tailored_edits"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = _user_fk()
+    tailored_resume_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("tailored_resumes.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    target_id: Mapped[str] = mapped_column(String(100), nullable=False)
+    """The bullet ID (the profile bullet it cites)."""
+    text: Mapped[str | None] = mapped_column(EncryptedText, nullable=True)
+    warnings: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    verdict: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = _created_at()
 
 

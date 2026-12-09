@@ -1,13 +1,13 @@
 """Composite indexes for the list / cache / decision queries and the applications FK.
 
-Revision ID: 0010_query_indexes
-Revises: 0009_encrypt_columns
+Revision ID: 0011_query_indexes
+Revises: 0010_encrypt_columns
 """
 
 from alembic import op
 
-revision = "0010_query_indexes"
-down_revision = "0009_encrypt_columns"
+revision = "0011_query_indexes"
+down_revision = "0010_encrypt_columns"
 branch_labels = None
 depends_on = None
 
