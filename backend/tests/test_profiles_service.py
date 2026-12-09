@@ -187,15 +187,17 @@ def test_delete_all_user_data_wipes_rows_and_uploads(
     service.record_upload(db_session, upload_id, "r.pdf", "application/pdf")
     service.create_profile(db_session, sample_profile)
     service.create_profile(db_session, sample_profile, name="Second")
-    service.delete_all_user_data(db_session)
+    stray = storage.save_upload(b"no row references me")
+    assert service.delete_all_user_data(db_session) == [upload_id]
     for model in (Profile, ProfileVersion, Upload):
         assert db_session.scalar(select(func.count()).select_from(model)) == 0
     assert db_session.get(User, LOCAL_USER_ID) is not None
     # Files are removed by the API layer after commit, not by the service.
     assert storage.load_upload(upload_id) == b"%PDF- fake"
-    assert storage.delete_all() == 1
+    assert storage.delete_uploads([upload_id]) == 1
     with pytest.raises(storage.UploadNotFoundError):
         storage.load_upload(upload_id)
+    assert storage.load_upload(stray) == b"no row references me"  # no matching row: survives
 
 
 def test_record_upload_unknown(db_session: Session) -> None:

@@ -23,9 +23,9 @@ class Settings(BaseSettings):
     anthropic_model: str = "claude-haiku-5-5"
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "llama3.1"
-    fernet_key: str | None = None
+    fernet_key: SecretStr | None = None
     # Previous keys, only used to decrypt during rotation (comma-separated or a JSON list).
-    fernet_old_keys: str = ""
+    fernet_old_keys: SecretStr = SecretStr("")
     # Where an auto-generated dev key lives; empty = ~/.config/resume-tailor/fernet.key.
     # Deliberately outside storage_dir so the key never sits next to the data it protects.
     fernet_key_file: str = ""

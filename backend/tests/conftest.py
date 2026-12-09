@@ -140,6 +140,9 @@ def isolated_storage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterato
     monkeypatch.setenv("RT_FERNET_OLD_KEYS", "")
     monkeypatch.setenv("RT_REQUIRE_FERNET_KEY", "false")
     monkeypatch.setenv("RT_FERNET_KEY_FILE", str(tmp_path / "config" / "fernet.key"))
+    # The first-key guard asks the database whether encrypted data exists; keep unit tests
+    # independent of whatever a shared test database holds (key-guard tests opt back in).
+    monkeypatch.setattr("app.core.crypto._db_has_encrypted_data", lambda: False)
     get_settings.cache_clear()
     yield storage
     get_settings.cache_clear()

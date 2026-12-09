@@ -189,7 +189,7 @@ def delete_profile(profile_id: str, db: Db) -> Response:
 @router.delete("/me", status_code=204)
 def delete_me(db: Db) -> Response:
     """Wipe every row and stored upload belonging to the local user."""
-    service.delete_all_user_data(db)
+    upload_ids = service.delete_all_user_data(db)
     db.commit()
-    storage.delete_all()  # files go only after the DB commit succeeded
+    storage.delete_uploads(upload_ids)  # files go only after the DB commit succeeded
     return Response(status_code=204)

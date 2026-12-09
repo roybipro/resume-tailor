@@ -10,9 +10,13 @@ import pytest
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 
+from app.core import crypto
 from app.core.config import get_settings
 from app.main import create_app
 from app.parsing import storage
+
+# The real check, captured before the autouse fixture stubs it out.
+_REAL_DB_CHECK = crypto._db_has_encrypted_data
 
 
 def _set(monkeypatch: pytest.MonkeyPatch, **env: str) -> None:
@@ -164,3 +168,69 @@ def test_rotation_reports_undecryptable_files(monkeypatch: pytest.MonkeyPatch) -
     script = _rotate_module()
     assert script.rotate_all().failed == 1
     assert script.main(["--dry-run", "--skip-db"]) == 1
+
+
+def test_first_run_without_data_generates_a_key(isolated_storage: Path) -> None:
+    key_path = isolated_storage.parent / "config" / "fernet.key"
+    assert not key_path.exists()
+    upload_id = storage.save_upload(b"first")
+    assert key_path.is_file()
+    assert storage.load_upload(upload_id) == b"first"
+
+
+def test_missing_key_file_with_existing_uploads_is_refused(
+    isolated_storage: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    upload_id = storage.save_upload(b"precious")
+    key_path = isolated_storage.parent / "config" / "fernet.key"
+    old_key = key_path.read_text().strip()
+    key_path.unlink()
+    with pytest.raises(storage.FernetConfigError, match="encrypted data exists") as info:
+        storage.load_upload(upload_id)
+    assert old_key not in str(info.value)
+    assert not key_path.exists()  # no replacement key was generated
+    key_path.write_text(old_key)  # restoring the original key makes the data readable again
+    assert storage.load_upload(upload_id) == b"precious"
+
+
+def test_missing_key_file_with_encrypted_db_values_is_refused(
+    isolated_storage: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(crypto, "_db_has_encrypted_data", lambda: True)
+    with pytest.raises(storage.FernetConfigError, match="encrypted data exists"):
+        crypto.get_fernets()
+    assert not (isolated_storage.parent / "config" / "fernet.key").exists()
+
+
+def test_configured_key_makes_no_data_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    def boom() -> bool:
+        raise AssertionError("the data check must not run when RT_FERNET_KEY is set")
+
+    monkeypatch.setattr(crypto, "encrypted_data_exists", boom)
+    _set(monkeypatch, FERNET_KEY=Fernet.generate_key().decode())
+    upload_id = storage.save_upload(b"x")
+    assert storage.load_upload(upload_id) == b"x"
+
+
+def test_secret_settings_do_not_repr_keys(monkeypatch: pytest.MonkeyPatch) -> None:
+    key = Fernet.generate_key().decode()
+    _set(monkeypatch, FERNET_KEY=key, FERNET_OLD_KEYS=key)
+    settings = get_settings()
+    assert key not in repr(settings) and key not in str(settings.model_dump())
+
+
+def test_unreachable_database_refuses_to_generate_a_key(
+    monkeypatch: pytest.MonkeyPatch, isolated_storage: Path
+) -> None:
+    """Fail closed: a key generated while the database is down could orphan its data."""
+    from sqlalchemy.exc import OperationalError
+
+    class _DownEngine:
+        def connect(self) -> None:
+            raise OperationalError("SELECT 1", {}, Exception("connection refused"))
+
+    monkeypatch.setattr(crypto, "_db_has_encrypted_data", _REAL_DB_CHECK)
+    monkeypatch.setattr("app.db.session.engine", _DownEngine())
+    with pytest.raises(storage.FernetConfigError, match="could not be checked"):
+        crypto.get_fernets()
+    assert not (isolated_storage.parent / "config" / "fernet.key").exists()

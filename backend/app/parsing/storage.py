@@ -12,6 +12,7 @@ import os
 import re
 import time
 import uuid
+from collections.abc import Iterable
 from pathlib import Path
 
 from cryptography.fernet import InvalidToken, MultiFernet
@@ -32,8 +33,8 @@ __all__ = [
     "FernetConfigError",
     "UploadDecryptError",
     "UploadNotFoundError",
-    "delete_all",
     "delete_upload",
+    "delete_uploads",
     "get_fernets",
     "load_upload",
     "save_upload",
@@ -44,7 +45,7 @@ __all__ = [
     "write_private",
 ]
 
-_ID_RE = re.compile(r"^[0-9a-f]{32}$")
+_ID_RE = re.compile(r"[0-9a-f]{32}")
 logger = logging.getLogger(__name__)
 
 
@@ -102,7 +103,7 @@ def load_upload(upload_id: str) -> bytes:
 
     Raises :class:`UploadDecryptError` if the file exists but no configured key opens it.
     """
-    if not _ID_RE.match(upload_id):
+    if not _ID_RE.fullmatch(upload_id):
         raise UploadNotFoundError(upload_id)
     path = _uploads_dir() / f"{upload_id}.bin"
     try:
@@ -117,7 +118,7 @@ def load_upload(upload_id: str) -> bytes:
 
 def upload_size(upload_id: str) -> int:
     """Stored (encrypted) size in bytes of ``upload_id``; raises :class:`UploadNotFoundError`."""
-    if not _ID_RE.match(upload_id):
+    if not _ID_RE.fullmatch(upload_id):
         raise UploadNotFoundError(upload_id)
     try:
         return (_uploads_dir() / f"{upload_id}.bin").stat().st_size
@@ -127,7 +128,7 @@ def upload_size(upload_id: str) -> int:
 
 def delete_upload(upload_id: str) -> bool:
     """Delete one stored upload; return whether a file was removed."""
-    if not _ID_RE.match(upload_id):
+    if not _ID_RE.fullmatch(upload_id):
         return False
     path = _uploads_dir() / f"{upload_id}.bin"
     existed = path.exists()
@@ -135,13 +136,14 @@ def delete_upload(upload_id: str) -> bool:
     return existed
 
 
-def delete_all() -> int:
-    """Delete every stored upload (the key is kept). Return how many were removed."""
-    removed = 0
-    for path in _uploads_dir().glob("*.bin"):
-        path.unlink(missing_ok=True)
-        removed += 1
-    return removed
+def delete_uploads(upload_ids: Iterable[str]) -> int:
+    """Delete exactly the stored files for ``upload_ids`` (the key is kept); return how many.
+
+    Used by ``DELETE /me`` with the IDs of the user's ``Upload`` rows, so a file no row of the
+    user references is never removed here (stale ``.tmp`` files and unreferenced uploads are
+    left to :func:`sweep_orphan_uploads`).
+    """
+    return sum(delete_upload(upload_id) for upload_id in upload_ids)
 
 
 def sweep_orphan_uploads(
@@ -162,7 +164,7 @@ def sweep_orphan_uploads(
     old: dict[str, Path] = {}
     for path in _uploads_dir().glob("*.bin"):
         try:
-            if _ID_RE.match(path.stem) and path.stat().st_mtime < cutoff:
+            if _ID_RE.fullmatch(path.stem) and path.stat().st_mtime < cutoff:
                 old[path.stem] = path
         except FileNotFoundError:
             continue

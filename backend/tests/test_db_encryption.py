@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.api import deps
 from app.core import crypto
 from app.core.config import get_settings
+from app.db.encrypted_data import has_encrypted_values
 from app.db.models import Application, Job, ProfileVersion, TailoredEdit
 from app.llm.fake import FakeProvider
 from app.main import create_app
@@ -192,6 +193,26 @@ def test_wrong_key_is_a_clear_error(
     assert bad.get("/profiles").json() == []
 
 
+def test_missing_key_file_with_encrypted_db_values_is_refused_real_db(
+    api: TestClient,
+    db_session: Session,
+    sample_profile_data: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+    isolated_storage: Path,
+) -> None:
+    ids = _populate(api, sample_profile_data)
+    for upload in (isolated_storage / "uploads").glob("*.bin"):
+        upload.unlink()  # only the database holds encrypted data now
+    # The test's rows are uncommitted, so run the real check on its connection.
+    monkeypatch.setattr(
+        crypto, "_db_has_encrypted_data", lambda: has_encrypted_values(db_session.connection())
+    )
+    (isolated_storage.parent / "config" / "fernet.key").unlink()
+    with pytest.raises(crypto.FernetConfigError, match="encrypted data exists"):
+        crypto.get_fernets()
+    assert ids["profile_id"]
+
+
 def test_none_stays_sql_null_and_sql_comparisons_are_refused(db_session: Session) -> None:
     with pytest.raises(NotImplementedError, match="encrypted column"):
         select(Job).where(Job.jd_text == "x")
@@ -253,6 +274,33 @@ def test_rotation_reencrypts_columns(
     for table, cols in tables.items():
         script.rotate_table(conn, table, cols, failing)
     assert failing.failed == report.rotated and failing.rotated == 0
+
+
+def test_rotation_refuses_to_overwrite_a_concurrently_changed_row(
+    api: TestClient,
+    db_session: Session,
+    sample_profile_data: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    old, new = Fernet.generate_key().decode(), Fernet.generate_key().decode()
+    _set(monkeypatch, FERNET_KEY=old)
+    _populate(api, sample_profile_data)
+    db_session.flush()
+    _set(monkeypatch, FERNET_KEY=new, FERNET_OLD_KEYS=old)
+    script = _rotate_module()
+    conn = db_session.connection()
+    real = script._rotate_token
+
+    def racing(token: str, *args: Any) -> str | None:
+        result = real(token, *args)
+        # Simulates a writer that changes the row after it was read (same tx, so no lock wait).
+        conn.execute(text("UPDATE applications SET notes = notes"))
+        conn.execute(text("UPDATE applications SET notes = 'changed'"))
+        return result
+
+    monkeypatch.setattr(script, "_rotate_token", racing)
+    with pytest.raises(RuntimeError, match="changed during rotation"):
+        script.rotate_table(conn, "applications", ["notes"], script.ColumnRotationReport())
 
 
 def test_rotation_script_main_covers_db(

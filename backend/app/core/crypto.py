@@ -73,6 +73,44 @@ def key_file_path() -> Path:
     return root / "resume-tailor" / "fernet.key"
 
 
+def _primary_key_value() -> str | None:
+    key = get_settings().fernet_key
+    return key.get_secret_value() if key else None
+
+
+def _old_keys_raw() -> str:
+    return get_settings().fernet_old_keys.get_secret_value()
+
+
+def _db_has_encrypted_data() -> bool:
+    """Whether the configured database holds Fernet tokens.
+
+    An unreachable database fails closed: generating a key now could orphan data that becomes
+    readable again once the database is back."""
+    from sqlalchemy.exc import OperationalError
+
+    from app.db.encrypted_data import has_encrypted_values
+    from app.db.session import engine
+
+    try:
+        with engine.connect() as conn:
+            return has_encrypted_values(conn)
+    except OperationalError as exc:
+        raise FernetConfigError(
+            "RT_FERNET_KEY is not set and the dev key file is missing, and the database could "
+            "not be checked for encrypted data. Start the database (or set RT_FERNET_KEY) and "
+            "retry; no key was generated."
+        ) from exc
+
+
+def encrypted_data_exists() -> bool:
+    """Any stored upload file or encrypted database value (so a new key would orphan it)."""
+    uploads = Path(get_settings().storage_dir) / "uploads"
+    if uploads.is_dir() and any(uploads.glob("*.bin")):
+        return True
+    return _db_has_encrypted_data()
+
+
 def _load_or_create_key(key_path: Path) -> bytes:
     """Return the local key, creating it atomically on first use.
 
@@ -84,6 +122,13 @@ def _load_or_create_key(key_path: Path) -> bytes:
         return key_path.read_bytes().strip()
     except FileNotFoundError:
         pass
+    if encrypted_data_exists():  # checked once: the key file exists from here on
+        raise FernetConfigError(
+            "RT_FERNET_KEY is not set and the dev key file is missing, but encrypted data "
+            "exists (uploads or database columns). A new key would make it unreadable. "
+            "Restore the original key (RT_FERNET_KEY, or the key file at the configured "
+            "RT_FERNET_KEY_FILE path) instead of generating a new one."
+        )
     key_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     key = Fernet.generate_key()
     tmp = write_temp(key_path.parent, key_path.name, key)
@@ -135,8 +180,9 @@ def _legacy_path() -> Path:
 
 def _primary_key() -> Fernet:
     settings = get_settings()
-    if settings.fernet_key:
-        return _make_fernet(settings.fernet_key, "RT_FERNET_KEY")
+    configured = _primary_key_value()
+    if configured:
+        return _make_fernet(configured, "RT_FERNET_KEY")
     if settings.require_fernet_key:
         raise FernetConfigError(
             "RT_REQUIRE_FERNET_KEY is set but RT_FERNET_KEY is empty. Set RT_FERNET_KEY to a "
@@ -169,11 +215,11 @@ def _config_signature() -> object:
     """Everything the key setup depends on, so the cached Fernets follow any change."""
     settings = get_settings()
     sig: tuple[object, ...] = (
-        settings.fernet_key,
-        settings.fernet_old_keys,
+        _primary_key_value(),
+        _old_keys_raw(),
         settings.require_fernet_key,
     )
-    if not settings.fernet_key:
+    if not _primary_key_value():
         key_path, legacy = key_file_path(), _legacy_path()
         sig += (str(key_path), _stat_sig(key_path), str(legacy), _stat_sig(legacy))
     return sig
@@ -193,7 +239,7 @@ def get_fernets() -> tuple[Fernet, MultiFernet]:
     primary = _primary_key()
     old = [
         _make_fernet(k, f"RT_FERNET_OLD_KEYS entry {i + 1}")
-        for i, k in enumerate(parse_old_keys(get_settings().fernet_old_keys))
+        for i, k in enumerate(parse_old_keys(_old_keys_raw()))
     ]
     result = (primary, MultiFernet([primary, *old]))
     with _cache_lock:
@@ -208,11 +254,11 @@ def multi_fernet() -> MultiFernet:
 def validate_key_config() -> None:
     """Fail fast (at startup) on a bad key setup, without creating any key file."""
     settings = get_settings()
-    parse_old_keys(settings.fernet_old_keys)
-    if settings.fernet_key or settings.require_fernet_key:
+    parse_old_keys(_old_keys_raw())
+    if _primary_key_value() or settings.require_fernet_key:
         get_fernets()
     else:
-        for i, k in enumerate(parse_old_keys(settings.fernet_old_keys)):
+        for i, k in enumerate(parse_old_keys(_old_keys_raw())):
             _make_fernet(k, f"RT_FERNET_OLD_KEYS entry {i + 1}")
 
 

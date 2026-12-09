@@ -285,12 +285,14 @@ def delete_profile(db: Session, profile_id: str) -> str | None:
     return orphaned
 
 
-def delete_all_user_data(db: Session, user_id: str = LOCAL_USER_ID) -> None:
-    """Remove every row owned by the user (the user row stays).
+def delete_all_user_data(db: Session, user_id: str = LOCAL_USER_ID) -> list[str]:
+    """Remove every row owned by the user (the user row stays); return their upload IDs.
 
-    Stored upload files are not touched here: the caller must call ``storage.delete_all()``
-    only after the transaction commits, so a failed commit never loses files.
+    Stored upload files are not touched here: the caller must pass the returned IDs to
+    ``storage.delete_uploads()`` only after the transaction commits, so a failed commit never
+    loses files and no file without one of the user's ``Upload`` rows is ever deleted.
     """
+    upload_ids = list(db.scalars(select(Upload.id).where(Upload.user_id == user_id)))
     for model in (
         Application,
         CoverLetter,
@@ -306,3 +308,4 @@ def delete_all_user_data(db: Session, user_id: str = LOCAL_USER_ID) -> None:
         db.execute(delete(model).where(model.user_id == user_id))
     db.flush()
     db.expire_all()
+    return upload_ids

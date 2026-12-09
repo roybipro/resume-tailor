@@ -19,9 +19,8 @@ from cryptography.fernet import Fernet, InvalidToken, MultiFernet
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.db import models  # noqa: F401  (registers tables on Base.metadata)
 from app.db.base import Base
-from app.db.types import EncryptedJSON, EncryptedText
+from app.db.encrypted_data import encrypted_columns
 from app.parsing import storage
 
 BATCH = 500
@@ -64,16 +63,6 @@ class ColumnRotationReport(RotationReport):
     """``table.column`` -> values rotated (or that would be, with ``dry_run``)."""
 
 
-def encrypted_columns() -> dict[str, list[str]]:
-    """``table -> [column, ...]`` for every ``EncryptedText``/``EncryptedJSON`` model column."""
-    out: dict[str, list[str]] = {}
-    for table in Base.metadata.sorted_tables:
-        cols = [c.name for c in table.columns if isinstance(c.type, EncryptedText | EncryptedJSON)]
-        if cols:
-            out[table.name] = cols
-    return out
-
-
 def _rotate_token(
     token: str, primary: Fernet, multi: MultiFernet, report: RotationReport, where: str
 ) -> str | None:
@@ -105,8 +94,10 @@ def rotate_table(
 ) -> None:
     """Rotate ``columns`` of ``table`` on ``conn`` (the caller owns the transaction)."""
     primary, multi = storage.get_fernets()
+    # FOR UPDATE: a concurrent writer cannot change a row between our read and our write.
     select = sa.text(
-        f"SELECT id, {', '.join(columns)} FROM {table} WHERE id > :last ORDER BY id LIMIT :n"
+        f"SELECT id, {', '.join(columns)} FROM {table} WHERE id > :last ORDER BY id LIMIT :n "
+        "FOR UPDATE"
     )
     disabled = False
     # String UUID ids start below every value as ""; integer ids (tailored_edits) as 0.
@@ -117,7 +108,7 @@ def rotate_table(
             break
         last = rows[-1]["id"]
         for row in rows:
-            changed = {}
+            changed: dict[str, str] = {}
             for col in columns:
                 if row[col] is None:
                     continue
@@ -132,10 +123,16 @@ def rotate_table(
                     conn.execute(sa.text(f"ALTER TABLE {table} DISABLE TRIGGER USER"))
                     disabled = True
                 sets = ", ".join(f"{c} = :{c}" for c in changed)
-                conn.execute(
-                    sa.text(f"UPDATE {table} SET {sets} WHERE id = :id"),
-                    {"id": row["id"], **changed},
+                # Compare-and-set on the old ciphertext: never overwrite a concurrent change.
+                same = " AND ".join(f"{c} IS NOT DISTINCT FROM :old_{c}" for c in changed)
+                result = conn.execute(
+                    sa.text(f"UPDATE {table} SET {sets} WHERE id = :id AND {same}"),
+                    {"id": row["id"], **changed, **{f"old_{c}": row[c] for c in changed}},
                 )
+                if result.rowcount != 1:
+                    raise RuntimeError(
+                        f"{table} id={row['id']} changed during rotation; stop the app and re-run"
+                    )
     if disabled:
         conn.execute(sa.text(f"ALTER TABLE {table} ENABLE TRIGGER USER"))
 
@@ -180,8 +177,11 @@ def main(argv: list[str] | None = None) -> int:
     except storage.FernetConfigError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    except RuntimeError as exc:  # a row changed mid-rotation (the table's transaction rolled back)
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     except SQLAlchemyError as exc:
-        print(f"database error: {type(exc).__name__}: {exc}", file=sys.stderr)
+        print(f"database error: {type(exc).__name__}", file=sys.stderr)
         return 2
     return 1 if failed else 0
 

@@ -15,6 +15,7 @@ Revises: 0009_llm_run_cost
 """
 
 import json
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -117,6 +118,11 @@ def _swap(table: str, cols: list[Col], *, restore_defaults: bool) -> None:
 
 
 def _migrate(*, to_encrypted: bool) -> None:
+    # Load (or, on a first run with no encrypted data, create) the key before any DDL takes
+    # table locks: the key guard reads the database on a separate connection.
+    from app.core.crypto import get_fernets
+
+    get_fernets()
     for table in IMMUTABLE_TRIGGERS:
         op.execute(f"ALTER TABLE {table} DISABLE TRIGGER {IMMUTABLE_TRIGGERS[table]}")
     for table, cols in COLUMNS.items():
@@ -138,4 +144,9 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    logging.getLogger("alembic.runtime.migration").warning(
+        "Downgrading 0010_encrypt_columns writes PLAINTEXT back into the database "
+        "(resumes, job descriptions, notes, cover letters). Protect or wipe this database "
+        "and any backup of it afterwards."
+    )
     _migrate(to_encrypted=False)

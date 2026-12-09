@@ -124,9 +124,11 @@ def test_load_rejects_bad_ids_and_unknown_uploads() -> None:
             storage.load_upload(bad)
 
 
-def test_delete_all_removes_uploads_only(isolated_storage: Path) -> None:
+def test_delete_uploads_removes_only_the_given_files(isolated_storage: Path) -> None:
     ids = [storage.save_upload(b"x"), storage.save_upload(b"y")]
-    assert storage.delete_all() == 2
+    unreferenced = storage.save_upload(b"z")
+    assert storage.delete_uploads([*ids, "../../x", "0" * 32]) == 2
+    assert storage.load_upload(unreferenced) == b"z"
     for upload_id in ids:
         with pytest.raises(storage.UploadNotFoundError):
             storage.load_upload(upload_id)

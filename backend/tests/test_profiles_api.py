@@ -217,7 +217,9 @@ def test_delete_me_wipes_rows_and_uploads(
     assert created.status_code == 201
     _create(db_client, sample_profile_data)
     assert db_session.scalar(select(func.count()).select_from(Upload)) == 1
+    stray = storage.save_upload(b"no Upload row")  # e.g. a parse that was never committed
     assert db_client.delete("/me").status_code == 204
+    assert storage.load_upload(stray) == b"no Upload row"
     for model in (Profile, ProfileVersion, Upload):
         assert db_session.scalar(select(func.count()).select_from(model)) == 0
     with pytest.raises(storage.UploadNotFoundError):
