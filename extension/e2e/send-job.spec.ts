@@ -1,29 +1,64 @@
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { chromium, expect, test, type BrowserContext } from "@playwright/test";
+import { chromium, expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 const DIST = resolve(import.meta.dirname, "../dist");
 const BACKEND = "http://localhost:8010";
-// The job page is served from the backend origin by request interception (never reaching the
+// Job pages are served from the backend origin by request interception (never reaching the
 // backend): the manifest only grants host access to localhost:8010, so the unmodified extension
 // can read pages from that origin and from nowhere else.
-const JOB_URL = `${BACKEND}/__e2e__/job.html`;
+const jobUrl = (slug: string): string => `${BACKEND}/__e2e__/${slug}.html`;
 
-const JD_SENTENCES = [
-  "Senior Platform Engineer at Acme Synthetic Corp (fictional test posting).",
+interface JobFixture {
+  url: string;
+  title: string;
+  heading: string;
+  marker: string;
+  sentences: string[];
+}
+
+function jobFixture(slug: string, role: string, company: string, sentences: string[]): JobFixture {
+  const marker = `${role} at ${company}`;
+  return {
+    url: jobUrl(slug),
+    title: `${role} - ${company}`,
+    heading: role,
+    marker,
+    sentences: [`${marker} (fictional test posting).`, ...sentences],
+  };
+}
+
+// Three distinct postings are open at once and the popup must read whichever is the active tab.
+// The target is neither the first nor the last tab opened.
+const DECOY_FIRST = jobFixture("decoy-first", "Frontend Developer", "Birch Synthetic Ltd", [
+  "You will build accessible user interfaces with TypeScript, React and modern CSS tooling.",
+  "Responsibilities include component design, performance budgets, and close work with product designers.",
+  "Requirements: three years of frontend experience, testing discipline, and attention to visual detail.",
+  "Nice to have: design systems, internationalisation, and experience shipping browser extensions.",
+  "We offer a four-day week option, a home office budget, and an annual team offsite.",
+]);
+const TARGET = jobFixture("target", "Senior Platform Engineer", "Acme Synthetic Corp", [
   "You will design and operate distributed data pipelines using Python, Kubernetes and PostgreSQL.",
   "Responsibilities include mentoring engineers, improving observability, and owning on-call rotations.",
   "Requirements: five years of backend experience, strong SQL, and clear written communication skills.",
   "Nice to have: Terraform, event streaming, and experience with regulated data environments.",
   "We offer flexible hours, a learning budget, and a collaborative remote-first engineering culture.",
-];
-const JD_MARKER = "Senior Platform Engineer at Acme Synthetic Corp";
-const JOB_HTML = `<!doctype html><html><head><title>Senior Platform Engineer - Acme Synthetic</title></head>
+]);
+const DECOY_LAST = jobFixture("decoy-last", "Data Analyst", "Cedar Synthetic Inc", [
+  "You will turn product and finance data into clear dashboards, forecasts and written insights.",
+  "Responsibilities include stakeholder interviews, metric definitions, and maintaining reporting pipelines.",
+  "Requirements: two years of analytics experience, fluent SQL, and comfort presenting to leadership.",
+  "Nice to have: dbt, experimentation design, and familiarity with subscription business models.",
+  "We offer hybrid working, a generous pension, and paid volunteering days every year.",
+]);
+const JOBS = [DECOY_FIRST, TARGET, DECOY_LAST];
+
+const jobHtml = (job: JobFixture): string => `<!doctype html><html><head><title>${job.title}</title></head>
 <body><nav>Home Careers About</nav>
-<main class="job-description"><h1>Senior Platform Engineer</h1>
-${JD_SENTENCES.map((s) => `<p>${s}</p>`).join("\n")}</main>
-<footer>Copyright Acme Synthetic</footer></body></html>`;
+<main class="job-description"><h1>${job.heading}</h1>
+${job.sentences.map((s) => `<p>${s}</p>`).join("\n")}</main>
+<footer>Copyright ${job.title}</footer></body></html>`;
 
 let context: BrowserContext;
 let userDataDir: string;
@@ -76,7 +111,7 @@ async function extensionId(): Promise<string> {
 const escapeRegExp = (v: string): string => v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // eslint-disable-next-line no-empty-pattern -- Playwright requires a destructured first argument
-test("sends the job page text to the app and opens /jobs/new pre-filled", async ({}, testInfo) => {
+test("toolbar popup sends the active tab job to the app and opens /jobs/new pre-filled", async ({}, testInfo) => {
   // Trace + screenshots are kept in test-results only when the test fails.
   await context.tracing.start({ screenshots: true, snapshots: true });
   try {
@@ -91,83 +126,143 @@ test("sends the job page text to the app and opens /jobs/new pre-filled", async 
   }
 });
 
-async function sendJobFlow(): Promise<void> {
-  await context.route(JOB_URL, (route) => route.fulfill({ contentType: "text/html", body: JOB_HTML }));
+// Reading and driving the real toolbar popup. chrome.action.openPopup() opens popup.html exactly as
+// a toolbar click does: as the action bubble anchored to the given window, so the popup's own
+// unmodified chrome.tabs.query({ active: true, currentWindow: true }) resolves to that window's
+// active tab. Playwright does not expose the bubble as a Page, so it is reached from an extension
+// page through chrome.extension.getViews({ type: "popup" }) (same extension origin and process).
+interface PopupState {
+  open: boolean;
+  status: string;
+  error: string;
+  preview: string;
+  sendEnabled: boolean;
+}
 
-  // The popup closes itself after sending, so the response body is no longer readable by then:
-  // record the request payload and status only (the draft id is checked via the opened URL).
-  const drafts: { status: number; request: { jd_text: string; title?: string; url?: string } }[] = [];
+async function popupState(helper: Page): Promise<PopupState> {
+  return helper.evaluate(() => {
+    const [view] = chrome.extension.getViews({ type: "popup" });
+    if (!view) return { open: false, status: "", error: "", preview: "", sendEnabled: false };
+    const doc = view.document;
+    const text = (id: string): string => doc.getElementById(id)?.textContent ?? "";
+    const send = doc.getElementById("send") as HTMLButtonElement | null;
+    return { open: true, status: text("status"), error: text("error"), preview: text("preview"), sendEnabled: !!send && !send.disabled };
+  });
+}
+
+/** Make `job` the active tab, then open the toolbar popup on its window and wait until it is ready. */
+async function openPopupOn(helper: Page, job: Page, fixture: JobFixture): Promise<void> {
+  await job.bringToFront();
+  const active = await helper.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    return { url: tab?.url ?? "", windowId: tab?.windowId ?? -1 };
+  });
+  expect(active.url, "the job page is the active tab before the toolbar action").toBe(fixture.url);
+  await helper.evaluate((windowId) => chrome.action.openPopup({ windowId }), active.windowId);
+  await expect.poll(() => popupState(helper), { message: "popup ready" }).toMatchObject({
+    open: true,
+    status: "Ready to send.",
+    error: "",
+    sendEnabled: true,
+  });
+}
+
+interface StoredDraft {
+  id: string;
+  jd_text: string;
+  title: string | null;
+  url: string | null;
+}
+
+async function closePopup(helper: Page): Promise<void> {
+  await helper.evaluate(() => chrome.extension.getViews({ type: "popup" }).forEach((v) => v.close()));
+  await expect.poll(async () => (await popupState(helper)).open, { message: "popup closed" }).toBe(false);
+}
+
+async function sendJobFlow(): Promise<void> {
+  await context.route(`${BACKEND}/__e2e__/*.html`, (route) => {
+    const job = JOBS.find((j) => j.url === route.request().url());
+    return job
+      ? route.fulfill({ contentType: "text/html", body: jobHtml(job) })
+      : route.fulfill({ status: 404, body: "unknown e2e page" });
+  });
+
+  // The popup bubble is not a Playwright page, so its POST /jobs/drafts is not observable here.
+  // What the backend stored is observed instead: the app's one-time GET of the draft (via the web
+  // dev server's /api proxy) returns the stored jd_text, title and url.
+  const storedDrafts: { status: number; path: string; body: Promise<StoredDraft> }[] = [];
   context.on("response", (res) => {
-    const req = res.request();
-    if (res.url() === `${BACKEND}/jobs/drafts` && req.method() === "POST") {
-      drafts.push({ status: res.status(), request: req.postDataJSON() });
+    const path = new URL(res.url()).pathname;
+    if (res.request().method() === "GET" && /\/jobs\/drafts\/[^/]+$/.test(path)) {
+      storedDrafts.push({ status: res.status(), path, body: res.json() as Promise<StoredDraft> });
     }
   });
 
-  const job = await context.newPage();
-  await job.goto(JOB_URL);
-  await expect(job.locator("h1")).toHaveText("Senior Platform Engineer");
+  const tabs = new Map<JobFixture, Page>();
+  for (const fixture of JOBS) {
+    const page = await context.newPage();
+    await page.goto(fixture.url);
+    await expect(page.locator("h1")).toHaveText(fixture.heading);
+    tabs.set(fixture, page);
+  }
 
   const id = await extensionId();
   expect(id).toMatch(/^[a-p]{32}$/);
 
-  // Targeting the job tab. A real toolbar click opens popup.html as a bubble attached to the
-  // active tab; Playwright cannot click the toolbar, so popup.html is opened as a normal tab
-  // instead. There chrome.tabs.query({active, currentWindow}) would return the popup tab itself,
-  // so the harness (not the extension) finds the job tab's id from an extension page and
-  // overrides that single query in the popup page before its scripts run.
-  // NOT covered: that the real toolbar click targets the active tab (the harness redirects that
-  // query), so this must be checked manually in a headed browser.
+  // An extension page in its own tab drives chrome.action and inspects the popup. It is opened
+  // last (so it starts as the active tab); each openPopupOn() then brings a job tab to the front.
   const helper = await context.newPage();
-  let jobTabId: number | null;
-  try {
-    await helper.goto(`chrome-extension://${id}/options.html`);
-    jobTabId = await helper.evaluate(async (url) => {
-      const tabs = await chrome.tabs.query({ url });
-      return tabs[0]?.id ?? null;
-    }, JOB_URL);
-  } finally {
-    await helper.close();
-  }
-  expect(jobTabId, "job tab visible to the extension (host permission)").not.toBeNull();
+  await helper.goto(`chrome-extension://${id}/options.html`);
 
-  const popup = await context.newPage();
-  await popup.addInitScript((tabId) => {
-    const tabs = chrome.tabs;
-    const original = tabs.query.bind(tabs) as (q: chrome.tabs.QueryInfo) => Promise<chrome.tabs.Tab[]>;
-    (tabs as { query: unknown }).query = async (q: chrome.tabs.QueryInfo) =>
-      q.active && q.currentWindow
-        ? original({}).then((all) => all.filter((t) => t.id === tabId))
-        : original(q);
-  }, jobTabId);
-  await popup.goto(`chrome-extension://${id}/popup.html`);
+  // Warm-up: the popup follows the active tab. With the first decoy in front it previews that
+  // posting; it is closed without sending.
+  await openPopupOn(helper, tabs.get(DECOY_FIRST)!, DECOY_FIRST);
+  const decoyPreview = (await popupState(helper)).preview;
+  expect(decoyPreview).toContain(DECOY_FIRST.marker);
+  expect(decoyPreview).not.toContain(TARGET.marker);
+  await closePopup(helper);
 
-  const send = popup.getByRole("button", { name: "Send this job to Resume Tailor" });
-  await expect(popup.locator("#status")).toHaveText("Ready to send.");
-  await expect(popup.locator("#preview")).toContainText(JD_MARKER);
-  await expect(send).toBeEnabled();
+  // The real run: bring the target (the middle tab) to the front and send from the popup.
+  await openPopupOn(helper, tabs.get(TARGET)!, TARGET);
+  const preview = (await popupState(helper)).preview;
+  expect(preview).toContain(TARGET.marker);
+  for (const decoy of [DECOY_FIRST, DECOY_LAST]) expect(preview).not.toContain(decoy.marker);
 
   const appPage = context.waitForEvent("page", { predicate: (p) => p.url().includes("/jobs/new") });
-  await send.click();
+  await helper.evaluate(() => {
+    const [view] = chrome.extension.getViews({ type: "popup" });
+    (view?.document.getElementById("send") as HTMLButtonElement | null)?.click();
+  });
   const app = await appPage;
   await app.waitForLoadState("domcontentloaded");
 
-  // The backend received and stored the draft...
-  await expect.poll(() => drafts.length).toBe(1);
-  const draft = drafts[0];
-  expect(draft?.status).toBe(200);
-  expect(draft?.request.jd_text).toContain(JD_MARKER);
-  expect(draft?.request.title).toBe("Senior Platform Engineer - Acme Synthetic");
-  expect(draft?.request.url).toBe(JOB_URL);
+  // The popup closed itself after sending...
+  await expect.poll(async () => (await popupState(helper)).open, { message: "popup closed after send" }).toBe(false);
 
   // ...the app opened at the right URL...
   expect(new URL(app.url()).origin).toBe("http://localhost:5174");
   expect(new URL(app.url()).pathname).toBe("/jobs/new");
-  expect(new URL(app.url()).searchParams.get("draft")).toMatch(/^[\w-]{8,}$/);
+  const draftId = new URL(app.url()).searchParams.get("draft");
+  expect(draftId).toMatch(/^[\w-]{8,}$/);
 
-  // ...and the form is pre-filled from the draft.
-  await expect(app.getByLabel("Job description")).toHaveValue(new RegExp(escapeRegExp(JD_SENTENCES[1]!)));
-  await expect(app.getByLabel("Job description")).toHaveValue(new RegExp(escapeRegExp(JD_MARKER)));
-  await expect(app.getByLabel("Job title (optional)")).toHaveValue("Senior Platform Engineer - Acme Synthetic");
-  await expect(app.getByLabel("Job URL (optional)")).toHaveValue(JOB_URL);
+  // ...the backend stored exactly that draft, captured from the target tab only...
+  await expect.poll(() => storedDrafts.length, { message: "app fetched the draft" }).toBe(1);
+  const fetched = storedDrafts[0]!;
+  expect(fetched.status).toBe(200);
+  expect(fetched.path.endsWith(`/jobs/drafts/${draftId}`)).toBe(true);
+  const stored = await fetched.body;
+  expect(stored.id).toBe(draftId);
+  expect(stored.jd_text).toContain(TARGET.marker);
+  for (const decoy of [DECOY_FIRST, DECOY_LAST]) expect(stored.jd_text).not.toContain(decoy.marker);
+  expect(stored.title).toBe(TARGET.title);
+  expect(stored.url).toBe(TARGET.url);
+
+  // ...and the form is pre-filled from the target's draft.
+  const jd = app.getByLabel("Job description");
+  await expect(jd).toHaveValue(new RegExp(escapeRegExp(TARGET.sentences[1]!)));
+  await expect(jd).toHaveValue(new RegExp(escapeRegExp(TARGET.marker)));
+  await expect(jd).not.toHaveValue(new RegExp(escapeRegExp(DECOY_FIRST.marker)));
+  await expect(jd).not.toHaveValue(new RegExp(escapeRegExp(DECOY_LAST.marker)));
+  await expect(app.getByLabel("Job title (optional)")).toHaveValue(TARGET.title);
+  await expect(app.getByLabel("Job URL (optional)")).toHaveValue(TARGET.url);
 }

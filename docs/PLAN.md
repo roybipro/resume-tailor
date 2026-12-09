@@ -24,7 +24,7 @@ Source of truth for *what* to build: [PRD.md](PRD.md). This file covers *how*: a
   - The real NLI model and real-LLM runs are unverified (no model downloads or API key in the build environment). The 8000-token thinking headroom and effort `low` are untuned.
   - There is no free-text editing of tailored bullets.
   - DOCX relies on Word's theme East Asian font for CJK.
-  - The extension e2e does not cover the toolbar click's active-tab targeting (the harness redirects that query).
+  - The extension e2e covers active-tab targeting through `chrome.action.openPopup()` (the same popup bubble a toolbar click opens, with no harness override of `chrome.tabs.query`), but not the physical toolbar-button click itself, which Playwright cannot reach.
 - **Local test DBs:** parallel worktrees should set `RT_TEST_DATABASE_URL` to their own database (e.g. `resume_tailor_test_m9`) because branches can carry different migration heads. The extension e2e uses `resume_tailor_test_d` by default (`E2E_DATABASE_URL`).
 - **Issues:** milestone Mn is GitHub issue #(n+1). GitHub milestones: MVP, v1.1, v1.2, v2.
 - **Local ports:** Postgres+pgvector on 5434 (`docker compose up -d db`), backend on 8010, web on 5174 (`/api` proxied to backend).
