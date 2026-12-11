@@ -24,6 +24,8 @@ Source of truth for *what* to build: [PRD.md](PRD.md). This file covers *how*: a
   - Run the first live acceptance with a key: `cd backend && ANTHROPIC_API_KEY=... RT_ACCEPTANCE_PROVIDER=anthropic uv run --extra anthropic python scripts/acceptance_report.py` writes `docs/ACCEPTANCE_LIVE.md`. Then run `uv run --extra anthropic pytest -m live`.
 - **Known follow-ups:**
   - The real NLI model and real-LLM runs are unverified (no model downloads or API key in the build environment). The 8000-token thinking headroom and effort `low` are untuned.
+  - Export routes (resume PDF/DOCX, cover-letter PDF) end their read transaction before rendering, like `/tailor`.
+  - In-app success metrics: `GET /metrics` and the dashboard show edits per tailored resume (goal under 3) and the self-reported callback rate. Applications carry a `callback` flag (migration 0012); `interviewing` and `offer` set it, and a later rejection keeps it. There is no untailored baseline yet: an application must link a tailored resume, so logging untailored applications needs a product decision.
   - Tailored bullets can be edited as free text on the review screen (append-only `tailored_edits`, re-verified, flagged but never reverted, counted per resume). The Tailored resume page's text view still shows the generated text; its PDF preview and downloads use the edits. The summary is not editable.
   - DOCX picks its East Asian font per script (#55). Traditional Chinese needs a language field that the schemas do not have yet. Emoji still use Word's own glyph fallback, and the DOCX has not been checked by eye in Word.
   - Open PR #53 (from another session: security, privacy, reliability, CI) overlaps the planned auth work. It is the owner's decision.

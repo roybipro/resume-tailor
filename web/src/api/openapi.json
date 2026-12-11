@@ -173,6 +173,17 @@
             ],
             "title": "Applied At"
           },
+          "callback": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Callback"
+          },
           "notes": {
             "default": "",
             "maxLength": 5000,
@@ -219,6 +230,10 @@
               }
             ],
             "title": "Applied At"
+          },
+          "callback": {
+            "title": "Callback",
+            "type": "boolean"
           },
           "created_at": {
             "format": "date-time",
@@ -299,6 +314,7 @@
           "profile_version_number",
           "status",
           "applied_at",
+          "callback",
           "notes",
           "created_at",
           "resume"
@@ -319,6 +335,10 @@
               }
             ],
             "title": "Applied At"
+          },
+          "callback": {
+            "title": "Callback",
+            "type": "boolean"
           },
           "created_at": {
             "format": "date-time",
@@ -389,6 +409,7 @@
           "profile_version_number",
           "status",
           "applied_at",
+          "callback",
           "notes",
           "created_at"
         ],
@@ -410,6 +431,17 @@
               }
             ],
             "title": "Applied At"
+          },
+          "callback": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Callback"
           },
           "notes": {
             "anyOf": [
@@ -655,6 +687,36 @@
           "text"
         ],
         "title": "BulletEditIn",
+        "type": "object"
+      },
+      "CallbackMetricsOut": {
+        "properties": {
+          "applications_sent": {
+            "title": "Applications Sent",
+            "type": "integer"
+          },
+          "callback_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Callback Rate"
+          },
+          "callbacks": {
+            "title": "Callbacks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "applications_sent",
+          "callbacks",
+          "callback_rate"
+        ],
+        "title": "CallbackMetricsOut",
         "type": "object"
       },
       "CheckResult": {
@@ -1502,6 +1564,46 @@
           "reasons"
         ],
         "title": "DroppedSentence",
+        "type": "object"
+      },
+      "EditMetricsOut": {
+        "properties": {
+          "avg_edits_per_resume": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Edits Per Resume"
+          },
+          "edited_resumes": {
+            "title": "Edited Resumes",
+            "type": "integer"
+          },
+          "tailored_resumes": {
+            "title": "Tailored Resumes",
+            "type": "integer"
+          },
+          "target_avg_below": {
+            "title": "Target Avg Below",
+            "type": "number"
+          },
+          "total_edits": {
+            "title": "Total Edits",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tailored_resumes",
+          "edited_resumes",
+          "total_edits",
+          "avg_edits_per_resume",
+          "target_avg_below"
+        ],
+        "title": "EditMetricsOut",
         "type": "object"
       },
       "EducationEntry": {
@@ -2894,6 +2996,22 @@
           }
         },
         "title": "SkillGroup",
+        "type": "object"
+      },
+      "SuccessMetricsOut": {
+        "properties": {
+          "callbacks": {
+            "$ref": "#/components/schemas/CallbackMetricsOut"
+          },
+          "edits": {
+            "$ref": "#/components/schemas/EditMetricsOut"
+          }
+        },
+        "required": [
+          "edits",
+          "callbacks"
+        ],
+        "title": "SuccessMetricsOut",
         "type": "object"
       },
       "SupportingBullet": {
@@ -4470,6 +4588,37 @@
         ]
       }
     },
+    "/metrics": {
+      "get": {
+        "operationId": "get_metrics_metrics_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessMetricsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get Metrics",
+        "tags": [
+          "metrics"
+        ]
+      }
+    },
     "/profiles": {
       "get": {
         "operationId": "list_profiles_profiles_get",
@@ -5300,15 +5449,15 @@
             },
             "description": "Successful Response"
           },
-          "422": {
+          "default": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Error"
           }
         },
         "summary": "Delete Bullet Edit",
@@ -5360,15 +5509,15 @@
             },
             "description": "Successful Response"
           },
-          "422": {
+          "default": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Error"
           }
         },
         "summary": "Put Bullet Edit",

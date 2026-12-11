@@ -206,3 +206,13 @@ def test_tracked_in_app_counts_empty_database(db_session) -> None:  # type: igno
     tracked = m.tracked_in_app(db_session)
     assert tracked["rejects_per_resume"] == 0.0
     assert isinstance(tracked["applications"], dict)
+    assert set(tracked["callbacks"]) == {"applications_sent", "callbacks", "callback_rate"}
+
+
+def test_tracked_applications_reports_the_callback_rate() -> None:
+    tracked = {
+        "applications": {"applied": 2, "rejected": 1, "interviewing": 1},
+        "callbacks": {"applications_sent": 4, "callbacks": 2, "callback_rate": 0.5},
+    }
+    text = m._tracked_applications(tracked)
+    assert "applied: 2" in text and "2 callbacks over 4 sent (50%)" in text

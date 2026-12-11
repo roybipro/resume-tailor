@@ -18,6 +18,7 @@ from app.api.cover import router as cover_router
 from app.api.errors import ErrorResponse, error_body, validation_error
 from app.api.jobs import router as jobs_router
 from app.api.match import router as match_router
+from app.api.metrics import router as metrics_router
 from app.api.profiles import router as profiles_router
 from app.api.render import router as render_router
 from app.api.review import router as review_router
@@ -138,6 +139,7 @@ def create_app() -> FastAPI:
     application.include_router(verify_router)
     application.include_router(match_router)
     application.include_router(applications_router)
+    application.include_router(metrics_router)
     application.include_router(cover_router)
     application.include_router(settings_router)
 

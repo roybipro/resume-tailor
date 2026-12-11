@@ -25,6 +25,7 @@ import type {
   VersionSummary,
   AtsReport,
   LlmInfo,
+  SuccessMetrics,
 } from "./types";
 
 export const API_BASE = "/api";
@@ -325,12 +326,21 @@ export const createApplication = (body: {
   tailored_resume_id: string;
   status: ApplicationStatus;
   applied_at?: string | null;
+  callback?: boolean;
   notes?: string;
 }) => json<ApplicationDetail>("/applications", jsonBody("POST", body));
 export const updateApplication = (
   id: string,
-  body: { status?: ApplicationStatus; applied_at?: string | null; notes?: string },
+  body: {
+    status?: ApplicationStatus;
+    applied_at?: string | null;
+    callback?: boolean;
+    notes?: string;
+  },
 ) => json<ApplicationDetail>(`/applications/${encodeURIComponent(id)}`, jsonBody("PATCH", body));
+/** PRD success metrics: user edits per tailored resume and the interview callback rate. */
+export const getMetrics = (signal?: AbortSignal) =>
+  json<SuccessMetrics>("/metrics", undefined, { signal });
 export async function deleteApplication(id: string): Promise<void> {
   await send(`/applications/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
