@@ -234,6 +234,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Metrics */
+        get: operations["get_metrics_metrics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/profiles": {
         parameters: {
             query?: never;
@@ -702,6 +719,8 @@ export interface components {
         ApplicationCreate: {
             /** Applied At */
             applied_at?: string | null;
+            /** Callback */
+            callback?: boolean | null;
             /**
              * Notes
              * @default
@@ -720,6 +739,8 @@ export interface components {
         ApplicationDetail: {
             /** Applied At */
             applied_at: string | null;
+            /** Callback */
+            callback: boolean;
             /**
              * Created At
              * Format: date-time
@@ -750,6 +771,8 @@ export interface components {
         ApplicationOut: {
             /** Applied At */
             applied_at: string | null;
+            /** Callback */
+            callback: boolean;
             /**
              * Created At
              * Format: date-time
@@ -782,6 +805,8 @@ export interface components {
         ApplicationUpdate: {
             /** Applied At */
             applied_at?: string | null;
+            /** Callback */
+            callback?: boolean | null;
             /** Notes */
             notes?: string | null;
             /** Status */
@@ -872,6 +897,15 @@ export interface components {
         BulletEditIn: {
             /** Text */
             text: string;
+        };
+        /** CallbackMetricsOut */
+        CallbackMetricsOut: {
+            /** Applications Sent */
+            applications_sent: number;
+            /** Callback Rate */
+            callback_rate: number | null;
+            /** Callbacks */
+            callbacks: number;
         };
         /** CheckResult */
         CheckResult: {
@@ -1201,6 +1235,19 @@ export interface components {
             source_ids: string[];
             /** Text */
             text: string;
+        };
+        /** EditMetricsOut */
+        EditMetricsOut: {
+            /** Avg Edits Per Resume */
+            avg_edits_per_resume: number | null;
+            /** Edited Resumes */
+            edited_resumes: number;
+            /** Tailored Resumes */
+            tailored_resumes: number;
+            /** Target Avg Below */
+            target_avg_below: number;
+            /** Total Edits */
+            total_edits: number;
         };
         /** EducationEntry */
         EducationEntry: {
@@ -1698,6 +1745,11 @@ export interface components {
              * @default false
              */
             needs_review: boolean;
+        };
+        /** SuccessMetricsOut */
+        SuccessMetricsOut: {
+            callbacks: components["schemas"]["CallbackMetricsOut"];
+            edits: components["schemas"]["EditMetricsOut"];
         };
         /**
          * SupportingBullet
@@ -2545,6 +2597,35 @@ export interface operations {
             };
         };
     };
+    get_metrics_metrics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessMetricsOut"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     list_profiles_profiles_get: {
         parameters: {
             query?: {
@@ -3092,13 +3173,13 @@ export interface operations {
                     "application/json": components["schemas"]["DiffOut"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -3124,13 +3205,13 @@ export interface operations {
                     "application/json": components["schemas"]["DiffOut"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

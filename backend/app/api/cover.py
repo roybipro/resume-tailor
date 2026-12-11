@@ -140,6 +140,9 @@ def get_cover_letter(cover_id: str, db: Db) -> CoverLetterOut:
 )
 def export_cover_letter_pdf(cover_id: str, db: Db, paper: PaperQuery = "us-letter") -> Response:
     row = _get(db, cover_id)
+    letter = service.stored_letter(row)
+    filename = _filename(row, "pdf")
+    db.commit()  # ends the read-only transaction before the Typst render (up to seconds)
     if not typst_available():
         raise ApiError(
             503,
@@ -147,16 +150,14 @@ def export_cover_letter_pdf(cover_id: str, db: Db, paper: PaperQuery = "us-lette
             code="render_unavailable",
         )
     try:
-        pdf = render_cover_pdf(service.stored_letter(row), paper=paper)
+        pdf = render_cover_pdf(letter, paper=paper)
     except RenderBusyError as exc:
         raise ApiError(503, str(exc), code="render_busy") from exc
     except RenderError as exc:
         raise ApiError(
             422, f"Could not render the cover letter: {exc}", code="render_failed"
         ) from exc
-    return Response(
-        pdf, media_type="application/pdf", headers={"Content-Disposition": _filename(row, "pdf")}
-    )
+    return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": filename})
 
 
 @router.get(

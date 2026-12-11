@@ -48,6 +48,7 @@ export type DecisionValue = "accept" | "reject";
 export type ApplicationOut = S["ApplicationOut"];
 export type ApplicationDetail = S["ApplicationDetail"];
 export type ApplicationStatus = S["ApplicationOut"]["status"];
+export type SuccessMetrics = S["SuccessMetricsOut"];
 export type CoverLetter = S["CoverLetter"];
 export type CoverSentence = S["CoverSentence"];
 export type CoverReport = S["CoverReport"];

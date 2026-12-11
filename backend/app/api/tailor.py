@@ -210,8 +210,10 @@ def export_tailored_docx(tailored_id: str, db: Db, paper: PaperQuery = "us-lette
         row = service.get_tailored(db, tailored_id)
     except service.TailoredNotFoundError as exc:
         raise ApiError(404, "Tailored resume not found.", code="tailored_not_found") from exc
+    resume = decisions_service.exportable_resume(db, row)
+    db.commit()  # ends the read-only transaction before the render; the resume is plain data
     try:
-        data = render_docx(decisions_service.exportable_resume(db, row), paper=paper)
+        data = render_docx(resume, paper=paper)
     except RenderError as exc:
         raise ApiError(422, f"Could not render the resume: {exc}", code="render_failed") from exc
     return Response(
@@ -241,7 +243,9 @@ def export_tailored_pdf(
         row = service.get_tailored(db, tailored_id)
     except service.TailoredNotFoundError as exc:
         raise ApiError(404, "Tailored resume not found.", code="tailored_not_found") from exc
-    pdf = render_or_http_error(decisions_service.exportable_resume(db, row), template, paper)
+    resume = decisions_service.exportable_resume(db, row)
+    db.commit()  # ends the read-only transaction before the Typst render (up to seconds)
+    pdf = render_or_http_error(resume, template, paper)
     return Response(
         pdf,
         media_type="application/pdf",
