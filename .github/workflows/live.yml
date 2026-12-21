@@ -40,7 +40,7 @@ jobs:
         if: env.HAS_KEY != 'yes'
         run: echo "ANTHROPIC_API_KEY secret is not set; skipping live checks."
         working-directory: .
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: env.HAS_KEY == 'yes'
       - uses: astral-sh/setup-uv@v5
         if: env.HAS_KEY == 'yes'
