@@ -40,6 +40,8 @@ class Settings(BaseSettings):
     render_max_concurrency: int = 2
     # Extra font directories for Typst (os.pathsep separated), added to the system fonts.
     font_paths: str = ""
+    # Built web app (web/dist) served by app.serve with the API under /api; empty = not served.
+    web_dist: str = ""
     cors_origins: list[str] = ["http://localhost:5174"]
     # Accepted Host headers (DNS-rebinding defence for the unauthenticated local API).
     allowed_hosts: list[str] = ["localhost", "127.0.0.1", "[::1]"]

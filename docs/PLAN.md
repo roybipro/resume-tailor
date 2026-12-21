@@ -6,7 +6,7 @@ Source of truth for *what* to build: [PRD.md](PRD.md). This file covers *how*: a
 
 *Updated by the lead after each milestone so a successor can resume from the repo alone.*
 
-- **Current milestone:** none. M0-M14, the v2 round and the v2.1 round are complete. Released: `v0.1.0` (MVP), `v1.1.0` (M7-M9), `v1.2.0` (M10-M13), `v2.0.0-alpha` (M14), `v2.0.0-beta` (v2 round), `v2.0.0-beta.2` (v2.1 round). Next: local multi-user auth (item L, on hold for the owner's decision on PR #53), then a first live-LLM run.
+- **Current milestone:** none. M0-M14, the v2 round and the v2.1 round are complete. Released: `v0.1.0` (MVP), `v1.1.0` (M7-M9), `v1.2.0` (M10-M13), `v2.0.0-alpha` (M14), `v2.0.0-beta` (v2 round), `v2.0.0-beta.2` (v2.1 round). PR #53 (security, privacy, reliability, CI) and PR #76 (export transactions, in-app success metrics) are merged. Release round (this branch): one-command Docker install (`docker compose up -d --build`) with a CI smoke test, and the safe Dependabot bumps. Next: the owner's release decisions below, then a first live-LLM run and `v2.0.0`.
 - **v2 round:** #43 Anthropic provider for API `2026-10-21` and opt-in live acceptance; #45 realistic original resume and tag-aware coverage; #44 extension e2e in Playwright Chromium; #42 CJK/emoji PDF font fallback; #46 [RESEARCH.md](RESEARCH.md).
 - **v2.1 round:**
   - #48 (owner-merged): free-text editing of tailored bullets.
@@ -20,7 +20,8 @@ Source of truth for *what* to build: [PRD.md](PRD.md). This file covers *how*: a
   - The one-page fit of the original was added after the first persona run showed it overflowing; EVAL.md reports the untrimmed result (5/20) too.
   - The grounding policy is unchanged.
 - **Owner actions:**
-  - Decide on PR #53 (overlaps auth) before item L starts.
+  - Choose the release shape: local self-hosted with no login (the build's default and what the Docker install ships), self-hosted with a password login, or a public hosted service (needs multi-user auth and tenant isolation; the `user_id` columns are already there).
+  - Decide whether applications may be logged without a tailored resume, which the callback-rate baseline needs (see the metrics follow-up below).
   - Run the first live acceptance with a key: `cd backend && ANTHROPIC_API_KEY=... RT_ACCEPTANCE_PROVIDER=anthropic uv run --extra anthropic python scripts/acceptance_report.py` writes `docs/ACCEPTANCE_LIVE.md`. Then run `uv run --extra anthropic pytest -m live`.
 - **Known follow-ups:**
   - The real NLI model and real-LLM runs are unverified (no model downloads or API key in the build environment). The 8000-token thinking headroom and effort `low` are untuned.
@@ -28,7 +29,7 @@ Source of truth for *what* to build: [PRD.md](PRD.md). This file covers *how*: a
   - In-app success metrics: `GET /metrics` and the dashboard show edits per tailored resume (goal under 3) and the self-reported callback rate. Applications carry a `callback` flag (migration 0012); `interviewing` and `offer` set it, and a later rejection keeps it. There is no untailored baseline yet: an application must link a tailored resume, so logging untailored applications needs a product decision.
   - Tailored bullets can be edited as free text on the review screen (append-only `tailored_edits`, re-verified, flagged but never reverted, counted per resume). The Tailored resume page's text view still shows the generated text; its PDF preview and downloads use the edits. The summary is not editable.
   - DOCX picks its East Asian font per script (#55). Traditional Chinese needs a language field that the schemas do not have yet. Emoji still use Word's own glyph fallback, and the DOCX has not been checked by eye in Word.
-  - Open PR #53 (from another session: security, privacy, reliability, CI) overlaps the planned auth work. It is the owner's decision.
+  - Dependabot: the release round took the patch/minor backend bumps (FastAPI, SQLAlchemy, pypdf, Ruff), Playwright 1.65.2 and the GitHub Actions majors. Left open: the JS majors (TypeScript 7, ESLint 10, `@types/chrome` 0.3, the React bumps; TypeScript 7 and React fail CI) and the `anthropic` SDK bump, which should wait for the first live run because an SDK API-version change broke the provider once (#43).
   - The extension e2e covers active-tab targeting through `chrome.action.openPopup()` (the same popup bubble a toolbar click opens, with no harness override of `chrome.tabs.query`), but not the physical toolbar-button click itself, which Playwright cannot reach.
 - **Local test DBs:** parallel worktrees should set `RT_TEST_DATABASE_URL` to their own database (e.g. `resume_tailor_test_m9`) because branches can carry different migration heads. The extension e2e uses `resume_tailor_test_d` by default (`E2E_DATABASE_URL`).
 - **Issues:** milestone Mn is GitHub issue #(n+1). GitHub milestones: MVP, v1.1, v1.2, v2.

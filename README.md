@@ -4,9 +4,28 @@ Generate a job-specific, ATS-friendly resume from a verified master profile and 
 
 > Status: `v2.0.0-beta.2` (prerelease). Everything is tested offline with a deterministic fake LLM provider; a live-model run is opt-in and has not been made yet. See [docs/PLAN.md](docs/PLAN.md) for milestones and status, [docs/EVAL.md](docs/EVAL.md) for results against the PRD metrics, and [docs/AGENT_LOG.md](docs/AGENT_LOG.md) for progress.
 
-> **Status: local-only.** There is no authentication and no hosting story. The API binds to localhost; do not expose it on a network (no port forwarding, no `--host 0.0.0.0`, no reverse proxy). Your resume data and the optional LLM key live on your machine.
+> **Status: local-only.** There is no authentication: Resume Tailor is a single-user app for your own computer. Every port binds to localhost; do not expose it on a network (no port forwarding, no `--host 0.0.0.0`, no reverse proxy). Your resume data and the optional LLM key live on your machine.
 
-## Quick start
+## Install with Docker
+
+Prerequisite: Docker with Compose v2. From a clone of this repository:
+
+```bash
+docker compose up -d --build
+```
+
+Then open <http://localhost:5174>. This builds one image (web app, API, Typst and CJK/emoji fonts) and starts four services: `db` (Postgres + pgvector), `migrate` (applies database migrations, then exits), `web` (the app, with the API under `/api`, on `127.0.0.1:5174`) and `api` (the API alone on `127.0.0.1:8010`, used by the browser extension). `docker compose ps` shows their health; `docker compose down` stops them and keeps your data.
+
+To use a real model, put the settings in a `.env` file next to `docker-compose.yml` before starting (Compose reads it):
+
+```bash
+RT_LLM_PROVIDER=anthropic
+RT_ANTHROPIC_API_KEY=...        # never commit this file
+```
+
+For a local Ollama server use `RT_LLM_PROVIDER=ollama`; the containers reach it at `http://host.docker.internal:11434` by default. On first start `migrate` generates the encryption key into the `resume_tailor_keys` volume; set `RT_FERNET_KEY` in `.env` instead if you want to keep the key yourself, and see [Backups](#backups) either way. To update, `git pull` and run `docker compose up -d --build` again; migrations run automatically.
+
+## Development setup
 
 Prerequisites: [uv](https://docs.astral.sh/uv/), Node 20.19+, Docker, [Typst](https://typst.app/) (needed for PDF export from M5).
 
@@ -70,6 +89,7 @@ All settings are `RT_*` environment variables (or `.env`); `.env.example` lists 
 | `RT_RENDER_MAX_CONCURRENCY` (`2`) | Simultaneous PDF renders |
 | `RT_FONT_PATHS` (empty) | Extra Typst font directories; see "Fonts" |
 | `RT_CORS_ORIGINS` (`["http://localhost:5174"]`) | Allowed web origins (JSON list) |
+| `RT_WEB_DIST` (empty) | Built web app (`web/dist`) for `uvicorn app.serve:app`, which serves it with the API under `/api`; the Docker image sets it |
 | `RT_ALLOWED_HOSTS` (`["localhost","127.0.0.1","[::1]"]`) | Accepted `Host` headers (JSON list) |
 | `RT_NLI_MODEL` (`cross-encoder/nli-deberta-v3-xsmall`) | NLI model for the verifier; used only with the `ml` extra and a locally cached model |
 | `RT_NLI_THRESHOLD` (`0.5`) | Entailment score required to treat a claim as supported |
@@ -80,8 +100,8 @@ All settings are `RT_*` environment variables (or `.env`); `.env.example` lists 
 Three things hold your data; back them up together and keep the key apart from the data:
 
 - **Database:** the Docker volume `resume_tailor_pgdata` (profiles, jobs, tailored resumes; the sensitive columns are encrypted with the Fernet key). E.g. `docker compose exec db pg_dump -U resume resume_tailor > backup.sql`.
-- **Storage directory:** `RT_STORAGE_DIR` (default `backend/storage`), the encrypted uploaded resumes.
-- **Fernet key:** `RT_FERNET_KEY` or the key file (`~/.config/resume-tailor/fernet.key`). Without it neither the uploads nor the encrypted database columns can be decrypted: a database backup is useless without the key.
+- **Storage directory:** `RT_STORAGE_DIR` (default `backend/storage`; the `resume_tailor_storage` volume in the Docker install), the encrypted uploaded resumes.
+- **Fernet key:** `RT_FERNET_KEY` or the key file (`~/.config/resume-tailor/fernet.key`; `/data/keys/fernet.key` in the `resume_tailor_keys` volume in the Docker install, copy it out with `docker compose cp web:/data/keys/fernet.key ./fernet.key`). Without it neither the uploads nor the encrypted database columns can be decrypted: a database backup is useless without the key.
 
 ## Encryption key
 
