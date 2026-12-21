@@ -129,7 +129,7 @@ jobs:
       # Playwright starts the backend (after alembic upgrade head) and the web dev server itself.
       - run: npm run test:e2e
         working-directory: extension
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: extension-e2e-results
