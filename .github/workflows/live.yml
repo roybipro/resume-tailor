@@ -42,7 +42,7 @@ jobs:
         working-directory: .
       - uses: actions/checkout@v4
         if: env.HAS_KEY == 'yes'
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v7
         if: env.HAS_KEY == 'yes'
         with:
           enable-cache: true
