@@ -704,11 +704,18 @@ def _tracked_edits(tracked: dict[str, Any] | None) -> str:
 
 
 def _tracked_applications(tracked: dict[str, Any] | None) -> str:
-    base = "N/A offline; tracked in app (applications by status)"
+    base = "N/A offline; tracked in app (`applications.callback`, applications by status)"
     if not tracked or not tracked.get("applications"):
         return base + "; no applications in the database"
     by_status = ", ".join(f"{k}: {v}" for k, v in sorted(tracked["applications"].items()))
-    return f"{base}; database: {by_status}"
+    text = f"{base}; database: {by_status}"
+    cb = tracked.get("callbacks") or {}
+    if cb.get("callback_rate") is not None:
+        text += (
+            f"; {cb['callbacks']} callbacks over {cb['applications_sent']} sent "
+            f"({cb['callback_rate']:.0%})"
+        )
+    return text
 
 
 def exit_code(rows: Sequence[MetricRow]) -> int:
@@ -800,6 +807,7 @@ def tracked_in_app(session: Session) -> dict[str, Any]:
     """Counts of in-app signals (offline stand-ins for edits per resume and callback rate)."""
     from app.db.models import Application, TailoredDecision, TailoredEdit
     from app.db.models import TailoredResume as TailoredRow
+    from app.services.metrics import callback_metrics
 
     resumes = session.scalar(select(func.count()).select_from(TailoredRow)) or 0
     edits = (
@@ -826,6 +834,7 @@ def tracked_in_app(session: Session) -> dict[str, Any]:
         "rejects": rejects,
         "rejects_per_resume": rejects / resumes if resumes else 0.0,
         "applications": {str(k): int(v) for k, v in statuses.items()},
+        "callbacks": callback_metrics(session).__dict__,
     }
 
 

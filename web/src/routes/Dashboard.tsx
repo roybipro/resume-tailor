@@ -1,6 +1,13 @@
 import { Link } from "react-router-dom";
 
-import { listApplications, listJobs, listProfiles, listTailored } from "../api/client";
+import {
+  getMetrics,
+  listApplications,
+  listJobs,
+  listProfiles,
+  listTailored,
+} from "../api/client";
+import type { SuccessMetrics } from "../api/types";
 import { APPLICATION_STATUSES, ErrorAlert, formatDate, STATUS_LABELS } from "../components/common";
 import { useLoad } from "../components/useLoad";
 
@@ -22,6 +29,7 @@ export default function Dashboard() {
   const jobs = useLoad(listJobs);
   const tailored = useLoad(listTailored);
   const applications = useLoad((signal) => listApplications(undefined, signal));
+  const metrics = useLoad(getMetrics);
 
   const loading = profiles.loading || jobs.loading || tailored.loading || applications.loading;
   const jobById = new Map((jobs.data ?? []).map((j) => [j.id, j]));
@@ -157,6 +165,54 @@ export default function Dashboard() {
           </>
         )}
       </section>
+
+      <section aria-labelledby="metrics-heading">
+        <h2 id="metrics-heading">How tailoring is going</h2>
+        {metrics.error ? (
+          <SectionError message={metrics.error} onRetry={metrics.reload} what="metrics" />
+        ) : metrics.data ? (
+          <MetricsList metrics={metrics.data} />
+        ) : null}
+      </section>
     </div>
+  );
+}
+
+function percent(rate: number): string {
+  return `${Math.round(rate * 100)}%`;
+}
+
+function MetricsList({ metrics }: { metrics: SuccessMetrics }) {
+  const { edits, callbacks } = metrics;
+  return (
+    <ul className="plain-list" aria-label="Success metrics">
+      <li>
+        Edits per tailored resume:{" "}
+        {edits.avg_edits_per_resume === null ? (
+          "no tailored resumes yet"
+        ) : (
+          <>
+            {edits.avg_edits_per_resume.toFixed(1)} on average{" "}
+            <span className="muted">
+              ({edits.total_edits} edits on {edits.tailored_resumes} resumes; goal: under{" "}
+              {edits.target_avg_below})
+            </span>
+          </>
+        )}
+      </li>
+      <li>
+        Callback rate:{" "}
+        {callbacks.callback_rate === null ? (
+          "no applications sent yet"
+        ) : (
+          <>
+            {percent(callbacks.callback_rate)}{" "}
+            <span className="muted">
+              ({callbacks.callbacks} of {callbacks.applications_sent} sent applications)
+            </span>
+          </>
+        )}
+      </li>
+    </ul>
   );
 }

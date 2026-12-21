@@ -15,6 +15,7 @@ from typing import Any
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -219,6 +220,12 @@ class Application(Base):
     )
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="draft")
     applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    callback: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    """The employer answered with a screen or interview (PRD metric "interview callback rate",
+    self-reported). Kept apart from ``status`` so a later rejection does not erase it; statuses
+    ``interviewing`` and ``offer`` imply it (migration ``0012_application_callback``)."""
     notes: Mapped[str] = mapped_column(EncryptedText, nullable=False, default="")
     created_at: Mapped[datetime] = _created_at()
 

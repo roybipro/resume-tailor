@@ -13,6 +13,7 @@ const row = {
   profile_version_number: 3,
   status: "applied",
   applied_at: "2026-01-05T12:00:00Z",
+  callback: false,
   notes: "Referred by Sam",
   created_at: "2026-01-05T00:00:00Z",
 };
@@ -85,7 +86,11 @@ describe("Application detail", () => {
   it("shows the resume sent, saves edits and links the PDF", async () => {
     const { calls } = mockFetch([
       { path: "/applications/a1", body: detail },
-      { method: "PATCH", path: "/applications/a1", body: { ...detail, status: "offer", notes: "Won" } },
+      {
+        method: "PATCH",
+        path: "/applications/a1",
+        body: { ...detail, status: "offer", callback: true, notes: "Won" },
+      },
     ]);
     const { container } = renderApp("/applications/a1");
     expect(await screen.findByText("Built the first thing")).toBeInTheDocument();
@@ -95,15 +100,45 @@ describe("Application detail", () => {
     );
     expect(await axe(container)).toHaveNoViolations();
 
+    const callback = screen.getByRole("checkbox", { name: /Got a callback/ });
+    expect(callback).not.toBeChecked();
     await userEvent.selectOptions(screen.getByLabelText("Status"), "offer");
+    // An offer implies a callback, so the box is checked and locked.
+    expect(callback).toBeChecked();
+    expect(callback).toBeDisabled();
     const notes = screen.getByLabelText("Notes");
     await userEvent.clear(notes);
     await userEvent.type(notes, "Won");
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
     expect(await screen.findByText("Application saved.")).toBeInTheDocument();
     const patch = calls.find((c) => c.method === "PATCH");
-    expect(JSON.parse(String(patch?.body))).toMatchObject({ status: "offer", notes: "Won" });
+    expect(JSON.parse(String(patch?.body))).toMatchObject({
+      status: "offer",
+      callback: true,
+      notes: "Won",
+    });
+    expect(screen.getByText(/got a callback/)).toBeInTheDocument();
     expect(JSON.parse(String(patch?.body))).not.toHaveProperty("tailored_resume_id");
+  });
+
+  it("records a callback that a later rejection keeps", async () => {
+    const { calls } = mockFetch([
+      { path: "/applications/a1", body: detail },
+      {
+        method: "PATCH",
+        path: "/applications/a1",
+        body: { ...detail, status: "rejected", callback: true },
+      },
+    ]);
+    renderApp("/applications/a1");
+    const callback = await screen.findByRole("checkbox", { name: /Got a callback/ });
+    await userEvent.click(callback);
+    await userEvent.selectOptions(screen.getByLabelText("Status"), "rejected");
+    expect(callback).toBeEnabled();
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByText("Application saved.")).toBeInTheDocument();
+    const patch = calls.find((c) => c.method === "PATCH");
+    expect(JSON.parse(String(patch?.body))).toMatchObject({ status: "rejected", callback: true });
   });
 
   it("shows an error when the application is missing", async () => {

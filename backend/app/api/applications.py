@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, field_validator
 from sqlalchemy.orm import Session
 
+from app.api.errors import ApiError
 from app.api.pagination import PageParams, set_total_count
 from app.db.session import get_db
 from app.schemas.common import LongText, RequiredId, StrictModel
@@ -37,6 +38,8 @@ class ApplicationCreate(StrictModel):
     tailored_resume_id: RequiredId
     status: ApplicationStatus = "applied"
     applied_at: datetime | None = None
+    callback: bool | None = None
+    """Got a screen or interview. Defaults to false; ``interviewing`` and ``offer`` imply it."""
     notes: LongText = ""
 
     _check = field_validator("applied_at")(_check_applied_at)
@@ -47,11 +50,12 @@ class ApplicationUpdate(StrictModel):
 
     status: ApplicationStatus | None = None
     applied_at: datetime | None = None
+    callback: bool | None = None
     notes: LongText | None = None
 
     _check = field_validator("applied_at")(_check_applied_at)
 
-    @field_validator("status", "notes", mode="before")
+    @field_validator("status", "callback", "notes", mode="before")
     @classmethod
     def _not_null(cls, value: object) -> object:
         if value is None:
@@ -68,6 +72,7 @@ class ApplicationOut(BaseModel):
     profile_version_number: int | None
     status: ApplicationStatus
     applied_at: datetime | None
+    callback: bool
     notes: str
     created_at: datetime
 
@@ -88,6 +93,7 @@ def _out(view: service.ApplicationView) -> ApplicationOut:
         profile_version_number=view.profile_version_number,
         status=row.status,
         applied_at=row.applied_at,
+        callback=row.callback,
         notes=row.notes,
         created_at=row.created_at,
     )
@@ -104,6 +110,14 @@ def _not_found() -> HTTPException:
     return HTTPException(status_code=404, detail="Application not found.")
 
 
+def _callback_conflict(exc: service.CallbackConflictError) -> ApiError:
+    return ApiError(
+        422,
+        f"An application with status '{exc}' got a callback; callback cannot be false.",
+        code="callback_conflict",
+    )
+
+
 @router.post("", response_model=ApplicationDetail, status_code=201)
 def create_application(body: ApplicationCreate, db: Db) -> ApplicationDetail:
     try:
@@ -113,9 +127,12 @@ def create_application(body: ApplicationCreate, db: Db) -> ApplicationDetail:
             status=body.status,
             applied_at=body.applied_at,
             notes=body.notes,
+            callback=body.callback,
         )
     except TailoredNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Tailored resume not found.") from exc
+    except service.CallbackConflictError as exc:
+        raise _callback_conflict(exc) from exc
     db.commit()
     return _detail(view)
 
@@ -148,6 +165,9 @@ def update_application(application_id: str, body: ApplicationUpdate, db: Db) -> 
         view = service.update_application(db, application_id, changes)
     except service.ApplicationNotFoundError as exc:
         raise _not_found() from exc
+    except service.CallbackConflictError as exc:
+        db.rollback()
+        raise _callback_conflict(exc) from exc
     db.commit()
     return _detail(view)
 

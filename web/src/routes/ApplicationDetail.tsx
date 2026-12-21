@@ -46,6 +46,9 @@ function Editor({ initial }: { initial: Detail }) {
   const [status, setStatus] = useState<ApplicationStatus>(initial.status);
   const [date, setDate] = useState(toDateInput(initial.applied_at));
   const [notes, setNotes] = useState(initial.notes);
+  const [callback, setCallback] = useState(initial.callback);
+  // Interviewing and offer can only follow a callback; the server enforces the same rule.
+  const impliesCallback = status === "interviewing" || status === "offer";
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,9 +68,11 @@ function Editor({ initial }: { initial: Detail }) {
       const updated = await updateApplication(app.id, {
         status,
         applied_at: fromDateInput(date),
+        callback: callback || impliesCallback,
         notes,
       });
       setApp(updated);
+      setCallback(updated.callback);
       setSaved(true);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not save the application.");
@@ -97,7 +102,8 @@ function Editor({ initial }: { initial: Detail }) {
           {app.job_company ? ` at ${app.job_company}` : ""}
         </h2>
         <p className="muted">
-          {STATUS_LABELS[app.status]} · logged {formatDate(app.created_at)}
+          {STATUS_LABELS[app.status]}
+          {app.callback ? " · got a callback" : ""} · logged {formatDate(app.created_at)}
         </p>
         {app.tailored_resume_id ? (
           <p>
@@ -138,6 +144,25 @@ function Editor({ initial }: { initial: Detail }) {
                 }}
               />
             </div>
+          </div>
+          <div className="field">
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={callback || impliesCallback}
+                disabled={impliesCallback}
+                aria-describedby="app-callback-help"
+                onChange={(e) => {
+                  setCallback(e.target.checked);
+                  setSaved(false);
+                }}
+              />{" "}
+              Got a callback (screen or interview)
+            </label>
+            <p id="app-callback-help" className="muted">
+              Counts toward your callback rate on the dashboard, even if the application is later
+              rejected.
+            </p>
           </div>
           <div className="field">
             <label htmlFor="app-notes">Notes</label>

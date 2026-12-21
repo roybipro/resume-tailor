@@ -76,6 +76,16 @@ describe("Dashboard", () => {
       { path: "/profiles", body: [profileSummary] },
       { path: "/tailored", body: [] },
       { path: "/applications", body: [] },
+      {
+        path: "/metrics",
+        body: {
+          edits: {
+            tailored_resumes: 0, edited_resumes: 0, total_edits: 0,
+            avg_edits_per_resume: null, target_avg_below: 3,
+          },
+          callbacks: { applications_sent: 0, callbacks: 0, callback_rate: null },
+        },
+      },
     ]);
     const base = fn.getMockImplementation()!;
     fn.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -96,6 +106,9 @@ describe("Dashboard", () => {
     expect(alert).toHaveTextContent("jobs broke");
     // The other sections still render.
     expect(await screen.findByRole("link", { name: "Ada" })).toBeInTheDocument();
+    const metrics = await screen.findByRole("list", { name: "Success metrics" });
+    expect(metrics).toHaveTextContent("Edits per tailored resume: no tailored resumes yet");
+    expect(metrics).toHaveTextContent("Callback rate: no applications sent yet");
     expect(await axe(container)).toHaveNoViolations();
     jobsOk = true;
     await userEvent.click(screen.getByRole("button", { name: "Retry loading jobs" }));

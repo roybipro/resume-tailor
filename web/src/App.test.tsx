@@ -59,13 +59,28 @@ describe("App", () => {
           {
             id: "a1", job_id: "j1", job_title: "ML Engineer", job_company: "Initech",
             tailored_resume_id: "t1", profile_version_number: 2, status: "interviewing",
-            applied_at: "2026-01-05T12:00:00Z", notes: "", created_at: "2026-01-05T00:00:00Z",
+            applied_at: "2026-01-05T12:00:00Z", callback: true, notes: "",
+            created_at: "2026-01-05T00:00:00Z",
           },
         ],
+      },
+      {
+        path: "/metrics",
+        body: {
+          edits: {
+            tailored_resumes: 4, edited_resumes: 2, total_edits: 5,
+            avg_edits_per_resume: 1.25, target_avg_below: 3,
+          },
+          callbacks: { applications_sent: 3, callbacks: 1, callback_rate: 0.333 },
+        },
       },
     ]);
     const { container } = renderApp("/");
     expect(await screen.findByText("Interviewing: 1")).toBeInTheDocument();
+    const metrics = await screen.findByRole("list", { name: "Success metrics" });
+    expect(metrics).toHaveTextContent("Edits per tailored resume: 1.3 on average");
+    expect(metrics).toHaveTextContent("5 edits on 4 resumes; goal: under 3");
+    expect(metrics).toHaveTextContent("Callback rate: 33% (1 of 3 sent applications)");
     expect(screen.getByText("Applied: 0")).toBeInTheDocument();
     expect(
       screen.getAllByRole("link", { name: "ML Engineer at Initech" }).map((l) => l.getAttribute("href")),

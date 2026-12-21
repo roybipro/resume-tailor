@@ -19,6 +19,21 @@ class ApplicationNotFoundError(Exception):
     """No application with that ID."""
 
 
+class CallbackConflictError(ValueError):
+    """``callback: false`` was asked for an application whose status implies a callback."""
+
+
+CALLBACK_STATUSES = frozenset({"interviewing", "offer"})
+"""Statuses that can only follow a callback (screen or interview), so they set ``callback``."""
+
+
+def _settle_callback(row: Application, explicit: bool | None) -> None:
+    if row.status in CALLBACK_STATUSES:
+        if explicit is False:
+            raise CallbackConflictError(row.status)
+        row.callback = True
+
+
 @dataclass
 class ApplicationView:
     application: Application
@@ -34,11 +49,14 @@ def create_application(
     status: str,
     applied_at: datetime | None,
     notes: str,
+    callback: bool | None = None,
 ) -> ApplicationView:
     """Raises :class:`TailoredNotFoundError`; ``job_id`` comes from the tailored resume.
 
     ``applied_at`` semantics: with status ``applied``, omitting ``applied_at`` backfills the
     current time, while an explicit ``applied_at: null`` leaves the date empty (on update too).
+    ``callback`` defaults to false, and to true for :data:`CALLBACK_STATUSES` (an explicit
+    ``false`` with those raises :class:`CallbackConflictError`).
     """
     resume = get_tailored(db, tailored_resume_id)
     if applied_at is None and status == "applied":
@@ -49,9 +67,11 @@ def create_application(
         tailored_resume_id=resume.id,
         status=status,
         applied_at=applied_at,
+        callback=bool(callback),
         notes=notes,
         created_at=datetime.now(UTC),
     )
+    _settle_callback(row, callback)
     db.add(row)
     db.flush()
     return get_application(db, row.id)
@@ -99,7 +119,10 @@ def get_application(db: Session, application_id: str) -> ApplicationView:
 def update_application(
     db: Session, application_id: str, changes: dict[str, Any]
 ) -> ApplicationView:
-    """Apply ``changes`` (any of ``status``, ``applied_at``, ``notes``) to an application.
+    """Apply ``changes`` (any of ``status``, ``applied_at``, ``callback``, ``notes``).
+
+    Moving to a status in :data:`CALLBACK_STATUSES` sets ``callback``; a later status (say
+    ``rejected``) keeps it, so the callback rate survives the outcome.
 
     If status is ``applied`` and ``applied_at`` is omitted from ``changes``, an empty date is
     backfilled with now; an explicit ``applied_at: null`` leaves the date empty.
@@ -110,6 +133,7 @@ def update_application(
         setattr(row, key, value)
     if "applied_at" not in changes and row.status == "applied" and row.applied_at is None:
         row.applied_at = datetime.now(UTC)
+    _settle_callback(row, changes.get("callback"))
     db.flush()
     return view
 
