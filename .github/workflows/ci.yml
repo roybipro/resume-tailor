@@ -135,3 +135,17 @@ jobs:
           name: extension-e2e-results
           path: extension/test-results
           if-no-files-found: ignore
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose build
+      # --wait blocks until migrate has finished and web/api report healthy.
+      - run: docker compose up -d --wait --wait-timeout 180 web api
+      - run: ./scripts/docker-smoke.sh
+      - if: failure()
+        run: docker compose logs --no-color
+      - if: always()
+        run: docker compose down -v

@@ -1,3 +1,27 @@
+# Local development: `docker compose up -d db` starts only the database.
+# Self-hosted install: `docker compose up -d --build` also builds and starts the app
+# (web app on http://localhost:5174, API for the browser extension on http://localhost:8010).
+# Every port is bound to 127.0.0.1: there is no login, so never publish these on a network.
+
+x-app: &app
+  build: .
+  image: resume-tailor:local
+  environment: &app-env
+    RT_DATABASE_URL: postgresql+psycopg://resume:${RT_DB_PASSWORD:-resume}@db:5432/resume_tailor
+    RT_LLM_PROVIDER: ${RT_LLM_PROVIDER:-fake}
+    RT_ANTHROPIC_API_KEY: ${RT_ANTHROPIC_API_KEY:-}
+    RT_ANTHROPIC_MODEL: ${RT_ANTHROPIC_MODEL:-claude-haiku-5-5}
+    RT_OLLAMA_BASE_URL: ${RT_OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+    RT_OLLAMA_MODEL: ${RT_OLLAMA_MODEL:-llama3.1}
+    # Empty = a key is generated once into the `keys` volume. Back it up (see README "Backups").
+    RT_FERNET_KEY: ${RT_FERNET_KEY:-}
+    RT_FERNET_OLD_KEYS: ${RT_FERNET_OLD_KEYS:-}
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  volumes:
+    - resume_tailor_storage:/data/storage
+    - resume_tailor_keys:/data/keys
+
 services:
   db:
     image: pgvector/pgvector:pg16
@@ -18,5 +42,40 @@ services:
       timeout: 5s
       retries: 10
 
+  # Applies database migrations (and creates the encryption key on first run), then exits.
+  migrate:
+    <<: *app
+    command: ["alembic", "upgrade", "head"]
+    healthcheck:
+      disable: true
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    <<: *app
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5174:5174"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  api:
+    <<: *app
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8010"]
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+      RT_PORT: "8010"
+      RT_HEALTH_PATH: /health
+    ports:
+      - "127.0.0.1:8010:8010"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
 volumes:
   resume_tailor_pgdata:
+  resume_tailor_storage:
+  resume_tailor_keys:
